@@ -212,6 +212,8 @@ class Museum{
   this.arrow.visible=!walk&&!!p;this.ghost.visible=!walk;this.guides.visible=!walk;this.plane.visible=!walk
   if(p){this.arrow.position.set(p.x,.045,p.z);this.arrow.rotation.y=-p.yaw}
   if(walk){
+   // 高く飛んでいるときは遠くまで描く
+   {const far=p.fly||(p.eye||0)>8?700:160;if(this.eye.far!==far){this.eye.far=far;this.eye.updateProjectionMatrix()}}
    this.eye.position.set(p.x,p.eye||1.62,p.z);this.eye.rotation.order='YXZ';this.eye.rotation.set(p.pitch,-p.yaw,0)
   }else{
    let h=this.span/2/this.aspect,w=this.span/2

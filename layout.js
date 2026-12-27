@@ -93,6 +93,28 @@ function againstWall(m,o){
  return rows.every(z=>getEdge(m,'v',o.x,z)||!at(m,o.x-1,z))||rows.every(z=>getEdge(m,'v',o.x+o.w,z)||!at(m,o.x+o.w,z))
   ||cols.every(x=>getEdge(m,'h',x,o.z)||!at(m,x,o.z-1))||cols.every(x=>getEdge(m,'h',x,o.z+o.d)||!at(m,x,o.z+o.d))
 }
+// 飛んでいるときの当たり判定（y は目の高さ）。
+// 屋外と屋根の上は自由。部屋の中では、壁・出入口の上の壁（高さ 2.6 m から上）・設備の高さまでに当たる
+function canFly(m,x,z,y,r=.3){
+ if(Math.abs(x)>700||Math.abs(z)>700)return false
+ const room=(cx,cz)=>{const i=Math.floor(cx),j=Math.floor(cz);return at(m,i,j)?ceilAt(m,i,j)+.35:0}
+ // 地下（観覧室・階段）は歩くときと同じ判定
+ if(y<.2)return canWalk(m,x,z,r,y-1.62)
+ for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++){
+  for(let [d,u,v] of sides(i,j)){
+   const k=getEdge(m,d,u,v);if(!k||Math.abs(d==='v'?x-u:z-v)>=r+.07)continue
+   const top=Math.max(room(d==='v'?u-.5:u+.5,d==='v'?v+.5:v-.5),room(d==='v'?u+.5:u+.5,d==='v'?v+.5:v+.5))
+   if(y<top&&(k!=='door'||y>2.45))return false
+  }
+ }
+ for(const a of m.items){
+  if(!occupied(a,x,z,r-.03))continue
+  const top=a.kind==='pool'?.3:(a.h||1.4)+.25
+  if(y<top)return false
+ }
+ if(m.features&&y<5&&featureHit(m,x,z,r))return false
+ return true
+}
 // 保存・書き出し用に、床を「行ごとの連続（z, x, 長さ）」にまとめる。
 // 全館の床は数万マスあり、1マスずつ書くと 1 MB を超えて読み込めなくなるため。
 function pack(m){
@@ -480,4 +502,4 @@ function validateProject(m){
  })
 }
 
-export {pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

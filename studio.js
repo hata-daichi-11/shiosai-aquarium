@@ -17,7 +17,7 @@ let roomCell=null,swimHint=false
 let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newItem('tank',0,0),decor='bench',moving=null
 // スマホ・タブレット（指で操作する端末）
 const touchUI=matchMedia('(pointer:coarse)').matches
-let glide=null,stickId=null,stickAt=null,sprint=false,pinchTurn=0,pinchFree=false
+let glide=null,stickId=null,stickAt=null,sprint=false,pinchTurn=0,pinchFree=false,flyUp=false,flyDown=false,lastSpace=0
 let walking=false,player=null,showRoute=false,drag=null,pinch=null,points=new Map(),cursor=null,shifted=0,joystick=[0,0],mapTransform=null,strafe=0,touch=false,autopilot=[],putAt=null
 const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10],['超巨大水槽',200,30,20]]
 const surfaces=[['stone','白御影石','#ccd4dc'],['sand','砂岩','#e2dbc4'],['slate','青灰石','#657c91']]
@@ -217,7 +217,9 @@ function refresh(){
  $('#steps').textContent=touchUI?'左側を押して移動（前へ倒し込むと走る）　右側をなぞって見回す　タップで調べる':innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
  if(walking&&player?.swimY!=null)$('#steps').textContent=touchUI?'海の中：左側で見ている向きに泳ぐ　ジャンプで浮かぶ':'海の中：見ている向きに泳ぐ　Space で浮かぶ'
  if(player?.seated)$('#steps').textContent='観客席　 ドラッグで見回す　 移動で通路に戻る'
- $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
+ if(walking&&player?.fly)$('#steps').textContent=touchUI?'飛行中：左側で水平に移動（前へ倒し込むと高速）　上昇・下降は長押し':'飛行中：WASD で水平移動　 Space 上昇　 Shift 下降　 R 高速　 Q ゆっくり　 N 貫通　 F 着地'
+ app.classList.toggle('flying',!!(walking&&player?.fly));$('#ghost').classList.toggle('on',!!player?.ghost);$('#fly').textContent=player?.fly?'着地':'飛ぶ'
+ $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('fly','fly',player?.fly?'着地する（F）':'飛ぶ（F・Space を2回）',player?.fly?'on':'')}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
  fieldPanel();paintSelection();dirty=true
 }
 function cancel(){
@@ -360,7 +362,7 @@ function partCopy(d,o){let v=clone(o);delete v.id;L.part(d,v)}
 function mode(v){
  if(v&&!player){note('歩ける床を作ってから一人称に切り替えます',true);toolChange('floor');return}
  if(walking===v)return
- if(!v){returnToDeck();serviceId=null;approachId=null}
+ if(!v){if(player?.fly||player?.fall!=null)backHome();returnToDeck();serviceId=null;approachId=null}
  cancel();walking=v;app.classList.remove('hiddenUI');keys={};autopilot=[];joystick=[0,0];drag=null;points.clear()
  scene.resize();refresh();scene.renderer.shadowMap.needsUpdate=true
 }
@@ -376,6 +378,7 @@ function showMenu(page='menu'){
   <h3>水槽と設備</h3><p>大きさを選んで床をクリック。設置後も「選択」でドラッグして動かせます。水槽の高さは台座込みです。R で回転、Delete で撤去、Ctrl ＋ Z で戻します。</p>
   <h3>機械室を見学する</h3><p>「水処理」でろ過機を選び「ろ過機の前に立つ」を押します。一人称でオレンジ色の機械を地図上で選ぶと、自動で歩いて点検に向かいます。</p>
   <h3>実際に歩いて確認</h3><p>俯瞰では右ドラッグで回転し、左ドラッグで平行移動します。ピンで開始位置を選べます。一人称では WASD または左下のパッドで移動、ドラッグで視線を動かします。地図の床を押すと、そこまで自動で歩きます。</p>
+  <h3>自由に飛ぶ</h3><p>一人称で F（または Space を2回）で飛び立ちます。WASD で水平に移動、Space で上昇、Shift で下降、R で高速、Q でゆっくり。キーを離すとその場にとどまります。N で「貫通」にすると、壁やガラスを抜けて水槽の中にも入れます。もう一度 F で真下の床に着地します（屋根の上や水槽の中なら、飛び立った場所に戻ります）。スマホは「飛ぶ」ボタンと、長押しの「上昇」「下降」です。</p>
   <p>V で視点の切替、H で操作表示の切替、Esc で戻ります。設計はこのブラウザに自動保存されます。</p>`
  }else if(page==='replace'){
   text=head('この間取りで始めますか','home','close')+info('現在の設計は「直前の設計を開く」に残ります。2つ以上の設計を残すときは先に書き出してください。')+row(button('export','書き出す','download'),button('replace','開く','check','primary'))
@@ -568,7 +571,9 @@ function act(name){
    })
    roomCell=cell;panel='mood';refresh();return
   }
-  case 'jump':if(walking&&player&&player.swimY!=null){player.rise=.7;return}if(walking&&player&&!player.seated&&player.jump==null){player.jump=0;player.leap=(keys.ShiftLeft||keys.ShiftRight||sprint)?1.3:1}return
+  case 'fly':toggleFly();return
+  case 'ghost':toggleGhost();return
+  case 'jump':if(walking&&player?.fly)return;if(walking&&player&&player.swimY!=null){player.rise=.7;return}if(walking&&player&&!player.seated&&player.jump==null){player.jump=0;player.leap=(keys.ShiftLeft||keys.ShiftRight||sprint)?1.3:1}return
   case 'fish':mutateItem(o=>{if(k==='auto')delete o.fish;else o.fish=k});return
   case 'delta':
    if(k==='ceiling'){
@@ -809,13 +814,24 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault()
  keys[e.code]=true
  if(walking)autopilot=[]
- if(e.code==='Space'&&walking&&!e.repeat){e.preventDefault();act('jump')}
+ if(e.code==='Space'&&walking){e.preventDefault()
+  if(!e.repeat){const now=e.timeStamp;if(now-lastSpace<300){lastSpace=0;toggleFly();return}lastSpace=now;act('jump')}}
+ if(walking&&!e.repeat&&e.code==='KeyF')toggleFly()
+ if(walking&&!e.repeat&&e.code==='KeyN'&&player?.fly)toggleGhost()
 }
 window.onkeyup=e=>keys[e.code]=false
 // ジャンプボタン：指を置いた瞬間に跳ぶ（もう片方の指でスティックを倒したまま走りながら押せる）
 $('#jump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();act('jump')})
 $('#jump').addEventListener('click',e=>{e.stopPropagation()},true)
-window.onblur=()=>{keys={};joystick=[0,0];points.clear();drag=null;pinch=null}
+// 上昇・下降ボタン：押しているあいだだけ
+for(const [id,set] of [['#flyUp',v=>flyUp=v],['#flyDown',v=>flyDown=v]]){
+ const b=$(id)
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);set(true);b.classList.add('held')})
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{set(false);b.classList.remove('held')})
+ b.addEventListener('click',e=>e.stopPropagation(),true)
+}
+for(const id of ['#fly','#ghost'])$(id).addEventListener('pointerdown',e=>e.stopPropagation())
+window.onblur=()=>{keys={};joystick=[0,0];points.clear();drag=null;pinch=null;flyUp=flyDown=false}
 // 描くのが遅いとき（1 コマ 26 ms 超が続く）は解像度を下げ、余裕があれば少しずつ戻す
 let paceAt=0,paceN=0,paceSum=0,paceLast=0
 function pace(t){
@@ -831,6 +847,92 @@ function pace(t){
  if(r!==scene.res){scene.res=r;scene.resize()}
  paceAt=t;paceN=0;paceSum=0
 }
+/* ===== 自由飛行 ===== */
+// 高さの範囲：部屋の中は床から天井まで、屋根の上と屋外は地面（海面）から 110 m まで
+function flyRange(x,z,y){
+ if(L.at(m,Math.floor(x),Math.floor(z))){
+  const c=L.ceilAt(m,Math.floor(x),Math.floor(z))
+  if(y<=c+.35)return [L.levelAt(m,x,z,y-1.62)+.35,c-.25]
+  return [c+.6,110]
+ }
+ return [Math.max(World.ground(x,z),World.SEA)+.35,110]
+}
+function toggleFly(){
+ const p=player;if(!walking||!p)return
+ if(p.fly){land();return}
+ if(p.fall!=null)return
+ if(p.seated){returnToDeck()}
+ const inSea=p.swimY!=null
+ p.home={x:p.x,z:p.z,yaw:p.yaw};p.fly=true;p.ghost=inSea;p.jump=null;p.swimY=null;p.rise=0;p.vel=[0,1.2,0];autopilot=[];serviceId=null;approachId=null
+ note(touchUI?'飛行中：上昇・下降は長押し。「貫通」で壁や水槽の中へ':'飛行中：Space で上昇、Shift で下降、N で壁や水槽を通り抜け、F で着地',false,4200)
+ refresh();dirty=true
+}
+function toggleGhost(){
+ const p=player;if(!p?.fly)return
+ if(p.ghost){
+  const [lo,hi]=flyRange(p.x,p.z,p.eye)
+  if(!L.canFly(m,p.x,p.z,p.eye)||p.eye<lo-.01||p.eye>hi+.01){note('ここでは通り抜けをやめられません。壁や水槽の外へ出てください',true);return}
+ }
+ p.ghost=!p.ghost;refresh()
+}
+// 着地：真下の歩ける床へ降りる。屋根の上・水槽やプールの中・壁の中なら、飛び立った場所へ戻る
+function land(){
+ const p=player,x=p.x,z=p.z,i=Math.floor(x),j=Math.floor(z)
+ let target=null,sea=false
+ if(L.at(m,i,j)){
+  const c=L.ceilAt(m,i,j),floor=L.levelAt(m,x,z,p.eye-1.62)
+  if(p.eye<=c+.35&&L.canWalk(m,x,z,.225,floor))target=floor
+ }else if(L.outside(m,x,z)){
+  const g=World.ground(x,z);if(World.SEA-g>1.45){sea=true;target=World.SEA-1.52}else if(L.canWalk(m,x,z,.225,g))target=g
+ }
+ p.fly=false;p.ghost=false;p.vel=null;flyUp=flyDown=false
+ if(target==null){backHome();note('ここには降りられないので、飛び立った場所に戻りました',true);refresh();return}
+ p.fall=0;p.landAt=target;p.landSea=sea
+ refresh();dirty=true
+}
+function backHome(){
+ const p=player;if(!p)return
+ if(p.home){p.x=p.home.x;p.z=p.home.z}
+ p.fly=false;p.ghost=false;p.fall=null;p.vel=null;p.swimY=null;flyUp=flyDown=false
+ const b=L.at(m,Math.floor(p.x),Math.floor(p.z))?L.levelAt(m,p.x,p.z,0):World.ground(p.x,p.z)
+ p.base=p.lastBase=b;p.eye=b+1.62;dirty=true
+}
+function flyStep(dt,side,ahead,yaw,pitch){
+ const p=player
+ p.yaw+=yaw*dt*1.74;p.pitch=L.clamp(p.pitch+pitch*dt*1.28,-1.45,1.45)
+ // 着地中：落ちていく
+ if(p.fall!=null){
+  p.fall=Math.min(40,p.fall+dt*26);p.eye-=p.fall*dt
+  const goal=p.landAt+1.62
+  if(p.eye<=goal){p.eye=goal;p.base=p.lastBase=p.landAt;p.fall=null;if(p.landSea)p.swimY=World.SEA+.1;refresh()}
+  dirty=true;return
+ }
+ if(!p.fly||!p.vel)return
+ const fast=keys.KeyR||sprint,slow=keys.KeyQ
+ const n0=Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw),v=fast?25:slow?2:8
+ const up=(keys.Space||flyUp?1:0)-(keys.ShiftLeft||keys.ShiftRight||flyDown?1:0)
+ const goal=[(co*side+si*ahead)/n0*v,up*(fast?12:slow?1.5:5),(si*side-co*ahead)/n0*v]
+ // ふわっと加速して、離すとその場にとどまる
+ const k=1-Math.exp(-dt*(side||ahead||up?4.5:3.2))
+ for(let a=0;a<3;a++)p.vel[a]+=(goal[a]-p.vel[a])*k
+ if(Math.hypot(...p.vel)<.02){p.vel=[0,0,0];return}
+ const dx=p.vel[0]*dt,dy=p.vel[1]*dt,dz=p.vel[2]*dt,n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))/.08))
+ for(let s=0;s<n;s++){
+  if(p.ghost){p.x+=dx/n;p.z+=dz/n;p.eye=L.clamp(p.eye+dy/n,-32,110);continue}
+  if(L.canFly(m,p.x+dx/n,p.z,p.eye))p.x+=dx/n;else p.vel[0]=0
+  if(L.canFly(m,p.x,p.z+dz/n,p.eye))p.z+=dz/n;else p.vel[2]=0
+  const [lo,hi]=flyRange(p.x,p.z,p.eye),y=L.clamp(p.eye+dy/n,lo,Math.max(lo,hi))
+  if(L.canFly(m,p.x,p.z,y))p.eye=y;else p.vel[1]=0
+ }
+ p.x=L.clamp(p.x,-650,650);p.z=L.clamp(p.z,-650,650)
+ dirty=true
+}
+function flyHud(){
+ const p=player,h=$('#flyHud'),on=walking&&!!p&&(p.fly||p.fall!=null)
+ h.hidden=!on;if(!on)return
+ const s=Math.hypot(...(p.vel||[0,0,0]))
+ h.innerHTML=`高度 ${(p.eye-1.62).toFixed(1)} m<small>${s.toFixed(1)} m/s</small>${p.ghost?'<span class="ghostOn">貫通中</span>':''}`
+}
 function tick(t){
  requestAnimationFrame(tick)
  let dt=L.clamp((t-when)/1000,0,.085);when=t
@@ -839,7 +941,8 @@ function tick(t){
  if(running&&!drag&&t-lastHour>8000){lastHour=t;stepPlant(1)}
  if(walking&&(side||ahead)&&serviceId){serviceId=null;fieldPanel()}
  if(walking&&(side||ahead)&&player.seated){returnToDeck();refresh()}
- if(walking&&(side||ahead||yaw||pitch||autopilot.length)){
+ if(walking&&player&&(player.fly||player.fall!=null))flyStep(dt,side,ahead,yaw,pitch)
+ else if(walking&&(side||ahead||yaw||pitch||autopilot.length)){
   let p=player
   p.yaw+=yaw*dt*1.74;p.pitch=L.clamp(p.pitch+pitch*dt*1.28,-1.38,1.38)
   let speed=(keys.ShiftLeft||keys.ShiftRight||sprint?5.4:2.78)*(p.swimY!=null?.62:1)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
@@ -871,10 +974,10 @@ function tick(t){
  // 俯瞰：払ったあとの慣性
  if(!walking&&glide){scene.shift(-glide[0]*dt*60,-glide[1]*dt*60);let k=Math.exp(-dt*4.5);glide=[glide[0]*k,glide[1]*k];if(Math.hypot(...glide)<.15)glide=null;dirty=true}
  // 一人称：ジャンプ
- if(walking&&player&&player.jump!=null){player.jump+=dt;let q=player.leap||1,k=player.jump/(.62*Math.sqrt(q));player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48*q:0);if(k>=1)player.jump=null;dirty=true}
+ if(walking&&player&&player.jump!=null&&!player.fly){player.jump+=dt;let q=player.leap||1,k=player.jump/(.62*Math.sqrt(q));player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48*q:0);if(k>=1)player.jump=null;dirty=true}
  if(walking&&(side||ahead)&&!$('#peek').hidden)peek(null)
  // 屋外は地面の高さに合わせ、海の深いところでは泳ぐ
- if(walking&&player&&!player.seated){
+ if(walking&&player&&!player.seated&&!player.fly&&player.fall==null){
   if(keys.Space&&player.swimY!=null)player.rise=.15
   const sw=World.settle(m,player,dt,ahead);if(sw)dirty=true
   if(sw!==swimHint){swimHint=sw;refresh()}
@@ -887,7 +990,7 @@ function tick(t){
  if(dirty){
   pace(t)
   lastFrame=t;dirty=false;scene.draw(walking,player);circuitLabels()
-  if(walking)radar()
+  if(walking){radar();flyHud()}
   else {
    let angle=-scene.bearing*180/Math.PI
    $('#dial').style.transform=`rotate(${angle}deg)`
