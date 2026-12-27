@@ -358,7 +358,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
       const m = new T.Mesh(e.geo, scanMat(e, U, { tint: new T.Color(.62, .5, .4), rough: .85 }))
       // 寝かせて斜めに立てかける（根元を砂に埋める）
       m.scale.set(k * .72, k, k * .72); m.rotation.set(0, 0, 0)
-      m.quaternion.setFromEuler(new T.Euler(rr(-.25, .25), rr(0, TAU), rr(.95, 1.25) * (R() < .5 ? -1 : 1), 'YXZ'))
+      m.quaternion.setFromEuler(new T.Euler(rr(-.25, .25), rr(0, TAU), rr(1.2, 1.45) * (R() < .5 ? -1 : 1), 'YXZ'))
       m.position.set(x, fy(x, z) - e.bb.min.y * k * .2 - .03, z); grp.add(m)
     }
   }

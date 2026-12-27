@@ -195,3 +195,43 @@ p{font-size:14px;line-height:1.68;color:#b5ccd8;margin:11px 0 2px}hr{border:0;bo
 @media(max-width:730px){#service{width:210px;padding:10px;top:calc(var(--h) + 12px)}#service p{font-size:12px}#service .head h2{font-size:14px}#service .inlineBtn{min-height:28px}#radar:has(+#service:not([hidden])){display:none}}
 @media(max-width:670px){#readout .quickhall{height:34px}}
 #inspector .tankLink{color:#7ff3df;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+/* ===== スマホ・タブレット（指で操作） ===== */
+#actions,#cross,#jump,#turnPhone{display:none}
+/* 俯瞰：設備を選ぶと、下に操作のボタンが並ぶ（設定は「詳細」で開く） */
+.touch.picked:not(.walking) #actions{display:flex;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);align-items:center;gap:4px;padding:6px 8px;border-radius:18px;z-index:2;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+#actions>b{font-size:13px;color:#cfeef6;margin:0 8px 0 6px;white-space:nowrap;font-weight:650}
+#actions .btn{flex-direction:column;gap:3px;min-width:60px;height:56px;font-size:12px;padding:4px 6px;border-radius:12px;flex:none}
+#actions .ib{flex:none;margin-left:2px}
+.touch.picked #dock,.touch.picked #tip{display:none}
+.touch.picked:not(.sheet) #inspector{display:none}
+.touch.sheet #inspector{z-index:3}
+/* 一人称：照準、ジャンプ、浮かぶスティック、調べた水槽の札 */
+.touch.walking #cross{display:block;position:absolute;left:50%;top:calc(50% + var(--h) / 2);width:20px;height:20px;margin:-10px 0 0 -10px;pointer-events:none}
+#cross::before,#cross::after{content:'';position:absolute;background:#f4fdffd9;box-shadow:0 0 0 1px #02131f80}
+#cross::before{left:9px;top:0;width:2px;height:20px}#cross::after{top:9px;left:0;height:2px;width:20px}
+.touch.walking #jump{display:grid;place-items:center;position:absolute;right:calc(var(--edge) + 4px);bottom:96px;width:80px;height:80px;border-radius:50%;pointer-events:auto;font-size:13px;font-weight:700;color:#e8fbff;touch-action:none}
+#jump:active{background:#7ff3df4d}
+.touch #touchPad{opacity:.5}
+#touchPad.floating{position:fixed;bottom:auto;opacity:1}
+#touchPad.run b{background:#ffd58a;border-color:#fff2cf}
+#peek{position:absolute;right:var(--edge);top:calc(var(--h) + 12px);width:290px;padding:14px;border-radius:18px;pointer-events:auto}
+#peek[hidden]{display:none}
+#peek p{font-size:13px;margin:6px 0 0}
+#peek .tankLink{color:#7ff3df;text-decoration:underline;text-underline-offset:3px}
+/* スマホの横持ち */
+@media (max-height:500px){
+ .touch{--h:44px}
+ .touch header .brand small{display:none}
+ .touch #stats{transform:scale(.82);transform-origin:left top}
+ .touch #inspector{top:calc(var(--h) + 6px);bottom:6px;max-height:none;width:300px}
+ .touch #radar{transform:scale(.78);transform-origin:left top}
+ .touch #walkOps{bottom:8px}
+ .touch.walking #jump{bottom:66px;width:72px;height:72px}
+ .touch #peek{top:calc(var(--h) + 6px);max-height:calc(100dvh - var(--h) - 80px);overflow:auto}
+ .touch #actions .btn{height:50px;min-width:54px}
+}
+/* 縦持ちのスマホ */
+@media (orientation:portrait) and (max-width:700px){
+ .touch #turnPhone{display:grid;position:fixed;inset:0;z-index:50;background:#071927f2;place-items:center;color:#e6f6ff;font-size:18px;font-weight:650;text-align:center;padding:30px}
+}
+.touch.sheet #actions{left:8px;transform:none;max-width:calc(100% - 330px)}

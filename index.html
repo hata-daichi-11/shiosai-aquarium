@@ -24,13 +24,18 @@
  <section id="north"></section>
  <div id="tip"></div>
  <nav id="dock" class="glass" aria-label="建築ツール"></nav>
+ <nav id="actions" class="glass" aria-label="選んだ設備の操作"></nav>
  <aside id="walkUI" hidden>
    <div id="radar" class="glass"><div><span>本館 1F</span><span id="direction"></span></div><canvas id="mini"></canvas></div>
    <div id="service" class="glass" hidden></div>
    <div id="touchPad"><b></b></div>
+   <div id="cross" aria-hidden="true"></div>
+   <button id="jump" class="glass" data-do="jump" aria-label="ジャンプ">ジャンプ</button>
+   <div id="peek" class="glass" hidden></div>
    <div class="walkInfo glass" id="steps"></div><div id="walkOps"></div>
  </aside>
  <div id="notice" role="status"></div>
+ <div id="turnPhone"><div>スマホは横向きにしてご利用ください</div></div>
  <div id="modal" hidden><section id="dialog" class="glass" role="dialog" aria-modal="true"></section></div>
  <section id="loader"><img src="mark.svg" alt=""><b>しおさい水族館</b><small>展示ホールを準備しています</small></section>
  <input type="file" id="import" accept=".json" hidden>

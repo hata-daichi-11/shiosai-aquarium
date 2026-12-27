@@ -10,6 +10,9 @@ const slot='shiosai.studio.layout.1',clone=structuredClone
 let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
 let m=H.design('arena'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
 let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newItem('tank',0,0),decor='bench',moving=null
+// スマホ・タブレット（指で操作する端末）
+const touchUI=matchMedia('(pointer:coarse)').matches
+let glide=null,stickId=null,stickAt=null,sprint=false,pinchTurn=0,pinchFree=false
 let walking=false,player=null,showRoute=false,drag=null,pinch=null,points=new Map(),cursor=null,shifted=0,joystick=[0,0],mapTransform=null,strafe=0,touch=false,autopilot=[],putAt=null
 const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10]]
 const surfaces=[['stone','白御影石','#ccd4dc'],['sand','砂岩','#e2dbc4'],['slate','青灰石','#657c91']]
@@ -123,6 +126,14 @@ function inspector(){
   scene.shift(0,up-(box._up||0));box._up=up
  }
 }
+// 指で操作するとき：設備を選ぶと、下に操作のボタンが並ぶ（設定の画面は「詳細」で開く）
+function actionBar(){
+ const o=!walking&&!moving?item():null,bar=$('#actions')
+ app.classList.toggle('picked',!!o)
+ if(!o){app.classList.remove('sheet');bar.innerHTML='';return}
+ const water=L.isWater(o)
+ bar.innerHTML=`<b>${esc(H.name(m,o))}</b>`+[button('info','詳細','settings'),button('move','移動','move'),button('turn','回転','rotation'),button('copy','複製','copy'),water?button('visit','前に立つ','walk','',!check.goals.get(o.id)):'',button('delete','撤去','erase','danger')].join('')+ib('done','x','選ぶのをやめる')
+}
 function fieldPanel(){
  const b=$('#service'),node=scene.net.nodes.get(serviceId)
  b.hidden=!(node&&walking)
@@ -153,7 +164,8 @@ function refresh(){
  if(!walking)inspector()
  viewport.style.cursor=walking?'grab':tool==='select'&&!moving?'grab':'crosshair'
  $('#walkUI').hidden=!walking;app.classList.toggle('walking',walking)
- $('#steps').textContent=innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
+ actionBar()
+ $('#steps').textContent=touchUI?'左側を押して移動（前へ倒し込むと走る）　右側をなぞって見回す　タップで調べる':innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
  if(player?.seated)$('#steps').textContent='観客席　 ドラッグで見回す　 移動で通路に戻る'
  $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
  fieldPanel();paintSelection();dirty=true
@@ -479,6 +491,9 @@ function act(name){
   case 'decor':decor=k;planned=L.newItem(k,0,0);break
   case 'turn':mutateItem(rotate);return
   case 'tone':mutateItem(o=>o.tone=+k);return
+  case 'info':app.classList.toggle('sheet');return
+  case 'peekClose':peek(null);return
+  case 'jump':if(walking&&player&&!player.seated&&player.jump==null)player.jump=0;return
   case 'fish':mutateItem(o=>{if(k==='auto')delete o.fish;else o.fish=k});return
   case 'delta':
    if(k==='ceiling'){
@@ -532,24 +547,37 @@ function pinchMetrics(){
 }
 viewport.oncontextmenu=e=>e.preventDefault()
 viewport.onpointerdown=e=>{
- e.preventDefault();viewport.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])
- if(points.size>=2){drag=null;pinch=pinchMetrics();return}
+ e.preventDefault();viewport.setPointerCapture(e.pointerId);glide=null
+ // 一人称：画面の左側に指を置くと、そこが移動のスティックになる（右側は見回す）
+ if(walking&&e.pointerType==='touch'&&stickId===null&&e.clientX<innerWidth*.42){stickId=e.pointerId;stickAt=[e.clientX,e.clientY];floatStick(e.clientX,e.clientY);autopilot=[];return}
+ points.set(e.pointerId,[e.clientX,e.clientY])
+ if(points.size>=2){drag=null;pinch=pinchMetrics();pinchTurn=0;pinchFree=false;return}
  if(walking&&app.classList.contains('hiddenUI')){act('hide');return}
  let x=e.clientX,y=e.clientY,p=cursorPoint(x,y),id=!walking&&!p?.wall&&['select','erase','tech'].includes(tool)?scene.pick(x,y):null
  touch=e.pointerType==='touch'
- let a={x,y,lastX:x,lastY:y,at:p,id,moved:false,btn:e.button,which:e.pointerId}
- if(!walking&&e.button===0&&tool==='select'&&!moving&&id&&!panel)a.item=clone(byId(id))
+ let a={x,y,lastX:x,lastY:y,at:p,id,moved:false,btn:e.button,which:e.pointerId,t0:performance.now(),vx:0,vy:0}
+ // 指で操作するときは、選んである設備だけをドラッグで動かせる（ほかは画面のスクロール）
+ if(!walking&&e.button===0&&tool==='select'&&!moving&&id&&!panel&&(!touch||id===focusId))a.item=clone(byId(id))
  drag=a;cursor=p
  if(walking){autopilot=[];return}
  paintSelection()
 }
 viewport.onpointermove=e=>{
  let x=e.clientX,y=e.clientY
+ if(e.pointerId===stickId){moveStick(x,y);return}
  if(points.has(e.pointerId))points.set(e.pointerId,[x,y])
  if(points.size>=2&&pinch){
   if(walking)return
-  let a=pinchMetrics();scene.span=L.clamp(scene.span*pinch[0]/Math.max(2,a[0]),4,185)
-  scene.bearing-=a[1]-pinch[1];scene.shift(pinch[2]-a[2],pinch[3]-a[3]);pinch=a;dirty=true;return
+  let a=pinchMetrics()
+  scene.shift(pinch[2]-a[2],pinch[3]-a[3])
+  // 2本指の中心を動かさずに拡大・縮小する
+  let q=scene.locate(a[2],a[3]);scene.span=L.clamp(scene.span*pinch[0]/Math.max(2,a[0]),4,185)
+  scene.setupCamera(false,player);let r=scene.locate(a[2],a[3]);if(q&&r){scene.focus.x+=q.x-r.x;scene.focus.z+=q.z-r.z}
+  // 回転は、はっきりひねったときだけ（拡大のつもりで回ってしまわないように）
+  let turn=Math.atan2(Math.sin(a[1]-pinch[1]),Math.cos(a[1]-pinch[1]));pinchTurn+=turn
+  if(!pinchFree&&Math.abs(pinchTurn)>.3)pinchFree=true
+  if(pinchFree)scene.bearing-=turn
+  pinch=a;dirty=true;return
  }
  if(!drag){
   if(!walking&&(tool!=='select'||moving)&&(tool!=='tech'||linkStep==='via'||moving)){let c=cursorPoint(x,y);if(c!==cursor){cursor=c;paintSelection()}}
@@ -560,11 +588,13 @@ viewport.onpointermove=e=>{
  drag.lastX=x;drag.lastY=y
  if(Math.hypot(x-drag.x,y-drag.y)>(touch?8:4))drag.moved=true
  if(walking){
-  player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038,-1.38,1.38)
+  // 指：指を動かした向きに視点が向く（ゲームの操作と同じ）。マウス：画面をつかんで回す
+  if(touch){player.yaw+=dx*.0058;player.pitch=L.clamp(player.pitch-dy*.0052,-1.38,1.38)}
+  else{player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038,-1.38,1.38)}
  }else if(drag.btn===2){
   scene.bearing-=dx*.007;scene.lift=L.clamp(scene.lift+dy*.006,.24,1.5707)
  }else if(drag.btn===1||(!drag.item&&!moving&&['select','tech'].includes(tool))){
-  if(drag.moved)scene.shift(-dx,-dy)
+  if(drag.moved){scene.shift(-dx,-dy);let k=.35,ms=Math.max(1,e.timeStamp-(drag.ts||e.timeStamp-16));drag.vx=drag.vx*(1-k)+dx/ms*16*k;drag.vy=drag.vy*(1-k)+dy/ms*16*k;drag.ts=e.timeStamp}
  }else{
   cursor=cursorPoint(x,y)
   paintSelection()
@@ -572,9 +602,14 @@ viewport.onpointermove=e=>{
  dirty=true
 }
 viewport.onpointerup=e=>{
+ if(e.pointerId===stickId){releaseStick();return}
  points.delete(e.pointerId)
  if(pinch){if(points.size===0)pinch=null;return}
  let a=drag;if(!a||a.which!==e.pointerId)return
+ // 一人称で、指で軽くタップ：その先にある水槽や観客席を調べる
+ if(walking&&touch&&!a.moved&&performance.now()-a.t0<500){drag=null;interact(e.clientX,e.clientY);return}
+ // 俯瞰で、指を払ったあとは少しのあいだ滑る
+ if(!walking&&touch&&a.moved&&!a.item&&!moving&&Math.hypot(a.vx,a.vy)>1.5)glide=[a.vx,a.vy]
  if(!walking&&a.btn===0){
   let p=cursorPoint(e.clientX,e.clientY)
   if(a.item&&!a.moved)selectItem(a.id)
@@ -582,7 +617,7 @@ viewport.onpointerup=e=>{
  }
  drag=null;cursor=null;paintSelection()
 }
-viewport.onpointercancel=()=>{drag=null;cursor=null;pinch=null;points.clear();paintSelection()}
+viewport.onpointercancel=e=>{if(e.pointerId===stickId)releaseStick();drag=null;cursor=null;pinch=null;points.clear();paintSelection()}
 viewport.onpointerleave=()=>{if(!drag&&cursor){cursor=null;paintSelection()}}
 viewport.onwheel=e=>{
  e.preventDefault()
@@ -602,7 +637,30 @@ function stick(e){
 }
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);autopilot=[];stick(e)}
 pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))stick(e)}
-pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{joystick=[0,0];pad.firstElementChild.style.transform=''}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{joystick=[0,0];sprint=false;pad.firstElementChild.style.transform=''}
+// 浮かぶスティック：触れたところが中心。前へ大きく倒し込むと走る
+function floatStick(x,y){pad.classList.add('floating');pad.style.left=(x-52)+'px';pad.style.top=(y-52)+'px'}
+function moveStick(x,y){
+ let a=(x-stickAt[0])/46,b=(y-stickAt[1])/46,n=Math.hypot(a,b)
+ sprint=n>1.35&&b<-.5
+ if(n>1){a/=n;b/=n}
+ joystick=[a,b];pad.firstElementChild.style.transform=`translate(${32*a}px,${32*b}px)`;pad.classList.toggle('run',sprint)
+}
+function releaseStick(){stickId=null;stickAt=null;joystick=[0,0];sprint=false;pad.classList.remove('floating','run');pad.style.left=pad.style.top='';pad.firstElementChild.style.transform=''}
+function interact(x,y){
+ scene.locate(x,y);const id=scene.pick(x,y),o=byId(id)
+ if(!o){peek(null);return}
+ if(o.kind==='stand'){takeSeat(o);return}
+ if(o.kind==='plant'){serviceId=o.id;fieldPanel();return}
+ if(L.isWater(o))peek(o)
+}
+// 一人称で調べた水槽の札
+function peek(o){
+ const b=$('#peek');if(!o){b.hidden=true;return}
+ const f=globalThis.shiosaiFish,isTank=o.kind==='tank'
+ b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">3D水槽ページで近くから見る ↗</a></p>`:info(`幅 ${o.w} m　奥行き ${o.d} m`))
+ b.hidden=false
+}
 function radar(){
  let c=mini.getContext('2d'),w=mini.width=424,h=mini.height=272
  let {l,r,t,b}=L.floorBounds(m),s=Math.min((w-12)/(r-l),(h-12)/(b-t)),dx=w*.5-(l+r)*.5*s,dz=h*.5-(t+b)*.5*s
@@ -672,7 +730,7 @@ function tick(t){
  if(walking&&(side||ahead||yaw||pitch||autopilot.length)){
   let p=player
   p.yaw+=yaw*dt*1.74;p.pitch=L.clamp(p.pitch+pitch*dt*1.28,-1.38,1.38)
-  let speed=(keys.ShiftLeft||keys.ShiftRight?5.4:2.78)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+  let speed=(keys.ShiftLeft||keys.ShiftRight||sprint?5.4:2.78)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
   let dx=(co*side+si*ahead)*speed,dz=(si*side-co*ahead)*speed
   if(autopilot.length){
    let [x,z]=autopilot[0],dist=Math.hypot(x-p.x,z-p.z)
@@ -698,6 +756,11 @@ function tick(t){
  }else if(!walking&&(side||ahead||yaw||pitch)){
   scene.shift((side+yaw)*dt*392,-(ahead+pitch)*dt*392);dirty=true
  }
+ // 俯瞰：払ったあとの慣性
+ if(!walking&&glide){scene.shift(-glide[0]*dt*60,-glide[1]*dt*60);let k=Math.exp(-dt*4.5);glide=[glide[0]*k,glide[1]*k];if(Math.hypot(...glide)<.15)glide=null;dirty=true}
+ // 一人称：ジャンプ
+ if(walking&&player&&player.jump!=null){player.jump+=dt;let k=player.jump/.62;player.eye=1.62+(k<1?Math.sin(Math.PI*k)*.48:0);if(k>=1)player.jump=null;dirty=true}
+ if(walking&&(side||ahead)&&!$('#peek').hidden)peek(null)
  const quick=!!(side||ahead||yaw||pitch||autopilot.length||drag?.moved||pinch)
  if(scene.renderer.soft&&scene.renderer.quick!==quick){scene.renderer.quick=quick;dirty=true}
  if(!scene.renderer.soft&&scene.hasWater&&walking&&t-lastFrame>40)dirty=true
@@ -715,6 +778,7 @@ function tick(t){
  }
 }
 function initialize(){
+ app.classList.toggle('touch',touchUI)
  try{
   scene=new Museum(viewport)
   scene.resize()
