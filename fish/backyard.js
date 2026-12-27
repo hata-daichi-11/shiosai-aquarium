@@ -9,7 +9,7 @@ const TAU = Math.PI * 2
 const lite = () => !!globalThis.shiosaiLite
 
 // 材料ごとに形を集めて、最後に1つずつまとめる
-class Kit {
+export class Kit {
   constructor() { this.b = new Map() }
   add(mat, g) { if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); return g }
   box(mat, w, h, d, x, y, z, ry = 0) { const g = new T.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); return this.add(mat, g) }

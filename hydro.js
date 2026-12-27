@@ -278,6 +278,8 @@ function campus(){
   // スタジアムの客席の前にあったろ過装置も、機械室へ
   move(50,157,-50);move(49,159,-44);move(51,159,-39)
   m.features=[...(m.features||[]),{type:'plant',x,z,w,d,h:6,door:'s',at:161}]}
+ // 骨格標本：シロナガスクジラ館の入口側の床。頭の上に全長24 mの骨格を吊るす
+ m.features=[...(m.features||[]),{type:'bones',x:-67,z:-144,w:57,d:32,h:16,hang:[-30,-126,9,24]}]
  // 行き止まりを減らす：シャチ館の裏からシロナガスクジラ館へ直接。クラゲの部屋・ナイトショー会場・クジラ館からは屋外へも出られる
  {const keep=Object.keys(m.walls).filter(k=>m.walls[k]==='door')
   corridor(-2,-112,4,4,8,[['h',-2,-108,4],['h',-2,-112,4]])

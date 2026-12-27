@@ -176,6 +176,16 @@ function wallSide(m,o){
 }
 // 特別な部屋の固定設備（クラゲの柱水槽・ショーの客席）。歩けない場所で、描画にも同じ位置を使う
 const solidCache=new WeakMap()
+// 骨格標本の置き場所：南の壁ぞいに展示台3つ、頭の上にシロナガスクジラ
+function boneSpots(f){
+ const z=f.z+f.d-2.6,x=f.x
+ return [
+  {k:'orca',x:x+7.5,z,w:9,d:2.6,L:7},
+  {k:'dolphin',x:x+16,z,w:4,d:1.7,L:2.6},
+  {k:'sealion',x:x+22,z,w:3.4,d:1.7,L:2.1},
+  {k:'bluewhale',x:f.hang[0],z:f.hang[1],y:f.hang[2],L:f.hang[3]||24,hang:1}
+ ]
+}
 function featureSolids(f){
  if(solidCache.has(f))return solidCache.get(f)
  const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
@@ -207,6 +217,8 @@ function featureSolids(f){
   B(x0+6,z0+.4,x0+12,z0+1,'shelf',2)
   B(x1-1,z1-7,x1-.4,z1-1,'lockers',2)
  }
+ // 骨格標本：低い展示台（吊るしたクジラは頭の上なので当たらない）
+ if(f.type==='bones')for(const b of boneSpots(f))if(!b.hang)B(b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2,'plinth',.6)
  if(f.type==='show'&&f.seat){
   const [x0,z0,x1,z1]=f.seat
   out.push({c:0,x0,z0,x1,z1,k:'seats'})
@@ -483,7 +495,7 @@ function validateProject(m){
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard'].includes(f.type)&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4)))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard','bones'].includes(f.type)&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
@@ -502,4 +514,4 @@ function validateProject(m){
  })
 }
 
-export {canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

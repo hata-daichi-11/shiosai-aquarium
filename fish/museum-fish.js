@@ -1,6 +1,7 @@
 import { makeBubbles } from './bubbles.js'
 import { makeGalleries } from './gallery.js'
 import { makeGuides } from './guides.js'
+import { makePanels } from './panels.js'
 import { makeFeatures } from './features.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
@@ -490,6 +491,13 @@ function sync(s, m) {
   // 床の案内灯
   const uk = JSON.stringify([m.walls, m.items.map(o => [o.x, o.z, o.w, o.d, o.kind]), m.galleries, m.features, Object.keys(m.tiles).length, m.moods])
   if (s.guideKey !== uk) { s.floorGuide?.dispose(); s.floorGuide = null; try { s.floorGuide = makeGuides(m) } catch (e) { console.warn('案内灯を作れませんでした', e) } if (s.floorGuide) s.fishRoot.add(s.floorGuide.group); s.guideKey = uk }
+  // 解説パネル
+  const pk = JSON.stringify([m.items.map(o => [o.id, o.kind, o.x, o.z, o.w, o.d, o.h, o.fish]), m.features, m.walls === s.panelWalls])
+  if (s.panelKey !== pk) {
+    s.panels?.dispose(); s.panels = null
+    try { s.panels = makePanels(m, { tank: o => { const k = themeOf(o); return k === 'none' ? null : { name: THEMES[k].name, keys: Object.keys(THEMES[k].fish) } }, pool: o => { const k = poolThemeOf(o); return k === 'whales' ? 'beluga' : k } }) } catch (e) { console.warn('解説パネルを作れませんでした', e) }
+    if (s.panels) s.fishRoot.add(s.panels.group); s.panelKey = pk; s.panelWalls = m.walls
+  }
   // クラゲの部屋・イルカのショー会場
   const fk = JSON.stringify(m.features || [])
   if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }
@@ -589,6 +597,7 @@ function step(s) {
     if (g) { const far = t === 0; for (const c of g.children) if (c.userData.deco) c.visible = !far }
   }
   s.features?.update(FR, s.renderer)
+  s.panels?.update(s.eye)
   // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
   if (s.seaFish) {
     for (const x of s.seaFish) run([x], s.seaActive === false ? 0 : s.seaFilm ? 2 : tier(cam, x.box), dt, now)
