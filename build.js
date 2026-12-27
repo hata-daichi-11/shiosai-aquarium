@@ -289,6 +289,8 @@ class Museum{
   const ta=L.floorKeys(m)
   const pits=new Set()
   for(let a of m.items)if(a.kind==='pool')for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)pits.add(L.key(x,z))
+  // 地下の観覧室へ下りる階段の吹き抜け
+  for(const g of m.galleries||[])for(let x=g.x;x<g.x+g.w;x++)for(let z=g.z;z<g.z+g.d;z++)if(L.stairT(g,x+.5,z+.5)<=1)pits.add(L.key(x,z))
   const visible=ta.filter(k=>!pits.has(k))
   for(let roof of [false,true]){
    // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える

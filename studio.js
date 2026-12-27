@@ -807,8 +807,8 @@ function tick(t){
   }
   let n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.08)
   for(let j=0;j<n;j++){
-   if(L.canWalk(m,p.x+dx/n,p.z))p.x+=dx/n
-   if(L.canWalk(m,p.x,p.z+dz/n))p.z+=dz/n
+   if(L.canWalk(m,p.x+dx/n,p.z,undefined,p.base||0))p.x+=dx/n
+   if(L.canWalk(m,p.x,p.z+dz/n,undefined,p.base||0))p.z+=dz/n
   }
   strafe+=Math.hypot(dx,dz)*3.88;if(!p.seated)p.eye=(p.base||0)+1.62+Math.sin(strafe)*.012;dirty=true
  }else if(!walking&&(side||ahead||yaw||pitch)){

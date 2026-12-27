@@ -214,7 +214,15 @@ function poolShell(s,o){
     let q=(u-r)*side
     box(axis?a:q,y,axis?q:a,axis?w:t,ht,axis?t:w,c,mat)
    }
-   wall(0,-h/2,.12,span,h,.24,0x549bb2)
+   // 地下の観覧室に面した辺：壁に窓の穴を開ける（窓のアクリルは fish/water.js が描く）
+   const sd=axis?(side<0?'n':'s'):(side<0?'w':'e'),win=s.model&&L.poolWindow(s.model,o)
+   if(win&&win.side===sd){
+    const c=axis?o.x+o.w/2:o.z+o.d/2,l0=win.a0-c,l1=win.a1-c,half0=span/2
+    wall((-half0+l0)/2,-h/2,.12,l0+half0,h,.24,0x549bb2)
+    wall((l1+half0)/2,-h/2,.12,half0-l1,h,.24,0x549bb2)
+    wall((l0+l1)/2,(-h+win.y0)/2,.12,l1-l0,win.y0+h,.24,0x549bb2)
+    wall((l0+l1)/2,win.y1/2,.12,l1-l0,-win.y1,.24,0x549bb2)
+   }else wall(0,-h/2,.12,span,h,.24,0x549bb2)
    wall(0,.092,.18,span,.184,.355,trim)
    wall(0,.187,.15,span-.06,.024,.096,0x263a44,'steel')
    wall(0,.2,.154,span-.08,.018,.022,0x92adba,'steel')

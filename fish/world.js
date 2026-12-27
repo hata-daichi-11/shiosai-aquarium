@@ -415,7 +415,8 @@ const LOOK = {
   fantasy: { hemi: .12, sky: 0x6c5cff, gnd: 0x0e1030, sun: 0, fill: .22 },
   outdoor: { hemi: 1.05, sky: 0xd8ecff, gnd: 0xcdbf9f, sun: 1.75, fill: .45 },
   under: { hemi: .75, sky: 0x8fd4ff, gnd: 0x1a4c62, sun: .55, fill: .3 },
-  tunnel: { hemi: .32, sky: 0x4aa3d8, gnd: 0x0a2230, sun: .5, fill: .12 }
+  tunnel: { hemi: .32, sky: 0x4aa3d8, gnd: 0x0a2230, sun: .5, fill: .12 },
+  gallery: { hemi: .2, sky: 0x5ab8e0, gnd: 0x061520, sun: 0, fill: .1 }
 }
 const cur = { hemi: 1, sky: new T.Color(0xf2f7fa), gnd: new T.Color(0xd9dfe3), sun: 1, fill: 1 }
 let lastT = 0
@@ -440,7 +441,8 @@ function look(s, walk, p) {
   const cam = s.camera.position
   const room = walk && p ? s.rooms?.at(p.x, p.z) : null
   const under = walk && cam.y < SEA && cam.z > SHORE - 3 && Math.abs(cam.x) < L.OUT.x
-  const k = !walk ? 'normal' : under ? 'under' : room && room.mood !== 'open' ? room.mood : 'outdoor'
+  // 地下の観覧室では、プールの窓の光だけの暗い部屋
+  const k = !walk ? 'normal' : under ? 'under' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
   const tg = LOOK[k], a = walk ? 1 - Math.exp(-dt * 3.5) : 1
   cur.hemi += (tg.hemi - cur.hemi) * a; cur.sun += (tg.sun - cur.sun) * a; cur.fill += (tg.fill - cur.fill) * a
   cur.sky.lerp(new T.Color(tg.sky), a); cur.gnd.lerp(new T.Color(tg.gnd), a)
@@ -510,7 +512,8 @@ export const SEA_SCHOOLS = [
 // 屋外では地面の高さに合わせ、深いところでは泳ぐ（見ている向きに進み、ジャンプで浮かぶ）
 export function settle(m, p, dt, ahead) {
   const onFloor = !!L.at(m, p.x, p.z)
-  const gy = onFloor ? 0 : ground(p.x, p.z)
+  // 館内の床は 0。地下の観覧室と階段では、その高さ
+  const gy = onFloor ? L.levelAt(m, p.x, p.z, p.base ?? 0) : ground(p.x, p.z)
   p.base = gy
   if (!onFloor && SEA - gy > 1.45) {
     if (p.swimY == null) p.swimY = Math.min(gy + 1.62, SEA + .2)

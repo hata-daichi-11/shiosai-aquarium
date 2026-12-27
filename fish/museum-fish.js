@@ -495,10 +495,11 @@ function sync(s, m) {
 // プール：澄んだ水と、海獣・ペンギン
 function syncPool(s, o) {
   const outdoor = s.rooms?.at(o.x + o.w / 2, o.z + o.d / 2)?.mood === 'open'
-  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor].join(','), old = s.fish.get(o.id)
+  const win = s.model ? L.poolWindow(s.model, o) : null
+  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
   if (old && old.key === key) return
   if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
-  const water = makePool(o, outdoor), geo = poolGeom(o)
+  const water = makePool(o, outdoor, win), geo = poolGeom(o)
   s.fishRoot.add(water.group)
   // 見え方の判定には、跳ねたとき・上陸場にいるときの分も含める
   const box = { min: water.wbox.min.clone(), max: water.wbox.max.clone() }; box.max.y += 3
@@ -549,8 +550,9 @@ function step(s) {
   s.lod = [0, 0, 0, 0]
   for (const f of s.fish.values()) {
     const t = tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now)
-    // 見えない水槽は、水・岩・サンゴも描かない
-    if (f.tank?.group) f.tank.group.visible = t > 0
+    // 見えない・遠い水槽は、岩・サンゴ・水草だけ描かない（水・壁・ガラスは消さない）
+    const g = f.tank?.group
+    if (g) { const far = t === 0; for (const c of g.children) if (c.userData.deco) c.visible = !far }
   }
   // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
   if (s.seaFish) {

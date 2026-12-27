@@ -85,7 +85,7 @@ export function tankUniforms(o, wbox) {
     uLDir: { value: new T.Vector3(.08, -1, .05).normalize() },
     uCaus: { value: 1.6 }, uCausS: { value: 1.6 }, uShaftS: { value: 1.25 }, uVolI: { value: .9 },
     // 光の筋を集める回数（スマホは少なく）
-    uSteps: { value: globalThis.shiosaiLite ? 6 : 14 },
+    uSteps: { value: globalThis.shiosaiLite ? 8 : 14 },
     uTube: { value: new T.Vector4(0, 0, 0, 0) }
   }
 }
@@ -160,8 +160,9 @@ export function volumeMaterials(U) {
         vec3 col = mix(uScat, uScatTop, k * k) * (1.0 - tMean(Tr));
         // 光の筋：視線に沿って水の中を少しずつ進み、照らされた水が散らす光を集める
         // 長い視線（トンネルや大水槽を奥まで見通すとき）でも間引きの模様が出ないよう、光の筋を集めるのは手前 12 m まで
-        float dt = min(path, 12.0) / float(uSteps);
-        float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + fract(uTime * 7.31));
+        // 等間隔に集める（画素ごとのばらつきを入れると、ざらつきとちらつきになる）
+        float dt = min(path, 10.0) / float(uSteps);
+        float j = .5;
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 14; i++) {
           if (i >= uSteps) break;
@@ -344,7 +345,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
   }
   const add = (e, mat, x, z, sx, sy, sz, ry, sink = 0) => {
     const m = new T.Mesh(e.geo, mat); m.scale.set(sx, sy, sz); m.rotation.y = ry
-    m.position.set(x, fy(x, z) - e.bb.min.y * sy - sink, z); m.castShadow = false; m.receiveShadow = true; grp.add(m); return m
+    m.position.set(x, fy(x, z) - e.bb.min.y * sy - sink, z); m.castShadow = false; m.receiveShadow = true; m.userData.deco = true; grp.add(m); return m
   }
   const rocks = Math.max(2, Math.min(18, Math.round(w * d * E.n)))
   const tint = E.tint ? new T.Color(...E.tint) : undefined
@@ -378,7 +379,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
       // 寝かせて斜めに立てかける（根元を砂に埋める）
       m.scale.set(k * .72, k, k * .72); m.rotation.set(0, 0, 0)
       m.quaternion.setFromEuler(new T.Euler(rr(-.25, .25), rr(0, TAU), rr(1.2, 1.45) * (R() < .5 ? -1 : 1), 'YXZ'))
-      m.position.set(x, fy(x, z) - e.bb.min.y * k * .2 - .03, z); grp.add(m)
+      m.position.set(x, fy(x, z) - e.bb.min.y * k * .2 - .03, z); m.userData.deco = true; grp.add(m)
     }
   }
   if (E.stem) {
@@ -397,7 +398,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
         p.set(x, y0 - e.bb.min.y * k - .01, z); sv.set(k * .75, k, k * .75)
         im.setMatrixAt(i, mt.compose(p, q, sv)); im.setColorAt(i, col.setRGB(.75, 1, .6).multiplyScalar(rr(1.3, 1.8)))
       }
-      im.frustumCulled = false; grp.add(im)
+      im.frustumCulled = false; im.userData.deco = true; grp.add(im)
     }
   }
 }
@@ -450,10 +451,13 @@ function tileTex() {
   TILE = new T.CanvasTexture(c); TILE.colorSpace = T.SRGBColorSpace; TILE.wrapS = TILE.wrapT = T.RepeatWrapping; TILE.anisotropy = 8
   return TILE
 }
-export function makePool(o, outdoor = false) {
+export function makePool(o, outdoor = false, win = null) {
   const h = o.depth
   // 水の入っている範囲：プールの内壁の内側、底から水面まで
   const wbox = { min: new T.Vector3(o.x + .25, -h + .02, o.z + .25), max: new T.Vector3(o.x + o.w - .25, .074, o.z + o.d - .25) }
+  // 観覧窓の辺は、窓のアクリル（プールの外枠）まで水が来る
+  const inner = { min: wbox.min.clone(), max: wbox.max.clone() }
+  if (win) { if (win.side === 'n') wbox.min.z = o.z; if (win.side === 's') wbox.max.z = o.z + o.d; if (win.side === 'w') wbox.min.x = o.x; if (win.side === 'e') wbox.max.x = o.x + o.w }
   const U = tankUniforms(o, wbox)
   U.uAbs.value.set(...POOL_WATER.abs); U.uScat.value.set(POOL_WATER.scat); U.uScatTop.value.set(POOL_WATER.top)
   U.uLampCol.value.set(outdoor ? '#fff3dc' : '#e8f6ff')
@@ -474,14 +478,34 @@ export function makePool(o, outdoor = false) {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 4, uv.getY(i) * ht / 4)
     g.rotateX(rx); g.rotateY(ry); g.translate(x, y, z); geos.push(g)
   }
-  const e = .002, yc = (wbox.min.y + wbox.max.y + .1) / 2, hh = size.y + .1
+  const e = .002, ib = inner, isz = ib.max.clone().sub(ib.min), imid = ib.max.clone().add(ib.min).multiplyScalar(.5)
+  const y0 = ib.min.y - .05, y1 = ib.max.y + .05
   tile(size.x, size.z, mid.x, wbox.min.y - .015, mid.z, 0, -Math.PI / 2)
-  tile(size.x, hh, mid.x, yc, wbox.min.z + e, 0); tile(size.x, hh, mid.x, yc, wbox.max.z - e, Math.PI)
-  tile(size.z, hh, wbox.min.x + e, yc, mid.z, Math.PI / 2); tile(size.z, hh, wbox.max.x - e, yc, mid.z, -Math.PI / 2)
+  // 内壁の1面を、窓の穴を避けて張る（a：壁に沿った位置、y：高さ）
+  const side = (sd, A0, A1, Y0, Y1) => {
+    if (A1 - A0 < .01 || Y1 - Y0 < .01) return
+    const a = (A0 + A1) / 2, y = (Y0 + Y1) / 2, w = A1 - A0, ht = Y1 - Y0
+    if (sd === 'n') tile(w, ht, a, y, ib.min.z + e, 0); else if (sd === 's') tile(w, ht, a, y, ib.max.z - e, Math.PI)
+    else if (sd === 'w') tile(w, ht, ib.min.x + e, y, a, Math.PI / 2); else tile(w, ht, ib.max.x - e, y, a, -Math.PI / 2)
+  }
+  for (const sd of ['n', 's', 'w', 'e']) {
+    const A0 = sd === 'n' || sd === 's' ? ib.min.x : ib.min.z, A1 = sd === 'n' || sd === 's' ? ib.max.x : ib.max.z
+    if (win && win.side === sd) {
+      side(sd, A0, win.a0, y0, y1); side(sd, win.a1, A1, y0, y1)
+      side(sd, win.a0, win.a1, y0, win.y0); side(sd, win.a0, win.a1, win.y1, y1)
+    } else side(sd, A0, A1, y0, y1)
+  }
   const shellGeo = mergeGeos(geos)
   const shell = new T.Mesh(shellGeo, waterPatch(new T.MeshStandardMaterial({ map: tileTex(), roughness: .35, metalness: 0 }), U))
   shell.receiveShadow = true
   grp.add(v1, v2, surf, shell)
+  // 観覧窓の厚いアクリル（プールの外枠の面）
+  if (win) {
+    const w = win.a1 - win.a0, ht = win.y1 - win.y0, g = new T.PlaneGeometry(w, ht), a = (win.a0 + win.a1) / 2, y = (win.y0 + win.y1) / 2
+    if (win.side === 'n') g.translate(a, y, o.z - .005); else if (win.side === 's') { g.rotateY(Math.PI); g.translate(a, y, o.z + o.d + .005) }
+    else if (win.side === 'w') { g.rotateY(Math.PI / 2); g.translate(o.x - .005, y, a) } else { g.rotateY(-Math.PI / 2); g.translate(o.x + o.w + .005, y, a) }
+    const pane = new T.Mesh(g, tubeGlass()); pane.renderOrder = 3; grp.add(pane)
+  }
   return {
     group: grp, U, wbox,
     dispose() { boxGeo.dispose(); surf.geometry.dispose(); shellGeo.dispose(); grp.removeFromParent() }
@@ -543,12 +567,15 @@ export function makeTunnel(t, theme, side) {
   const sh = new T.Shape(); sh.moveTo(-side - .35, -.04); sh.lineTo(side + .35, -.04); sh.lineTo(side + .35, H + .45); sh.lineTo(-side - .35, H + .45); sh.closePath()
   const hole = new T.Path(); const r = TUBE_R + .06
   hole.moveTo(r, 0); hole.lineTo(r, TUBE_CY); hole.absarc(0, TUBE_CY, r, 0, Math.PI, false); hole.lineTo(-r, 0); hole.closePath(); sh.holes.push(hole)
+  // 端の壁は水の外（館内の側）にあるので、水の色を乗せない暗いコンクリートにする
+  const ends = []
   for (const at of [a0 - END, a1]) {
     const g = new T.ExtrudeGeometry(sh, { depth: END, bevelEnabled: false, curveSegments: 40 })
     g.deleteAttribute('uv'); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
-    const m = new T.Matrix4().makeTranslation(along ? at : cu, 0, along ? cu : at).multiply(basis)
-    place(g.toNonIndexed ? g : g, m)
+    g.applyMatrix4(new T.Matrix4().makeTranslation(along ? at : cu, 0, along ? cu : at).multiply(basis)); ends.push(g)
   }
+  const endWalls = new T.Mesh(mergeAny(ends), new T.MeshStandardMaterial({ color: '#1d2a33', roughness: .9 })); endWalls.receiveShadow = true
+  grp.add(endWalls)
   const walls = new T.Mesh(mergeAny(geos), wall); walls.castShadow = true; walls.receiveShadow = true
   grp.add(walls)
   // アクリルの管・継ぎ目の金具・足もとの明かり

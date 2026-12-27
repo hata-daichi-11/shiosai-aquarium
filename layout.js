@@ -238,7 +238,70 @@ function pathCheck(m,start,force=false){
  return {first,doors,all,reached,prev,goals,blocked:[...goals.values()].filter(k=>!k).length}
 }
 const cellPoint=p=>p.split(',').map(n=>Number(n)+.5)
-function canWalk(m,x,z,r=.225){
+/* ---------- 地下の観覧室（m.galleries） ----------
+ g={x,z,w,d,depth,stair:{side:'n'|'s'|'e'|'w',len},win:'n'|'s'|'e'|'w'}
+ プールのとなりの床下にある部屋。上の床はそのまま歩ける。stair.side の端に階段の吹き抜けがあり、そこから下りる。
+ win の辺はプールに接し、厚いアクリルの窓からプールの中が見える */
+const inRect=(g,x,z,e=0)=>x>g.x-e&&x<g.x+g.w+e&&z>g.z-e&&z<g.z+g.d+e
+// 階段の上り口からの距離の割合（0：上り口、1：下まで）。階段の帯の外は null
+function stairT(g,x,z){
+ const s=g.stair,L=s.len
+ let t
+ if(s.side==='e')t=(g.x+g.w-x)/L;else if(s.side==='w')t=(x-g.x)/L;else if(s.side==='s')t=(g.z+g.d-z)/L;else t=(z-g.z)/L
+ return t
+}
+const lateral=(g,x,z,e=0)=>g.stair.side==='e'||g.stair.side==='w'?z>g.z+e&&z<g.z+g.d-e:x>g.x+e&&x<g.x+g.w-e
+// 床の高さ：base は今いる高さ（地下にいるか、上の床にいるか）
+function levelAt(m,x,z,base=0){
+ for(const g of m.galleries||[]){
+  if(!inRect(g,x,z))continue
+  const t=stairT(g,x,z)
+  if(t<=1)return -g.depth*Math.max(0,t)
+  return base<-1?-g.depth:0
+ }
+ return 0
+}
+// 地下の観覧室の出入り：上の床からは階段の上り口からだけ吹き抜けに入れる。地下からは部屋の外へ出られない
+function galleryBlocks(m,x,z,r,base){
+ for(const g of m.galleries||[]){
+  if(!inRect(g,x,z,r+.3))continue
+  const corners=[[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r]]
+  const inBand=([a,b])=>inRect(g,a,b)&&stairT(g,a,b)<=1
+  const below=base<-.5
+  if(!below){
+   // 吹き抜けに触れるなら、横幅の中にいて、部屋の奥（階段の下より先）ではないこと
+   if(corners.some(inBand)&&!(corners.every(([a,b])=>lateral(g,a,b,.02))&&stairT(g,x,z)<=1.02))return true
+  }else{
+   for(const [a,b] of corners){
+    if(inRect(g,a,b,-.02)){
+     // 階段の途中から横の床（地下）へは下りられない
+     if(stairT(g,a,b)>1&&base>-g.depth*.8)return true
+     continue
+    }
+    // 部屋の外：階段の上り口の先だけ
+    if(!(stairT(g,a,b)<0&&lateral(g,a,b,.02)))return true
+   }
+  }
+ }
+ return false
+}
+// プールの観覧窓：プールに接する観覧室があれば、その辺と範囲（ワールド座標）
+function poolWindow(m,o){
+ if(o.kind!=='pool'||o.rot)return null
+ for(const g of m.galleries||[]){
+  const w=g.win,x0=Math.max(g.x,o.x),x1=Math.min(g.x+g.w,o.x+o.w),z0=Math.max(g.z,o.z),z1=Math.min(g.z+g.d,o.z+o.d)
+  // win は観覧室から見たプールの向き。プールの側では逆の辺
+  if(w==='n'&&g.z===o.z+o.d&&x1-x0>1)return {side:'s',a0:x0+.4,a1:x1-.4,y0:-g.depth+.12,y1:-.45,g}
+  if(w==='s'&&g.z+g.d===o.z&&x1-x0>1)return {side:'n',a0:x0+.4,a1:x1-.4,y0:-g.depth+.12,y1:-.45,g}
+  if(w==='w'&&g.x===o.x+o.w&&z1-z0>1)return {side:'e',a0:z0+.4,a1:z1-.4,y0:-g.depth+.12,y1:-.45,g}
+  if(w==='e'&&g.x+g.w===o.x&&z1-z0>1)return {side:'w',a0:z0+.4,a1:z1-.4,y0:-g.depth+.12,y1:-.45,g}
+ }
+ return null
+}
+function canWalk(m,x,z,r=.225,base=0){
+ if(m.galleries&&galleryBlocks(m,x,z,r,base))return false
+ // 地下にいるときは、上の床の壁や物には当たらない（観覧室の中は空いている）
+ if(base<-.5&&(m.galleries||[]).some(g=>inRect(g,x,z,.05)))return true
  for(let dx of [-r,r])for(let dz of [-r,r])if(!at(m,x+dx,z+dz)&&!outside(m,x+dx,z+dz))return false
  for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++){
   for(let [d,u,v] of sides(i,j)){
@@ -274,6 +337,7 @@ function validateProject(m){
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
+ if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=80)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
@@ -292,4 +356,4 @@ function validateProject(m){
  })
 }
 
-export {TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
