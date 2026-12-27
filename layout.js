@@ -186,6 +186,19 @@ function boneSpots(f){
   {k:'bluewhale',x:f.hang[0],z:f.hang[1],y:f.hang[2],L:f.hang[3]||24,hang:1}
  ]
 }
+// 中庭：芝生と小道、木・ベンチ・街灯、北側にレストランと売店（u：西→東、v：北→南。f の角から m）
+function gardenSpots(f){
+ const X=f.x,Z=f.z,P=(k,u,v,o={})=>({k,x:X+u,z:Z+v,...o})
+ const out=[
+  P('restaurant',67,5,{w:22,d:8}),P('shop',21,4,{w:10,d:6}),
+  P('jacaranda',35,4.5,{h:9}),P('jacaranda',41,16.5,{h:8.5}),P('island',5,4.5,{h:6.5}),P('island',23,16.5,{h:6}),P('island',47,4,{h:6.2}),P('island',76,17,{h:5.5}),
+  P('bench',30,8.1,{rot:Math.PI}),P('bench',16,12.9,{rot:0}),P('bench',34,12.9,{rot:0})
+ ]
+ for(let u=4;u<80;u+=10)out.push(P('lamp',u,u%20===4?8.5:12.5))
+ for(let i=0;i<3;i++)for(let j=0;j<2;j++)out.push(P('picnic',60+i*7,15+j*3.6,{rot:Math.PI/2}))
+ out.push(P('planter',55,7.8,{rot:0}),P('planter',79,7.8,{rot:0}),P('planter',15,7.8,{rot:0}),P('planter',27,7.8,{rot:0}))
+ return out
+}
 function featureSolids(f){
  if(solidCache.has(f))return solidCache.get(f)
  const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
@@ -219,6 +232,14 @@ function featureSolids(f){
  }
  // 骨格標本：低い展示台（吊るしたクジラは頭の上なので当たらない）
  if(f.type==='bones')for(const b of boneSpots(f))if(!b.hang)B(b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2,'plinth',.6)
+ if(f.type==='garden')for(const g of gardenSpots(f)){
+  if(g.k==='restaurant'||g.k==='shop')B(g.x-g.w/2,g.z-g.d/2,g.x+g.w/2,g.z+g.d/2,g.k,4.4)
+  else if(g.k==='jacaranda'||g.k==='island')out.push({c:1,x:g.x,z:g.z,r:.45,h:g.h,k:'tree'})
+  else if(g.k==='lamp')out.push({c:1,x:g.x,z:g.z,r:.25,h:4,k:'lamp'})
+  else if(g.k==='bench')B(g.x-2.6,g.z-.45,g.x+2.6,g.z+.45,'bench',.5)
+  else if(g.k==='picnic')B(g.x-.95,g.z-1.1,g.x+.95,g.z+1.1,'table',.8)
+  else if(g.k==='planter')B(g.x-.7,g.z-.35,g.x+.7,g.z+.35,'planter',.6)
+ }
  if(f.type==='show'&&f.seat){
   const [x0,z0,x1,z1]=f.seat
   out.push({c:0,x0,z0,x1,z1,k:'seats'})
@@ -508,7 +529,7 @@ function validateProject(m){
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
  if(!m.items.every(o=>o.round==null||(o.round===1&&o.kind==='pool'&&o.w===o.d&&!o.shelf)))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard','bones'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard','bones','garden'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
@@ -527,4 +548,4 @@ function validateProject(m){
  })
 }
 
-export {boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

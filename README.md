@@ -74,6 +74,8 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 溶岩石・スコリア・斑れい岩 | DigitalAtlasOfAncientLife（Sketchfab） |
 | サンゴ（トゲサンゴ、ハナヤサイサンゴ、ノウサンゴ類など） | Smithsonian（Sketchfab） |
 | 流木（枯れたアロエの枝） | Greg Zaal、Jenelle van Heerden（Poly Haven） |
+| 中庭の木・ベンチ・街灯・テーブル・植木箱（jacaranda_tree、modular_street_seating、street_lamp_01、wooden_picnic_table、planter_box_02 ほか） | Poly Haven（CC0） |
+| 芝生・石畳・木の板・コンクリートの質感（leafy_grass、concrete_pavers_02、wood_plank_wall、concrete_slab_wall） | Poly Haven（CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
 

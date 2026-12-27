@@ -7,6 +7,7 @@ import * as L from '../layout.js'
 import { TIME } from './water.js'
 import { plantRoom, yardRoom } from './backyard.js'
 import { boneRoom } from './bones.js'
+import { gardenRoom } from './garden.js'
 
 const TAU = Math.PI * 2
 const lite = () => !!globalThis.shiosaiLite
@@ -412,7 +413,7 @@ export function makeFeatures(m) {
   const parts = []
   for (const f of m.features) {
     const g = new T.Group(); g.name = f.type
-    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
     parts.push({ g, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }
@@ -426,7 +427,7 @@ export function makeFeatures(m) {
     },
     dispose() {
       group.removeFromParent()
-      group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() })
+      group.traverse(o => { o.userData.dispose?.(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && !o.material.userData.shared) o.material.dispose() })
     }
   }
 }
