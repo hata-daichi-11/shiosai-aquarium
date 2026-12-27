@@ -27,14 +27,14 @@ function curve(pts) {
 // 胴体：頭 +X（x=+.5）から尾 -X（x=-.5）。断面は上下と左右の半径を変えた楕円
 // uv：u＝頭0〜尾1、v＝背0 → 右体側 .25 → 腹 .5 → 左体側 .75 → 背1
 function body(def, seg = 110, rad = 44) {
-  const top = curve(def.top), bot = curve(def.bot), wid = curve(def.wid), mid = def.mid ? curve(def.mid) : () => 0, sq = def.sq || .92
+  const top = curve(def.top), bot = curve(def.bot), wid = curve(def.wid), mid = def.mid ? curve(def.mid) : () => 0, sq = def.sq || .92, sqT = def.sqTop ? curve(def.sqTop) : () => sq
   const P = [], UV = [], AU = [], I = []
   for (let i = 0; i <= seg; i++) {
     const u = .5 - .5 * Math.cos(Math.PI * i / seg), x = .5 - u
     const ht = Math.max(top(u), .0015), hb = Math.max(bot(u), .0015), w = Math.max(wid(u), .0015), yc = mid(u)
     for (let j = 0; j <= rad; j++) {
       const a = j / rad * TAU, c = Math.cos(a), s = Math.sin(a)
-      const cy = Math.sign(c) * Math.pow(Math.abs(c), sq), sz = Math.sign(s) * Math.pow(Math.abs(s), sq)
+      const k = c > 0 ? sqT(u) : sq, cy = Math.sign(c) * Math.pow(Math.abs(c), k), sz = Math.sign(s) * Math.pow(Math.abs(s), k)
       P.push(x, yc + (cy > 0 ? cy * ht : cy * hb), sz * w); UV.push(u, j / rad); AU.push(u)
     }
   }
@@ -71,7 +71,7 @@ function merge(parts) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
       P.push(x, y, z); N.push(n.getX(i), n.getY(i), n.getZ(i))
       const u = clamp(.5 - x, 0, 1); AU.push(u)
-      if (d.tone) UV.push(u, d.tone === 'top' ? .01 : d.tone === 'belly' ? .5 : n.getY(i) > -.1 ? .01 : .5)
+      if (d.tone) { const dv = Math.min((Math.abs(y) + Math.abs(z)) * .06, .015); UV.push(u, d.tone === 'top' ? .005 + dv : d.tone === 'belly' ? .5 + dv : n.getY(i) > -.1 ? .005 + dv : .5 + dv) }
       else UV.push(uv.getX(i), uv.getY(i))
       if (d.flap) AF.push(d.flap, ...d.root); else AF.push(0, 0, 0, 0)
     }
@@ -122,16 +122,78 @@ function patch(g, w, h, from, to, half, col) {
   }
 }
 
+/* ================= 肌の凹凸（法線マップ） =================
+   高さの図を作って法線に直す。u＝頭→尾（横）、v＝背→腹→背（縦）。
+   skin：wr 細かいしわ、fold 太いしわ（セイウチ）、rake 歯でひっかいた傷（イルカ・シャチ）、scar 古い傷、
+   pleat のどの畝（ナガスクジラの仲間）[u0, u1, 本数]、bump こぶ、fur 毛並み */
+function hash2(x, y) { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h) }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf)
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+function skinNormal(sk, W = 1024, H = 512) {
+  const h = new Float32Array(W * H), at = (x, y) => ((y + H) % H) * W + ((x + W) % W)
+  // 細かいしわ：横に長いしわ（体を曲げる向きに直角）と、ちりめん状の細かな凹凸
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const n1 = vnoise(x / 3.5, y / 14), n2 = vnoise(x / 9 + 50, y / 9), n3 = vnoise(x / 40 + 9, y / 30)
+    let v = (sk.wr || 0) * ((n1 - .5) * .7 + (n2 - .5) * .5) + (sk.bump || 0) * (n3 - .5) * 2
+    if (sk.fold) v += sk.fold * Math.sin(x / 7 + vnoise(x / 60, y / 40) * 8 + (vnoise(x / 15, y / 15) - .5) * 3) * (.5 + vnoise(x / 30 + 3, y / 30))
+    if (sk.fur) v += sk.fur * (vnoise(x / 1.2, y / 6) - .5)
+    h[y * W + x] = v
+  }
+  // ひっかき傷：3〜5本並んだ細い線（仲間の歯のあと）
+  const line = (x0, y0, dx, dy, len, depth, wdt) => {
+    for (let t = 0; t < len; t += .7) {
+      const x = Math.round(x0 + dx * t), y = Math.round(y0 + dy * t), fade = Math.sin(Math.PI * t / len)
+      for (let o = -wdt; o <= wdt; o++) { const k = at(x, y + o); h[k] -= depth * fade * (1 - Math.abs(o) / (wdt + 1)) }
+    }
+  }
+  for (let i = 0; i < (sk.rake || 0); i++) {
+    const x = Math.random() * W, y = Math.random() * H, a = rnd(-.9, .9), dx = Math.cos(a), dy = Math.sin(a), n = 3 + (Math.random() * 3 | 0), len = rnd(20, 70)
+    for (let k = 0; k < n; k++) line(x - dy * k * 4, y + dx * k * 4, dx, dy, len, .5, 0)
+  }
+  for (let i = 0; i < (sk.scar || 0); i++) { const a = rnd(0, TAU); line(Math.random() * W, Math.random() * H, Math.cos(a), Math.sin(a) * .5, rnd(25, 90), .9, 1) }
+  // のどの畝：あごから腹へ、腹側に並ぶ深い溝
+  if (sk.pleat) {
+    const [u0, u1, n] = sk.pleat
+    for (let y = 0; y < H; y++) {
+      const v = y / H, dv = Math.abs(v - .5); if (dv > .2) continue
+      const g = Math.cos(dv / .2 * n * Math.PI), sideFade = 1 - Math.pow(dv / .2, 3)
+      for (let x = Math.floor(u0 * W); x < u1 * W; x++) {
+        const u = x / W, endFade = Math.min(1, (u - u0) / .03, (u1 - u) / .06)
+        h[y * W + x] += 1.6 * Math.pow(Math.max(g, 0), 3) * sideFade * Math.max(endFade, 0) - .4 * sideFade * Math.max(endFade, 0)
+      }
+    }
+  }
+  // ひれの模様は背（v＝0）と腹（v＝.5）の1行から取るので、その行のまわりは平らにする
+  for (let y = 0; y < H; y++) {
+    const v = y / H, dd = Math.min(Math.abs(v), Math.abs(v - .5), Math.abs(1 - v)), f = Math.min(1, dd / .025)
+    if (f < 1) for (let x = 0; x < W; x++) h[y * W + x] *= f
+  }
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d'), img = g.createImageData(W, H), px = img.data, S = sk.str || 2.2
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let nx = (h[at(x - 1, y)] - h[at(x + 1, y)]) * S, ny = (h[at(x, y - 1)] - h[at(x, y + 1)]) * S * .5
+    const l = Math.hypot(nx, ny, 1), i = (y * W + x) * 4
+    px[i] = (nx / l * .5 + .5) * 255; px[i + 1] = (ny / l * .5 + .5) * 255; px[i + 2] = (1 / l * .5 + .5) * 255; px[i + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.wrapT = T.RepeatWrapping; t.anisotropy = 8
+  return t
+}
+
 /* ================= 生き物ごとの形と模様 ================= */
 // L：全長(m)  v：ふだんの速さ  stride：尾を1回振るごとに進む距離（体長の何倍か）
 // mode：0＝尾びれを上下（クジラ・イルカ）  1＝後ろあしを左右（アザラシ・セイウチ）  2＝翼で羽ばたく（ペンギン）
 export const ANIMALS = {
   orca: {
-    name: 'シャチ', L: 7.4, v: 2.4, stride: .85, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.15], rmin: 1.1, piv: .15,
+    skin: { wr: .5, rake: 26, scar: 6, str: 2 },
+    name: 'シャチ', glide: .12, L: 7.4, v: 2.4, stride: .85, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.15], rmin: 1.1, piv: .15,
     breath: [25, 50], leap: .6, leapH: [1.2, 2.6], wet: .55,
     top: [[0, .004], [.025, .045], [.08, .085], [.2, .115], [.42, .125], [.65, .095], [.85, .042], [.95, .022], [1, .012]],
     bot: [[0, .004], [.025, .04], [.1, .095], [.3, .118], [.5, .11], [.72, .06], [.9, .024], [1, .01]],
-    wid: [[0, .004], [.025, .05], [.1, .1], [.32, .125], [.55, .105], [.78, .05], [.93, .02], [1, .012]],
+    wid: [[0, .004], [.025, .05], [.1, .1], [.32, .125], [.55, .1], [.74, .05], [.86, .02], [.95, .012], [1, .01]],
     extras(add) {
       add(fin([[0, 0], [.09, 0], [.02, .2], [-.005, .2], [-.03, .05]], .012, M(.08, .1, 0), 'top'))          // 背びれ（高く、まっすぐ）
       for (const s of [-1, 1]) add(flipper([[.04, 0], [-.04, 0], [-.08, .07], [-.1, .13], [-.05, .15], [.02, .09]], .014, .32, -.07, .08, s, .75, 'top', .6))
@@ -152,11 +214,13 @@ export const ANIMALS = {
   },
   // シロナガスクジラ：地球最大の動物（全長 25 m 前後）。細長い体、小さな背びれが尾の近く、のどの畝、まだらな青灰色
   bluewhale: {
-    name: 'シロナガスクジラ', L: 36, v: 3.6, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: 14, piv: .05, dmax: 11,
+    skin: { wr: .45, bump: .5, pleat: [.035, .47, 30], scar: 9, str: 2.6, rough: .58, ns: 1.1 },
+    name: 'シロナガスクジラ', L: 36, v: 3.6, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: .55, piv: .03, dmax: 11, solo: true, glide: .06,
     breath: [40, 90], wet: .45,
-    top: [[0, .006], [.03, .03], [.1, .052], [.22, .066], [.4, .074], [.6, .066], [.78, .042], [.9, .02], [1, .008]],
-    bot: [[0, .006], [.03, .03], [.1, .06], [.25, .07], [.45, .066], [.66, .046], [.85, .02], [1, .008]],
-    wid: [[0, .008], [.03, .04], [.1, .066], [.3, .078], [.55, .068], [.78, .038], [.93, .016], [1, .008]],
+    top: [[0, .004], [.04, .02], [.12, .034], [.2, .046], [.3, .062], [.45, .07], [.62, .062], [.78, .044], [.9, .022], [1, .008]],
+    bot: [[0, .006], [.04, .032], [.12, .058], [.25, .068], [.42, .066], [.6, .05], [.78, .028], [.9, .014], [1, .006]],
+    wid: [[0, .01], [.04, .042], [.12, .06], [.3, .07], [.52, .064], [.7, .042], [.8, .024], [.9, .01], [1, .007]],
+    sqTop: [[0, .45], [.16, .5], [.28, .92]],
     extras(add) {
       add(fin([[0, 0], [.035, 0], [.004, .028], [-.012, .026]], .004, M(-.27, .055, 0), 'top'))
       for (const s of [-1, 1]) add(flipper([[.03, 0], [-.02, 0], [-.05, .06], [-.07, .12], [-.045, .125], [.01, .06]], .006, .27, -.045, .055, s, .7, 'top', .4))
@@ -164,20 +228,20 @@ export const ANIMALS = {
     },
     paint(g, w, h) {
       bands(g, w, h, [[0, '#4c6577'], [.35, '#5d7789'], [.7, '#6f899a'], [1, '#8aa1af']])
-      speckle(g, w, h, 1400, 'rgba(165,190,205,.35)', 2, 9)
-      speckle(g, w, h, 500, 'rgba(40,58,70,.3)', 2, 7)
-      g.strokeStyle = 'rgba(30,45,55,.35)'; g.lineWidth = 1
-      for (let k = 0; k < 26; k++) { const y = h * (.62 + k * .0135); g.beginPath(); g.moveTo(.03 * w, y); g.lineTo(.45 * w, y); g.stroke() }
+      for (let k = 0; k < 9000; k++) { const x = Math.random() * w, y = Math.random() * h, a = .05 + .12 * vnoise(x / 40, y / 25); g.fillStyle = Math.random() < .55 ? `rgba(175,198,212,${a})` : `rgba(35,52,64,${a})`; g.beginPath(); g.ellipse(x, y, rnd(1, 4), rnd(.7, 2.5), Math.random() * 3, 0, TAU); g.fill() }
+      // のどの畝のあいだの、少し明るい肌
+      g.fillStyle = 'rgba(190,205,214,.18)'; g.fillRect(.03 * w, .36 * h, .44 * w, .28 * h)
       grain(g, w, h, .03)
     },
     eyes: [.16, .01, .04], eyeR: .006
   },
   dolphin: {
-    name: 'バンドウイルカ', L: 2.7, v: 2.8, stride: .8, mode: 0, amp: .08, wave: 2.6, env: [0, .05, 1.1], rmin: .6, piv: .35,
+    skin: { wr: .35, rake: 40, scar: 4 },
+    name: 'バンドウイルカ', glide: .18, L: 2.7, v: 2.8, stride: .8, mode: 0, amp: .08, wave: 2.6, env: [0, .05, 1.1], rmin: .6, piv: .35,
     breath: [14, 30], leap: .75, leapH: [1.2, 3.2], wet: .6,
     top: [[0, .006], [.035, .012], [.06, .018], [.085, .045], [.12, .07], [.18, .085], [.4, .095], [.62, .075], [.82, .035], [.94, .016], [1, .01]],
     bot: [[0, .006], [.035, .011], [.06, .016], [.1, .045], [.2, .075], [.42, .085], [.65, .055], [.85, .022], [1, .008]],
-    wid: [[0, .006], [.04, .014], [.08, .035], [.14, .065], [.35, .085], [.6, .065], [.82, .026], [1, .008]],
+    wid: [[0, .006], [.04, .014], [.08, .035], [.14, .065], [.35, .085], [.6, .06], [.78, .028], [.88, .014], [1, .007]],
     extras(add) {
       add(fin([[0, 0], [.1, 0], [.03, .065], [-.04, .1], [-.02, .05]], .01, M(.03, .085, 0), 'top'))
       for (const s of [-1, 1]) add(flipper([[.035, 0], [-.03, 0], [-.07, .06], [-.1, .1], [-.06, .085], [.0, .04]], .01, .3, -.045, .06, s, .7))
@@ -191,7 +255,8 @@ export const ANIMALS = {
     eyes: [.135, .022, .045]
   },
   beluga: {
-    name: 'シロイルカ', L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
+    skin: { wr: .85, bump: .3, scar: 14, rough: .6 },
+    name: 'シロイルカ', glide: .1, L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
     breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45,
     top: [[0, .012], [.025, .035], [.06, .085], [.1, .105], [.14, .1], [.2, .105], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
     bot: [[0, .012], [.03, .04], [.08, .08], [.18, .11], [.42, .13], [.68, .08], [.88, .03], [1, .01]],
@@ -210,6 +275,7 @@ export const ANIMALS = {
     eyes: [.135, .02, .06]
   },
   seal: {
+    skin: { fur: .8, wr: .15, rough: .62 },
     name: 'ゴマフアザラシ', L: 1.6, v: 1.3, stride: .55, mode: 1, amp: .1, wave: 2.6, env: [0, .02, 1.3], rmin: .35, piv: .9,
     bottle: .3, haul: .35, wet: .5,
     top: [[0, .012], [.03, .06], [.08, .095], [.14, .1], [.2, .095], [.3, .13], [.48, .155], [.7, .11], [.86, .05], [.94, .025], [1, .01]],
@@ -231,6 +297,7 @@ export const ANIMALS = {
     eyes: [.07, .03, .07], eyeR: .022, whiskers: true
   },
   walrus: {
+    skin: { fold: .4, wr: .8, bump: .7, scar: 12, rough: .75, str: 2.2, ns: .8 },
     name: 'セイウチ', L: 3, v: .8, stride: .5, mode: 1, amp: .08, wave: 2.2, env: [0, .02, 1.3], rmin: .45, piv: .6,
     bottle: .25, haul: .5, wet: .25,
     top: [[0, .03], [.04, .09], [.1, .12], [.16, .12], [.24, .16], [.42, .22], [.62, .2], [.82, .11], [.93, .05], [1, .015]],
@@ -252,6 +319,7 @@ export const ANIMALS = {
     eyes: [.09, .06, .08], eyeR: .012, whiskers: true, tusks: true
   },
   penguin: {
+    skin: { fur: .55, rough: .7, ns: .6 },
     name: 'フンボルトペンギン', L: .65, v: 1.6, stride: .9, mode: 2, amp: .02, wave: 2, env: [0, .2, .4], rmin: .4, piv: 2,
     float: .35, stand: .5, wet: .35, porpoise: .25,
     top: [[0, .004], [.05, .012], [.1, .03], [.14, .065], [.2, .1], [.28, .095], [.34, .1], [.55, .15], [.78, .13], [.92, .07], [1, .015]],
@@ -278,6 +346,7 @@ export const ANIMALS = {
   },
   // カリフォルニアアシカ：首が長く、大きな前びれで「飛ぶように」泳ぐ。耳たぶがある。上陸して休む
   sealion: {
+    skin: { fur: .45, wr: .2, rough: .55 },
     name: 'カリフォルニアアシカ', L: 2.0, v: 2.1, stride: .8, mode: 2, amp: .03, wave: 2.2, env: [0, .05, .6], rmin: .45, piv: 1.3,
     haul: .45, porpoise: .3, leap: .2, leapH: [.4, 1.1], wet: .75,
     top: [[0, .01], [.03, .04], [.07, .06], [.12, .064], [.18, .056], [.26, .075], [.42, .12], [.62, .12], [.8, .07], [.92, .035], [1, .01]],
@@ -299,6 +368,7 @@ export const ANIMALS = {
   },
   // ラッコ：ほとんどの時間をあお向けに浮かんで過ごす。泳ぐときは体と平たい尾を上下にくねらせる
   otter: {
+    skin: { fur: 1.4, rough: .88, ns: 1.1 },
     name: 'ラッコ', L: 1.25, v: .9, stride: .5, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.2], rmin: .3, piv: 1.4,
     float: .75, back: true, wet: .3,
     top: [[0, .02], [.04, .07], [.1, .09], [.16, .085], [.26, .11], [.45, .13], [.6, .11], [.68, .045], [.8, .03], [.95, .022], [1, .01]],
@@ -330,7 +400,10 @@ export function animalParts(key) {
   d.extras(g => fins.push(g))
   const geo = merge([body(d), ...fins])
   const map = canvasTex(1024, 512, d.paint)
-  const skin = new T.MeshPhysicalMaterial({ map, roughness: .42, metalness: 0, clearcoat: d.wet, clearcoatRoughness: .25, sheen: .15, sheenColor: new T.Color(0x9fb8c8), side: T.DoubleSide })
+  const sk = d.skin || { wr: .6 }, nrm = skinNormal(sk), ns = sk.ns || .9
+  const skin = new T.MeshPhysicalMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(ns, ns), roughness: sk.rough ?? .5, metalness: 0,
+    clearcoat: d.wet * .7, clearcoatRoughness: .32, clearcoatNormalMap: nrm, clearcoatNormalScale: new T.Vector2(ns * .6, ns * .6),
+    sheen: sk.fur ? .6 : .12, sheenRoughness: sk.fur ? .5 : .8, sheenColor: new T.Color(sk.fur ? 0xd8c9a8 : 0x9fb8c8), side: T.DoubleSide })
   const parts = [{ g: geo, mat: skin }]
   // 目
   const [eu, ey, ez] = d.eyes, er = d.eyeR || .012, eg = []
@@ -414,7 +487,7 @@ export class Pod {
     for (let i = 0; i < n; i++) {
       this.size[i] = d.L * rnd(.88, 1.1); this.cr[i] = d.v * rnd(.85, 1.15)
       // 群れで泳ぐ：はじめは輪の上に少しずつずらして並べる
-      this.ang[i] = a0 + i * .35 * this.dir
+      this.ang[i] = a0 + i * (d.solo ? TAU / n : .35) * this.dir
       const r = this.ring(this.ang[i])
       this.p[i * 3] = r[0] + rnd(-.5, .5); this.p[i * 3 + 1] = this.depthY(i, rnd(.3, .7)); this.p[i * 3 + 2] = r[1] + rnd(-.5, .5)
       this.th[i] = Math.atan2(-(r[1] - cz), r[0] - cx) - this.dir * Math.PI / 2
@@ -431,14 +504,14 @@ export class Pod {
   }
   // 体の大きさのぶん、壁・底・水面から離した範囲
   lim(L) {
-    const b = this.box, m = Math.min(L * .55, (Math.min(b.max.x - b.min.x, b.max.z - b.min.z)) * .45)
+    const b = this.box, dim = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), m = Math.min(L * .55, dim * (L > dim * .4 ? .22 : .45))
     return { x0: b.min.x + m, x1: b.max.x - m, z0: b.min.z + m, z1: b.max.z - m, y0: Math.max(b.min.y + L * .16, this.d.dmax ? SURF - this.d.dmax : -1e9), y1: SURF - L * .09 }
   }
   depthY(i, k) { const r = this.lim(this.size[i]); return r.y0 + (r.y1 - r.y0) * k }
   // 水槽の縁に沿った大きな輪（プールの動物はプールの壁沿いをめぐる）
   ring(a) {
     const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, L = this.d.L
-    const rx = Math.max((b.max.x - b.min.x) / 2 - L * .9, .3), rz = Math.max((b.max.z - b.min.z) / 2 - L * .9, .3)
+    const hx = (b.max.x - b.min.x) / 2, hz = (b.max.z - b.min.z) / 2, rx = Math.max(hx - Math.min(L * .9, hx * .45), .3), rz = Math.max(hz - Math.min(L * .9, hz * .45), .3)
     return [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]
   }
   nextGoal(i) {
@@ -575,7 +648,7 @@ export class Pod {
       // 仲間：近すぎれば離れる
       for (let j = 0; j < n; j++) {
         if (j === i || this.st[j] === REST) continue
-        const dx = P[j * 3] - px, dy = P[j * 3 + 1] - py, dz = P[j * 3 + 2] - pz, dd = Math.hypot(dx, dy, dz), R = (L + this.size[j]) * .55
+        const dx = P[j * 3] - px, dy = P[j * 3 + 1] - py, dz = P[j * 3 + 2] - pz, dd = Math.hypot(dx, dy, dz), R = (L + this.size[j]) * (d.solo ? 1.6 : .55)
         if (dd < R && dd > 1e-4) { const k = (R - dd) / R / dd * 2; Dx -= dx * k; Dy -= dy * k * .5; Dz -= dz * k }
       }
       const th = this.th[i], fx = Math.cos(th), fz = -Math.sin(th)
@@ -605,6 +678,8 @@ export class Pod {
       // ペンギン：水面近くでは、小さく跳ねながら進む（イルカ跳び）
       if (d.porpoise && st === SWIM && py > r.y1 - L * .3 && s > cr * .8 && Math.random() < dt * d.porpoise) { this.vy[i] = Math.sqrt(2 * 9.8 * rnd(.15, .35)); this.st[i] = LEAP }
       P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = clamp(py, r.y0, Math.max(r.y1, SURF - L * .04)); P[i3 + 2] = clamp(pz, r.z0, r.z1)
+      // 尾びれを数回打っては、しばらく惰性で進む（クジラ・イルカ）
+      if (d.glide && st === SWIM) { const g = Math.sin(t * d.glide * TAU + i * 2.3); if (g > .55) { A *= .25; this.s[i] = Math.max(this.s[i] - dt * .04 * cr, cr * .75) } }
       this.A[i] = A; this.anim(i, dt, s)
     }
     this.write()
