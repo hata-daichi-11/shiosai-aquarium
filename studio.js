@@ -1,6 +1,7 @@
+import './fish/museum-fish.js'
 import * as H from './hydro.js'
 import * as W from './waterpanel.js'
-import {seatView} from './marine.js'
+import {seatView,ready as photoReady} from './marine.js'
 import * as L from './layout.js'
 import { $, $$,icon,button,ib,esc,toolset } from './ui.js'
 import { Museum } from './build.js'
@@ -826,4 +827,4 @@ function initialize(){
   $('#loader').insertAdjacentHTML('beforeend','<button class="btn" onclick="location.reload()">再読み込み</button>')
  }
 }
-initialize()
+photoReady.then(initialize)

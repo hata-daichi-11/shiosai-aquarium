@@ -9,7 +9,8 @@ const basic=(c,props={})=>{
 }
 const bay=new Image()
 bay.src=new URL('./bay.jpg',import.meta.url).href
-await bay.decode().catch(()=>{})
+// 写真の読み込みを待つ（モジュールの最上位で await すると、iPhone の Safari で読み込み順が崩れる）
+export const ready=bay.decode().catch(()=>{})
 function poolTexture(){
  const c=canvas(1024,1024)
  c.fillStyle='#008ac7';c.fillRect(0,0,1024,1024)
@@ -21,7 +22,8 @@ function poolTexture(){
  }
  return c
 }
-const waterPhoto=poolTexture()
+let photo=null
+const waterPhoto={get canvas(){return (photo||=poolTexture()).canvas}}
 function water(s,o,w,d){
  const key=o.tone+'-'+Math.round(H.qFor(o))+'-'+(o.kind==='tank'?'t':'p')
  if(s.waterMaps.has(key))return s.waterMaps.get(key)
