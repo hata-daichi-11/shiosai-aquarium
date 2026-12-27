@@ -476,6 +476,8 @@ function deckLevel(m,x,z,base){
 // 下の階を歩くとき、階段の横や裏には入れない（上り口からだけ）
 function deckBlocks(m,x,z,r,base){
  for(const g of m.decks||[]){
+  // 壁で囲まれた階段：下の階からは中に入れない
+  if(g.shaft&&base<(g.from||0)-1&&[[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r]].some(([a,b])=>inRect(g,a,b,.05)))return true
   if(!g.stair||(g.from||0)>base+2.4||!inRect(g,x,z,r+.3))continue
   const f=g.from||0,corners=[[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r]]
   for(const [a,b] of corners){
@@ -488,6 +490,11 @@ function deckBlocks(m,x,z,r,base){
  return false
 }
 const onDeck=(m,base)=>base>1&&!!m.decks?.length
+// 頭の上の高さ：上の階の部屋（m.backstage）の中なら、その部屋の天井。そうでなければ部屋の天井
+function headroom(m,x,z,y){
+ for(const b of m.backstage||[])if(y>b.y-.5&&inRect(b,x,z))return b.y+b.h
+ return ceilAt(m,Math.floor(x),Math.floor(z))
+}
 // 床の高さ：base は今いる高さ（地下にいるか、上の床にいるか）
 function levelAt(m,x,z,base=0){
  if(m.decks){const y=deckLevel(m,x,z,base);if(y!=null)return y}
@@ -582,6 +589,7 @@ function validateProject(m){
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak','glass'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
+ if(m.backstage!=null&&(!Array.isArray(m.backstage)||m.backstage.length>8||!m.backstage.every(b=>b&&[b.x,b.z,b.w,b.d].every(Number.isInteger)&&b.w>=2&&b.d>=2&&b.w<=200&&b.d<=200&&Number.isFinite(b.y)&&b.y>=3&&b.y<=22&&Number.isFinite(b.h)&&b.h>=2.6&&b.h<=8)))return false
  if(m.decks!=null&&(!Array.isArray(m.decks)||m.decks.length>24||!m.decks.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.w>=1&&g.d>=1&&g.w<=200&&g.d<=200&&Number.isFinite(g.h)&&g.h>=3&&g.h<=22&&(g.from==null||Number.isFinite(g.from)&&g.from>=0&&g.from<g.h-1)&&(g.stair==null||'nsew'.includes(g.stair.side)&&Number.isInteger(g.stair.len)&&g.stair.len>=2&&g.stair.len<=('ew'.includes(g.stair.side)?g.w:g.d)))))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
@@ -607,4 +615,4 @@ function validateProject(m){
  })
 }
 
-export {deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

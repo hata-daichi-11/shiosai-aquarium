@@ -22,7 +22,7 @@ function stoneTex() {
 }
 
 export function makeDecks(m) {
-  if (!m.decks?.length) return null
+  if (!m.decks?.length && !m.backstage?.length) return null
   const group = new T.Group(); group.name = 'decks'
   const gt = grating(), st = stoneTex()
   const M = {
@@ -58,7 +58,7 @@ export function makeDecks(m) {
     }
   }
   const near = (x, z, y) => { const v = L.deckLevel(m, x, z, y); return v != null && Math.abs(v - y) < .5 }
-  for (const g of m.decks) {
+  for (const g of m.decks || []) {
     const f = g.from || 0, s = g.stair, staff = !!g.staff
     // 床の板（階段の部分を除く）
     let x0 = g.x, z0 = g.z, x1 = g.x + g.w, z1 = g.z + g.d
@@ -125,13 +125,14 @@ export function makeDecks(m) {
     }
   }
   // 飼育員通路の道具：餌のバケツ、ホースの巻き取り、たも網。上には作業灯（蛍光灯の列と、光が床に落ちたように見える明るい帯）
-  for (const g of m.decks) if (g.staff && !g.stair) {
+  const top = (x, z, y) => L.headroom(m, x, z, y)
+  for (const g of m.decks || []) if (g.staff && !g.stair) {
     const y = g.h, cx = g.x + g.w / 2, cz = g.z + g.d / 2
     for (let a = g.x + 1.5; a < g.x + g.w - 1; a += 4) {
       add(new T.BoxGeometry(1.3, .05, .12), M.tube, a, y + 2.6, cz, false)
       const pool = add(new T.CircleGeometry(1.3, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xfff2d6, transparent: true, opacity: .1, depthWrite: false, blending: T.AdditiveBlending }), a, y + .012, cz, false)
       pool.renderOrder = 2
-      add(new T.CylinderGeometry(.006, .006, 20 - y - 2.6, 4), M.rail, a, y + 2.6 + (20 - y - 2.6) / 2, cz, false)
+      const c = top(a, cz, y); add(new T.CylinderGeometry(.006, .006, c - y - 2.6, 4), M.rail, a, y + 2.6 + (c - y - 2.6) / 2, cz, false)
     }
     for (let k = 0; k < Math.min(6, Math.floor(g.w / 4)); k++) {
       const bx = g.x + 1.5 + k * 3.3, bz = g.z + .5
@@ -140,6 +141,65 @@ export function makeDecks(m) {
     if (g.d >= 4) {
       add(new T.TorusGeometry(.32, .07, 8, 20), new T.MeshStandardMaterial({ color: 0x2f8a46, roughness: .6 }), g.x + g.w - 1, y + .5, g.z + .4).rotation.y = Math.PI / 2
       const pole = add(new T.CylinderGeometry(.02, .02, 3.2, 6), M.rail, g.x + g.w - 2.5, y + .05, g.z + .6, false); pole.rotation.z = Math.PI / 2 - .05
+    }
+  }
+  // 飼育員の部屋（上の階のバックヤード）：コンクリートの壁と天井、壁ぞいの配管、ポンプと貯水タンク、作業灯
+  const wall = new T.MeshStandardMaterial({ map: stoneTex(), color: 0xa9aeb2, roughness: .95, side: T.BackSide, emissive: 0x6b7074, emissiveIntensity: .55 })
+  wall.map.repeat.set(12, 2)
+  const pipe = new T.MeshStandardMaterial({ color: 0x6f7b82, roughness: .5, metalness: .6 })
+  const blue = new T.MeshStandardMaterial({ color: 0x2c6f9e, roughness: .55 })
+  for (const b of m.backstage || []) {
+    const cx = b.x + b.w / 2, cz = b.z + b.d / 2, y0 = b.y - .45, H = b.h + .45
+    const room = add(new T.BoxGeometry(b.w - .02, H, b.d - .02), wall, cx, y0 + H / 2, cz, false)
+    // 下の面（床）は描かない：水槽の水面と通路の床が見えるように
+    const idx = room.geometry.index.array, keep = []
+    for (let i = 0; i < idx.length; i += 6) if (i / 6 !== 3) keep.push(...idx.slice(i, i + 6))
+    room.geometry.setIndex(keep)
+    // 天井の梁と蛍光灯
+    for (let a = b.x + 3; a < b.x + b.w; a += 6) box(.25, .4, b.d, M.edge, a, b.y + b.h - .2, cz, false)
+    for (let a = b.x + 6; a < b.x + b.w - 2; a += 6) for (let c = b.z + 4; c < b.z + b.d - 2; c += 7) box(1.4, .06, .14, M.tube, a, b.y + b.h - .45, c, false)
+    // 壁ぞいの配管（3本、高さ違い）と、支えの金具
+    for (const [k, r] of [[0, .16], [1, .1], [2, .07]]) {
+      const y = b.y + b.h - .9 - k * .45, z = b.z + .35 + k * .05
+      const p = add(new T.CylinderGeometry(r, r, b.w - .4, 14), pipe, cx, y, z, false); p.rotation.z = Math.PI / 2
+    }
+    for (let a = b.x + 2; a < b.x + b.w; a += 4) box(.05, 1.4, .08, M.edge, a, b.y + b.h - 1.3, b.z + .22, false)
+    // 東の奥：ポンプ2台と、青い貯水タンク、配電盤
+    for (let k = 0; k < 2; k++) {
+      const px = b.x + b.w - 1.6, pz = b.z + b.d - 3 - k * 2.4
+      box(.9, .5, .7, new T.MeshStandardMaterial({ color: 0x3f6f5a, roughness: .5, metalness: .3 }), px, b.y + .25, pz)
+      add(new T.CylinderGeometry(.22, .22, .7, 16), new T.MeshStandardMaterial({ color: 0x3f6f5a, roughness: .5 }), px - .55, b.y + .35, pz).rotation.z = Math.PI / 2
+    }
+    add(new T.CylinderGeometry(.9, .9, 2.2, 24), blue, b.x + 2.5, b.y + 1.1, b.z + b.d - 1.6)
+    box(1.2, 1.6, .25, new T.MeshStandardMaterial({ color: 0xcfd3d6, roughness: .6 }), b.x + b.w - 4.5, b.y + 1.2, b.z + .2)
+    // 水槽のガラスの上の縁（客席の天井とのすき間を隠す帯）
+    for (const o of m.items) if (o.kind === 'tank' && o.x >= b.x && o.x + o.w <= b.x + b.w && o.z >= b.z && o.z + o.d <= b.z + b.d) {
+      const hh = b.y - o.h + .1, yy = o.h - .1 + hh / 2
+      box(o.w, hh, .3, M.edge, o.x + o.w / 2, yy, o.z + o.d + .15, false)
+      box(o.w, hh, .3, M.edge, o.x + o.w / 2, yy, o.z - .15, false)
+      box(.3, hh, o.d, M.edge, o.x - .15, yy, o.z + o.d / 2, false)
+      box(.3, hh, o.d, M.edge, o.x + o.w + .15, yy, o.z + o.d / 2, false)
+      // 水面のふち（コンクリートの立ち上がり）
+      box(o.w, .3, .25, M.under, o.x + o.w / 2, b.y - .05, o.z + o.d + .12, false)
+    }
+  }
+  // 壁で囲まれた階段（shaft）：両わきの壁、上り口の壁と「STAFF ONLY」の扉、上の端の壁
+  for (const g of m.decks || []) if (g.shaft && g.stair) {
+    const f = g.from || 0, alongX = g.stair.side === 'e' || g.stair.side === 'w', sw = new T.MeshStandardMaterial({ color: 0x3a434a, roughness: .9 })
+    const top = g.h + 2.8
+    if (!alongX) {
+      for (const x of [g.x, g.x + g.w]) box(.2, top, g.d, sw, x, top / 2, g.z + g.d / 2, false)
+      const zf = g.stair.side === 's' ? g.z + g.d : g.z, zt = g.stair.side === 's' ? g.z : g.z + g.d
+      box(g.w, f, .2, sw, g.x + g.w / 2, f / 2, zf, false)
+      box(g.w, top - f - 2.5, .2, sw, g.x + g.w / 2, f + 2.5 + (top - f - 2.5) / 2, zf, false)
+      box(g.w, g.h, .2, sw, g.x + g.w / 2, g.h / 2, zt, false)
+      // 扉の枠と表示
+      for (const s of [-1, 1]) box(.1, 2.5, .25, M.yellow, g.x + g.w / 2 + s * (g.w / 2 - .05), f + 1.25, zf, false)
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x2 = c.getContext('2d')
+      x2.fillStyle = '#e5b52d'; x2.fillRect(0, 0, 512, 128); x2.fillStyle = '#111'; x2.font = '700 54px sans-serif'; x2.textAlign = 'center'; x2.fillText('STAFF ONLY', 256, 62); x2.font = '500 30px sans-serif'; x2.fillText('飼育員通路・関係者以外立入禁止', 256, 108)
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
+      const sg = add(new T.PlaneGeometry(2.4, .6), new T.MeshBasicMaterial({ map: t }), g.x + g.w / 2, f + 2.85, zf + (g.stair.side === 's' ? .12 : -.12), false)
+      if (g.stair.side !== 's') sg.rotation.y = Math.PI
     }
   }
   return {

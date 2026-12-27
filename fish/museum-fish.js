@@ -503,7 +503,7 @@ function sync(s, m) {
   const fk = JSON.stringify(m.features || [])
   if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }
   // 上の階の床と階段
-  const dk = JSON.stringify(m.decks || [])
+  const dk = JSON.stringify([m.decks || [], m.backstage || []])
   if (s.deckKey !== dk) { s.decks?.dispose(); s.decks = makeDecks(m); if (s.decks) s.fishRoot.add(s.decks.group); s.deckKey = dk }
   const seen = new Set()
   for (const o of m.items) {

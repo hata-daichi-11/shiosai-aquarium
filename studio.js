@@ -47,7 +47,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus16')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus17')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +60,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus16','1')}catch{}
+ try{localStorage.setItem(slot+'.campus17','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -854,7 +854,7 @@ function pace(t){
 // 高さの範囲：部屋の中は床から天井まで、屋根の上と屋外は地面（海面）から 110 m まで
 function flyRange(x,z,y){
  if(L.at(m,Math.floor(x),Math.floor(z))){
-  const c=L.ceilAt(m,Math.floor(x),Math.floor(z))
+  const c=L.headroom(m,x,z,y-1.62)
   if(y<=c+.35)return [L.levelAt(m,x,z,y-1.62)+.35,c-.25]
   return [c+.6,110]
  }
@@ -883,7 +883,7 @@ function land(){
  const p=player,x=p.x,z=p.z,i=Math.floor(x),j=Math.floor(z)
  let target=null,sea=false
  if(L.at(m,i,j)){
-  const c=L.ceilAt(m,i,j),floor=L.levelAt(m,x,z,p.eye-1.62)
+  const floor=L.levelAt(m,x,z,p.eye-1.62),c=L.headroom(m,x,z,floor)
   if(p.eye<=c+.35&&L.canWalk(m,x,z,.225,floor))target=floor
  }else if(L.outside(m,x,z)){
   const g=World.ground(x,z);if(World.SEA-g>1.45){sea=true;target=World.SEA-1.52}else if(L.canWalk(m,x,z,.225,g))target=g

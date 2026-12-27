@@ -300,11 +300,12 @@ class Museum{
   // 地下の観覧室へ下りる階段の吹き抜け
   for(const g of m.galleries||[])for(let x=g.x;x<g.x+g.w;x++)for(let z=g.z;z<g.z+g.d;z++)if(L.stairT(g,x+.5,z+.5)<=1)pits.add(L.key(x,z))
   const visible=ta.filter(k=>!pits.has(k))
+  const loft=k=>{const [x,z]=k.split(',').map(Number);return (m.backstage||[]).some(b=>x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)}
   for(let roof of [false,true]){
    // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える
    const mood=k=>this.rooms?.moodOf(k)||'normal'
    const hk=k=>this.rooms?.heightOf?.(k)??m.ceiling
-   let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'&&mood(k)!=='open'&&mood(k)!=='tunnel'))
+   let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'&&mood(k)!=='open'&&mood(k)!=='tunnel'&&!loft(k)))
    for(let id of todo){
     let [x,z]=id.split(',').map(Number),w=1
     while(todo.has(L.key(x+w,z))&&(roof?hk(id)===hk(L.key(x+w,z)):m.tiles[id]===m.tiles[L.key(x+w,z)]&&mood(id)===mood(L.key(x+w,z)))){todo.delete(L.key(x+w,z));w++}
