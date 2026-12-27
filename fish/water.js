@@ -117,7 +117,8 @@ export function waterPatch(mat, U, o = {}) {
       .replace('#include <opaque_fragment>', `{
           // 水面の網目模様。深いほど色が少しずつずれてにじむ。光の筋が当たるところほど明るい
           float cU = clamp(vWN.y * (gl_FrontFacing ? 1.0 : -1.0), 0.0, 1.0);
-          float dep = clamp(1.0 - (uBoxMax.y - vWP.y) / max(uBoxMax.y - uBoxMin.y, .01) * .55, .3, 1.0);
+          // 深いほど光の網目は弱く、ぼやける（深さ m ごとに弱まる）
+          float dep = mix(.12, 1.0, exp(-(uBoxMax.y - vWP.y) * .14));
           vec2 cuv = vWP.xz * uCausS + vWP.y * uCausS * .2;
           float dd = (uBoxMax.y - vWP.y) * uCausS * .007 + .004, tt = uTime * .5;
           vec3 cs = vec3(caustic(cuv - dd, tt), caustic(cuv, tt), caustic(cuv + dd, tt));
@@ -172,7 +173,8 @@ export function volumeMaterials(U) {
         }
         acc *= dt;
         float mu = dot(rd, -uLDir), g = .55, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
-        col += uLampCol * acc * uVolI * (.25 + hg * .4);
+        // 上から見下ろすと光の筋を真上から見ることになり、網目のまだらに見えるので弱める
+        col += uLampCol * acc * uVolI * (.25 + hg * .4) * mix(1.0, .2, smoothstep(.3, .85, -rd.y));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
@@ -181,42 +183,64 @@ export function volumeMaterials(U) {
 }
 
 /* ---------- 水面 ---------- */
+// さざ波は規則的な波（sin の重ね合わせ）ではなく、流れていく雑音の重ね合わせ：同じ模様の繰り返しが見えない
+// 上から見ると、屋外は空、屋内は天井（暗め）と照明を映す。浅い角度ほどよく映し、真上からは透けて中が見える
 function surfaceMaterial(U) {
+  if (!U.uSky) U.uSky = { value: 0 }
   return new T.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
     vertexShader: `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uTime, uCausS; uniform vec3 uLampCol; varying vec3 vWP; ${CAUSTIC}${WATER}
-      vec3 rip(vec2 p, float t){
-        float e = .02;
-        float h0 = sin(p.x * 7.0 + t * 1.3) * .5 + sin(p.y * 9.0 - t * 1.1) * .4 + sin((p.x + p.y) * 15.0 + t * 2.1) * .2 + sin((p.x - p.y) * 23.0 - t * 2.6) * .1;
-        float hx = sin((p.x + e) * 7.0 + t * 1.3) * .5 + sin(p.y * 9.0 - t * 1.1) * .4 + sin((p.x + e + p.y) * 15.0 + t * 2.1) * .2 + sin((p.x + e - p.y) * 23.0 - t * 2.6) * .1;
-        float hz = sin(p.x * 7.0 + t * 1.3) * .5 + sin((p.y + e) * 9.0 - t * 1.1) * .4 + sin((p.x + p.y + e) * 15.0 + t * 2.1) * .2 + sin((p.x - p.y - e) * 23.0 - t * 2.6) * .1;
-        return normalize(vec3(-(hx - h0) / e * .012, 1.0, -(hz - h0) / e * .012));
+    fragmentShader: `uniform float uTime, uCausS, uSky; uniform vec3 uLampCol, uLDir; varying vec3 vWP; ${CAUSTIC}${VNOISE}${WATER}
+      float hgt(vec2 p, float t, float fine){
+        float h = vnoise(vec3(p * .55 + vec2(t * .09, t * .05), t * .12)) * .9;
+        h += vnoise(vec3(p * 1.6 + vec2(-t * .16, t * .11), t * .2 + 3.0)) * .45;
+        h += vnoise(vec3(p * 4.2 + vec2(t * .3, -t * .22), t * .35 + 7.0)) * .22 * fine;
+        h += vnoise(vec3(p * 9.5 + vec2(-t * .5, t * .4), t * .6 + 11.0)) * .1 * fine;
+        return h;
+      }
+      vec3 rip(vec2 p, float t, float fine){
+        float e = .03, h0 = hgt(p, t, fine);
+        float hx = hgt(p + vec2(e, 0.0), t, fine), hz = hgt(p + vec2(0.0, e), t, fine);
+        return normalize(vec3(-(hx - h0) / e * .085, 1.0, -(hz - h0) / e * .085));
       }
       void main(){
-        vec3 n = rip(vWP.xz, uTime);
-        // 遠くの水面は細かいさざ波を弱める（見通しの長いトンネルや大水槽で、細かい模様がちらつかないように）
-        float far = clamp(5.0 / length(cameraPosition - vWP), .12, 1.0);
-        n = normalize(vec3(n.x * far, n.y, n.z * far));
+        float dist = length(cameraPosition - vWP);
+        // 遠くの水面は細かいさざ波を弱める（細かい模様がちらつかないように）
+        float far = clamp(6.0 / dist, .15, 1.0);
+        vec3 n = rip(vWP.xz, uTime, far);
+        n = normalize(vec3(n.x * mix(.35, 1.0, far), n.y, n.z * mix(.35, 1.0, far)));
         vec3 v = normalize(cameraPosition - vWP);
         bool below = cameraPosition.y < vWP.y;
         if (below) n = -n;
         float c = clamp(dot(v, n), 0.0, 1.0);
         vec3 col; float a;
         if (!below) {
-          // 上から：部屋の明かりを映す、揺れる鏡。真上から見ると透けて中が見える
           float F = .02 + .98 * pow(1.0 - c, 5.0);
           vec3 r = reflect(-v, n);
-          vec3 room = mix(vec3(.10, .14, .17), vec3(.75, .82, .86), smoothstep(-.1, .6, r.y));
-          float glint = pow(max(dot(r, normalize(vec3(-.2, 1.0, .15))), 0.0), 300.0) * 2.0;
-          col = room * F + uLampCol * glint;
-          a = clamp(F * 1.2 + glint + .04, 0.0, .92);
-          col /= max(a, .001);
+          vec3 env;
+          if (uSky > .5) {
+            // 空：地平線は白っぽく、上ほど青い。太陽のきらめき
+            env = mix(vec3(.80, .87, .92), vec3(.30, .52, .78), smoothstep(.0, .65, r.y));
+            vec3 sd = normalize(-uLDir);
+            env += vec3(1.0, .95, .85) * (pow(max(dot(r, sd), 0.0), 900.0) * 6.0 + pow(max(dot(r, sd), 0.0), 40.0) * .25);
+          } else {
+            // 天井：壁と天井は暗め、照明の列が細長く揺れて映る
+            env = mix(vec3(.05, .065, .08), vec3(.30, .34, .37), smoothstep(-.05, .7, r.y));
+            float lamp = pow(max(sin(r.x * 7.0 + vWP.x * .25) * sin(r.z * 5.0 + vWP.z * .2), 0.0), 30.0) * smoothstep(.3, .8, r.y);
+            env += uLampCol * lamp * 1.6;
+          }
+          // 水の中から上がってくる色（真上から見たとき）：深いほど濃い
+          vec3 body = mix(uScat, uScatTop, .35) * .55;
+          col = mix(body, env, F);
+          a = clamp(mix(.18, 1.0, F), 0.0, .95);
+          // 波の山のわずかな明るさ
+          col += uLampCol * max(n.y - .985, 0.0) * 4.0 * (1.0 - F);
         } else {
           // ガラス越しに見上げると：浅い角度では水中の景色を映す銀色の膜（全反射）
           float tir = smoothstep(.62, .4, c);
           float cs = mix(.35, caustic(vWP.xz * uCausS * .7, uTime * .5), far);
           col = mix(uScatTop * 1.3 + uLampCol * cs * .25, uScatTop * 2.2 + uLampCol * .35, tir);
+          if (uSky > .5) col += vec3(.55, .7, .85) * (1.0 - tir) * .5;
           col = waterTint(col, vWP);
           a = .45 + .45 * tir;
         }
@@ -413,6 +437,27 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 /* ---------- 水槽ひとつ分 ---------- */
 // 大水槽の奥：館の壁が透けて黒く見えないよう、深い海の青のグラデーションを貼る
 let DEEP = null
+const BACKS = new Map()
+function backTex(top, deep) {
+  const k = top.getHexString() + deep.getHexString()
+  if (BACKS.has(k)) return BACKS.get(k)
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256
+  const g = c.getContext('2d'), r = g.createLinearGradient(0, 0, 0, 256)
+  const t = top.clone().multiplyScalar(1.05), m2 = top.clone().lerp(deep, .55), d = deep.clone().multiplyScalar(.7)
+  r.addColorStop(0, '#' + t.getHexString()); r.addColorStop(.4, '#' + m2.getHexString()); r.addColorStop(1, '#' + d.getHexString())
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256)
+  // 上から差し込むうっすらとした光の帯と、にじんだまだら
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 9; i++) {
+    const x = Math.random() * 256, w = 8 + Math.random() * 26, lg = g.createLinearGradient(0, 0, 0, 220)
+    lg.addColorStop(0, 'rgba(255,255,255,.10)'); lg.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = lg; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w * 1.8 + 20, 220); g.lineTo(x - 20, 220); g.fill()
+  }
+  g.globalCompositeOperation = 'source-over'
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; g.beginPath(); g.arc(Math.random() * 256, 120 + Math.random() * 136, 10 + Math.random() * 30, 0, 7); g.fill() }
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.RepeatWrapping
+  BACKS.set(k, tx); return tx
+}
 function deepTex() {
   if (DEEP) return DEEP
   const c = document.createElement('canvas'); c.width = 4; c.height = 256
@@ -485,6 +530,18 @@ export function makeTank(o, theme, opt = {}) {
     const lamp = new T.Mesh(new T.PlaneGeometry(size.x, size.z), new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.3, 1.45), toneMapped: false, fog: false }))
     lamp.rotation.x = Math.PI / 2; lamp.position.set(mid.x, o.h + .12, mid.z); grp.add(lamp)
   }
+  if (!ocean && opt.back && o.h >= 1.2) {
+    // 奥の壁：水槽の水の色の背景（上ほど明るい）。建物の壁が透けて見えると、空の箱のように見えるので
+    const H = size.y, sd = opt.back, along = sd === 'n' || sd === 's', w = along ? size.x : size.z
+    const pl = new T.Mesh(new T.PlaneGeometry(w, H + .1), new T.MeshBasicMaterial({ map: backTex(U.uScatTop.value, U.uScat.value), toneMapped: false, fog: false }))
+    const e = Math.min(.25, (along ? size.z : size.x) * .06)
+    if (sd === 'n') pl.position.set(mid.x, mid.y, wbox.min.z + e)
+    if (sd === 's') { pl.position.set(mid.x, mid.y, wbox.max.z - e); pl.rotation.y = Math.PI }
+    if (sd === 'w') { pl.position.set(wbox.min.x + e, mid.y, mid.z); pl.rotation.y = Math.PI / 2 }
+    if (sd === 'e') { pl.position.set(wbox.max.x - e, mid.y, mid.z); pl.rotation.y = -Math.PI / 2 }
+    pl.renderOrder = .5; grp.add(pl)
+  }
+  if (opt.sky) { if (U.uSky) U.uSky.value = 1; else U.uSky = { value: 1 } }
   let alive = true
   decorate(grp, wbox, theme, U, floor, o.id, () => alive)
   return {
@@ -528,6 +585,7 @@ export function makePool(o, outdoor = false, win = null) {
   U.uLampCol.value.set(outdoor ? '#fff3dc' : '#e8f6ff')
   U.uCaus.value = outdoor ? 1.5 : 1.05; U.uCausS.value = .9; U.uShaftS.value = .9; U.uVolI.value = outdoor ? .3 : .22
   if (outdoor) U.uLDir.value.set(-.35, -1, .3).normalize()
+  U.uSky = { value: outdoor ? 1 : 0 }
   const grp = new T.Group(); grp.name = 'pool-water'
   const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
   const RR = o.round ? o.w / 2 - .25 : 0

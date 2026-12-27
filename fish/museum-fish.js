@@ -513,7 +513,7 @@ function sync(s, m) {
     const key = tankKey(o, m), old = s.fish.get(o.id)
     if (old && old.key === key) continue
     if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
-    const theme = themeOf(o), tank = makeTank(o, theme, { back: L.wallSide(m, o) }), box = waterBox(o)
+    const theme = themeOf(o), tank = makeTank(o, theme, { back: L.wallSide(m, o), sky: (m.backstage || []).some(b => b.open && o.x < b.x + b.w && o.x + o.w > b.x && o.z < b.z + b.d && o.z + o.d > b.z) }), box = waterBox(o)
     if (tank.tube) box.tube = tank.tube
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）

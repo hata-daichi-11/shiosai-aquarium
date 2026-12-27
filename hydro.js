@@ -337,7 +337,7 @@ function campus(){
   raise(graft(sub,0,dz),16)
   m.galleries=[...(m.galleries||[]),...gs.map(g=>({...g,z:g.z+dz}))]
   // 空の下のプール：屋根を開け、日の光が水に差し込む（横の窓から見上げる地下の観覧室は暗いまま）
-  m.moods={...m.moods,[L.key(0,-124)]:'sun'}
+  m.moods={...m.moods,[L.key(0,-124)]:'open'}
   corridor(-76,-112,5,31,8,[['h',-76,-81,4],['h',-76,-112,5]])}
  for(const x of [-82,-68])add('bench',x,-67)
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
