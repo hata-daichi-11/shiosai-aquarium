@@ -1,5 +1,6 @@
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
+import * as World from './world.js'
 import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
@@ -92,8 +93,9 @@ function fits(sp, box) {
   if (sp.b === 'school') return short >= sp.L * 5 && h >= sp.L * 3
   return short >= sp.L * 2.2 && h >= sp.L * (sp.ray ? .6 : 1.2)
 }
-function plan(o) {
-  const th = THEMES[themeOf(o)], box = waterBox(o)
+function plan(o) { return planBox(themeOf(o), waterBox(o)) }
+function planBox(theme, box) {
+  const th = THEMES[theme]
   const vol = (box.max.x - box.min.x) * (box.max.y - box.min.y) * (box.max.z - box.min.z)
   const k = clamp(vol / th.ref, .3, 3)
   const out = []
@@ -421,8 +423,10 @@ function sync(s, m) {
     s.fish.set(o.id, { key, box, tank, schools: plan(o).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
   }
   for (const [id, f] of s.fish) if (!seen.has(id)) { f.schools.forEach(x => x.dispose()); f.tank.dispose(); s.fish.delete(id) }
+  // 海の魚（一度だけ）
+  if (s.world && !s.seaFish) s.seaFish = World.SEA_SCHOOLS.map(({ theme, box }) => planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, s.world.U))).flat()
   // 魚のいない水槽も、水面や光は動き続ける
-  s.hasFish = s.fish.size > 0
+  s.hasFish = s.fish.size > 0 || !!s.seaFish?.length
 }
 let last = 0
 function step(s) {
@@ -431,12 +435,16 @@ function step(s) {
   TIME.value = now
   if (dt <= 0) return
   for (const f of s.fish.values()) for (const x of f.schools) x.step(dt, now)
+  // 海の魚は、海や「幻想の照明」の部屋（海の映像）が見えるときだけ動かす
+  if (s.seaFish && s.seaActive !== false) for (const x of s.seaFish) x.step(dt, now)
 }
 const rebuild = Museum.prototype.rebuild
 Museum.prototype.rebuild = function (m) {
   // 館内の色付きガラスの代わりに澄んだガラスを使い、水面は水槽ごとに描く
   if (!this.renderer?.soft) { this.mats.tankglass ||= clearGlass(); this.waterTanks = true }
+  this.rooms = World.roomsOf(m)
   rebuild.call(this, m)
+  World.build(this, m)
   if (this.mats.tankglass) this.core.traverse(x => { if (x.material === this.mats.tankglass) x.renderOrder = 4 })
   try { sync(this, m) } catch (e) { console.warn('魚を入れられませんでした', e) }
 }

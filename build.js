@@ -218,6 +218,7 @@ class Museum{
   this.time.value=performance.now()*.001
   this.light.intensity=(walk?1.62:1.89)*this.model.light
   this.sun.intensity=(walk?1.35:2.14)*this.model.light
+  this.beforeRender?.(walk,p)
   this.renderer.render(this.scene,this.camera)
  }
  locate(x,y){
@@ -286,17 +287,20 @@ class Museum{
   for(let a of m.items)if(a.kind==='pool')for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)pits.add(L.key(x,z))
   const visible=ta.filter(k=>!pits.has(k))
   for(let roof of [false,true]){
-   let todo=new Set(roof?ta:visible)
+   // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える
+   const mood=k=>this.rooms?.moodOf(k)||'normal'
+   let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'))
    for(let id of todo){
     let [x,z]=id.split(',').map(Number),w=1
-    while(todo.has(L.key(x+w,z))&&(roof||m.tiles[id]===m.tiles[L.key(x+w,z)])){todo.delete(L.key(x+w,z));w++}
+    while(todo.has(L.key(x+w,z))&&(roof||m.tiles[id]===m.tiles[L.key(x+w,z)]&&mood(id)===mood(L.key(x+w,z)))){todo.delete(L.key(x+w,z));w++}
     let shape='strip'+w
     if(!this.shapes[shape]){
      let g=this.shapes.cube.clone(),uv=g.attributes.uv
      for(let j=0;j<uv.count;j++)uv.setX(j,uv.getX(j)*w)
      g.userData.keep=true;this.shapes[shape]=g
     }
-    if(!roof)this.put(x+w/2,-.15,z+.5,w,.293,1,colors[m.tiles[id]],'tile',this.core,0,shape)
+    const shade={dark:[0x1a2430,0x241f1a,0x141c26],fantasy:[0x161a33,0x1d1a33,0x12142a]}[mood(id)]
+    if(!roof)this.put(x+w/2,-.15,z+.5,w,.293,1,shade?shade[['stone','sand','slate'].indexOf(m.tiles[id])]:colors[m.tiles[id]],'tile',this.core,0,shape)
     else this.put(x+w/2,m.ceiling+.04,z+.5,w,.076,1,0x202d3a,'tile',this.inner,0,shape)
    }
   }
@@ -330,6 +334,7 @@ class Museum{
    let dx=a?.5:.163,dz=a?.163:.5
    this.wallBoxes.push({box:new T.Box3(V(cx-dx,-.08,cz-dz),V(cx+dx,top,cz+dz)),point:{x:cx,z:cz,wall:d}})
    let wood=type==='oak'||type==='auto'&&m.style==='oak',tone=wood?0x986b47:m.style==='stone'?0x9babb4:0x233a4b
+   {const k=this.rooms?.wallMood(d,x,z);if(k==='dark')tone=wood?0x2c2017:0x0b121a;else if(k==='fantasy')tone=0x0a0d20;else if(k==='sun'&&!wood)tone=m.style==='stone'?0xd9d4c8:0xe9edf0}
    const line=(u,y,f,w,h,th,c,mat='stone',g=this.core)=>this.put(cx+(a?u:f),y,cz+(a?f:u),a?w:th,h,a?th:w,c,mat,g)
    if(type==='door'){
     let out=L.neighbors(d,x,z).some(p=>!L.at(m,...p))
@@ -391,6 +396,7 @@ class Museum{
   }
   for(let id of L.floorKeys(m)){
    let [x,z]=id.split(',').map(Number)
+   if((this.rooms?.moodOf(id)||'normal')!=='normal')continue
    if(H<8&&z%4===0){
     this.put(x+.5,H-.085,z+.5,1.005,.14,.2,0x121920,'steel',this.inner)
     this.put(x+.5,H-.158,z+.5,.993,.016,.056,0xecfbff,'lit',this.inner)

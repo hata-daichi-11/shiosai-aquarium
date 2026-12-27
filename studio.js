@@ -4,11 +4,13 @@ import {seatView} from './marine.js'
 import * as L from './layout.js'
 import { $, $$,icon,button,ib,esc,toolset } from './ui.js'
 import { Museum } from './build.js'
+import * as World from './fish/world.js'
 
 const viewport=$('#viewport'),box=$('#inspector'),app=$('#app'),mini=$('#mini'),modal=$('#modal')
 const slot='shiosai.studio.layout.1',clone=structuredClone
 let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
-let m=H.design('arena'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
+let m=H.design('world'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
+let roomCell=null,swimHint=false
 let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newItem('tank',0,0),decor='bench',moving=null
 // スマホ・タブレット（指で操作する端末）
 const touchUI=matchMedia('(pointer:coarse)').matches
@@ -108,6 +110,9 @@ function inspector(){
   if(o.kind==='stand')h+=button('sit','観客席から眺める','stand','inlineBtn primary')
   h+=row(button('move','移動','move'),button('turn','回転','rotation'))+row(button('copy','複製','copy'),button('delete','撤去','erase','danger'))
   if(L.isWater(o))h+=button('visit',o.kind==='pool'?'プールサイドに立つ':'この水槽の前に立つ','walk','primary',!check.goals.get(o.id))
+ }else if(panel==='mood'&&roomCell&&m.tiles[roomCell]){
+  const r=World.roomsOf(m),room=r.list[r.id.get(roomCell)]
+  h=head('部屋の照明','sun')+`<div class="grid">${Object.entries(World.MOODS).map(([k,[n,s]])=>button('mood:'+k,n+'<small>'+s+'</small>','',k===room.mood?'on':'')).join('')}</div>`+info(`この部屋の広さ ${room.cells.length} m²。壁と出入口で区切られた範囲が1つの部屋です。一人称で部屋に入ると、明るさが切り替わります。`)
  }else if(panel==='room'){
   h=head('建物の設定','settings')+`<label>施設名<input id="name" type="text" maxlength="14" value="${esc(m.name)}"></label>`+dimension(m,'ceiling','天井高',4,18)+`<div class="label">外壁の内装</div>`+row(...[['navy','紺'],['stone','石'],['oak','木']].map(([k,n])=>button('style:'+k,n,'',m.style===k?'on':'')))+`<label>照明　<output>${Math.round(m.light*100)}%</output><input id="lighting" type="range" min="50" max="150" value="${m.light*100}"></label>`+button('done','完了','check','primary')
  }else if(panel==='paths'){
@@ -166,6 +171,7 @@ function refresh(){
  $('#walkUI').hidden=!walking;app.classList.toggle('walking',walking)
  actionBar()
  $('#steps').textContent=touchUI?'左側を押して移動（前へ倒し込むと走る）　右側をなぞって見回す　タップで調べる':innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
+ if(walking&&player?.swimY!=null)$('#steps').textContent=touchUI?'海の中：左側で見ている向きに泳ぐ　ジャンプで浮かぶ':'海の中：見ている向きに泳ぐ　Space で浮かぶ'
  if(player?.seated)$('#steps').textContent='観客席　 ドラッグで見回す　 移動で通路に戻る'
  $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
  fieldPanel();paintSelection();dirty=true
@@ -186,6 +192,11 @@ function mutateItem(fn){
  if(moving){fn(moving);refresh();return}
  if(!item()){fn(planned);refresh();return}
  change(d=>{let o=d.items.find(v=>v.id===focusId);fn(o);return L.verify(d,o)})
+}
+function pickRoom(p){
+ const k=L.key(Math.floor(p.x),Math.floor(p.z))
+ cancel();if(!m.tiles[k])return
+ roomCell=k;panel='mood';refresh()
 }
 function selectItem(id){
  if(byId(id)?.kind==='plant'){inspectTech(id);return}
@@ -268,7 +279,7 @@ function applyAt(a,p,id,wasDragged){
   return
  }
  if(tool==='tech'){if(!wasDragged)pickCircuit(id,p);return}
- if(tool==='select'){if(!wasDragged)selectItem(id);return}
+ if(tool==='select'){if(!wasDragged){if(id||!p)selectItem(id);else pickRoom(p)}return}
  if(tool==='pin'){
   if(!L.canWalk(m,p.x,p.z)){note('壁や水槽から少し離れた通路を選んでください',true);return}
   player={x:p.x,z:p.z,yaw:scene.bearing*-1,pitch:0};mode(true);return
@@ -327,7 +338,7 @@ function showMenu(page='menu'){
  }else{
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
   text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
-  text+=`<div class="label">間取りを選択</div><div class="grid">${[['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
+  text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','6 部屋・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
  }
  $('#dialog').innerHTML=text
@@ -493,7 +504,19 @@ function act(name){
   case 'tone':mutateItem(o=>o.tone=+k);return
   case 'info':app.classList.toggle('sheet');return
   case 'peekClose':peek(null);return
-  case 'jump':if(walking&&player&&!player.seated&&player.jump==null)player.jump=0;return
+  case 'mood':{
+   const cell=roomCell
+   change(d=>{
+    const r=World.roomsOf(d),room=r.list[r.id.get(cell)];if(!room)return
+    const moods={...(d.moods||{})};for(const c of room.cells)delete moods[c]
+    // 消えた床に残った記録も片付ける
+    for(const c of Object.keys(moods))if(!d.tiles[c])delete moods[c]
+    if(k!=='normal')moods[cell]=k
+    if(Object.keys(moods).length)d.moods=moods;else delete d.moods
+   })
+   roomCell=cell;panel='mood';refresh();return
+  }
+  case 'jump':if(walking&&player&&player.swimY!=null){player.rise=.7;return}if(walking&&player&&!player.seated&&player.jump==null)player.jump=0;return
   case 'fish':mutateItem(o=>{if(k==='auto')delete o.fish;else o.fish=k});return
   case 'delta':
    if(k==='ceiling'){
@@ -730,7 +753,7 @@ function tick(t){
  if(walking&&(side||ahead||yaw||pitch||autopilot.length)){
   let p=player
   p.yaw+=yaw*dt*1.74;p.pitch=L.clamp(p.pitch+pitch*dt*1.28,-1.38,1.38)
-  let speed=(keys.ShiftLeft||keys.ShiftRight||sprint?5.4:2.78)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+  let speed=(keys.ShiftLeft||keys.ShiftRight||sprint?5.4:2.78)*(p.swimY!=null?.62:1)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
   let dx=(co*side+si*ahead)*speed,dz=(si*side-co*ahead)*speed
   if(autopilot.length){
    let [x,z]=autopilot[0],dist=Math.hypot(x-p.x,z-p.z)
@@ -752,15 +775,21 @@ function tick(t){
    if(L.canWalk(m,p.x+dx/n,p.z))p.x+=dx/n
    if(L.canWalk(m,p.x,p.z+dz/n))p.z+=dz/n
   }
-  strafe+=Math.hypot(dx,dz)*3.88;if(!p.seated)p.eye=1.62+Math.sin(strafe)*.012;dirty=true
+  strafe+=Math.hypot(dx,dz)*3.88;if(!p.seated)p.eye=(p.base||0)+1.62+Math.sin(strafe)*.012;dirty=true
  }else if(!walking&&(side||ahead||yaw||pitch)){
   scene.shift((side+yaw)*dt*392,-(ahead+pitch)*dt*392);dirty=true
  }
  // 俯瞰：払ったあとの慣性
  if(!walking&&glide){scene.shift(-glide[0]*dt*60,-glide[1]*dt*60);let k=Math.exp(-dt*4.5);glide=[glide[0]*k,glide[1]*k];if(Math.hypot(...glide)<.15)glide=null;dirty=true}
  // 一人称：ジャンプ
- if(walking&&player&&player.jump!=null){player.jump+=dt;let k=player.jump/.62;player.eye=1.62+(k<1?Math.sin(Math.PI*k)*.48:0);if(k>=1)player.jump=null;dirty=true}
+ if(walking&&player&&player.jump!=null){player.jump+=dt;let k=player.jump/.62;player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48:0);if(k>=1)player.jump=null;dirty=true}
  if(walking&&(side||ahead)&&!$('#peek').hidden)peek(null)
+ // 屋外は地面の高さに合わせ、海の深いところでは泳ぐ
+ if(walking&&player&&!player.seated){
+  if(keys.Space&&player.swimY!=null)player.rise=.15
+  const sw=World.settle(m,player,dt,ahead);if(sw)dirty=true
+  if(sw!==swimHint){swimHint=sw;refresh()}
+ }
  const quick=!!(side||ahead||yaw||pitch||autopilot.length||drag?.moved||pinch)
  if(scene.renderer.soft&&scene.renderer.quick!==quick){scene.renderer.quick=quick;dirty=true}
  if(!scene.renderer.soft&&scene.hasWater&&walking&&t-lastFrame>40)dirty=true

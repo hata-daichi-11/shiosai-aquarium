@@ -1,5 +1,8 @@
 
 const LIM=36
+// 建物の外：広場・浜辺・海。この範囲なら床がなくても歩ける（m.outdoor===false で閉じる）
+const OUT={x:150,zmin:-150,zmax:172}
+const outside=(m,x,z)=>m.outdoor!==false&&Math.abs(x)<OUT.x&&z>OUT.zmin&&z<OUT.zmax
 const key=(x,z)=>x+','+z
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const edge=(d,x,z)=>d+','+x+','+z
@@ -57,6 +60,34 @@ function blueprint(layout='gallery'){
  if(layout==='land'){m.spawn=[.5,.5];return m}
  if(layout==='empty'){
   rect(m,-10,-7,20,14);partition(m,'h',-1,7,2,'door');m.spawn=[.5,5.5];return m
+ }
+ if(layout==='world'){
+  // しおさい全館：6つの部屋が出入口でつながり、南の出口から浜辺と海へ出られる
+  m.ceiling=6
+  rect(m,-8,22,16,12)                          // エントランス（天窓）
+  rect(m,-18,4,36,18);rect(m,-2,9,4,13,'sand')   // 黒潮の大水槽ホール
+  rect(m,-18,-24,36,28)                        // 岩礁ギャラリー
+  rect(m,-34,-12,16,34,'slate')                // 深海の部屋（暗い展示室）
+  rect(m,18,-12,16,34,'slate')                 // 幻想の部屋
+  rect(m,-10,-36,20,12,'sand')                 // 川と湖の部屋（天窓）
+  partition(m,'h',-8,22,6);partition(m,'h',-2,22,4,'door');partition(m,'h',2,22,6)
+  partition(m,'h',-18,4,3);partition(m,'h',-15,4,3,'door');partition(m,'h',-12,4,24);partition(m,'h',12,4,3,'door');partition(m,'h',15,4,3)
+  for(let x of [-18,18]){partition(m,'v',x,-12,6);partition(m,'v',x,-6,3,'door');partition(m,'v',x,-3,16);partition(m,'v',x,13,3,'door');partition(m,'v',x,16,6)}
+  partition(m,'h',-10,-24,8);partition(m,'h',-2,-24,4,'door');partition(m,'h',2,-24,8)
+  partition(m,'h',-2,34,4,'door');partition(m,'v',-34,4,2,'door');partition(m,'v',34,4,2,'door');partition(m,'h',-1,-36,2,'door')
+  // 壁一面の水槽：大水槽ホールの北の壁、深海の部屋の西の壁、岩礁ギャラリーの北の壁
+  tank(-12,4,24,4,5.5,2);tank(-16,12,4,3,2.4);tank(12,12,4,3,2.4)
+  tank(4,24,3,2,2.1)
+  tank(-17,-24,14,3,4.2).fish='reef';tank(4,-24,14,3,4.2).fish='reef'
+  tank(-3,-13,6,3,2.6);tank(-16,-9,2,4,2.2,1);tank(14,-9,2,4,2.2,1)
+  tank(-34,-11,3,14,4.4,2);tank(-34,7,3,14,4.4,2);tank(-28,-4,4,4,3.2,2);tank(-24,13,4,2,2.4,2)
+  tank(24,-2,5,3,2.6)
+  tank(-9,-35,6,2,2.2,1);tank(3,-35,6,2,2.2,1);tank(-3,-30,6,2,1.6,1)
+  fill('counter',[[-7,25]]);fill('sign',[[-4,29]])
+  fill('tree',[[-7,32],[6,32],[-7,23],[6,28],[-9,-26],[8,-26]])
+  fill('bench',[[-5,15],[3,15],[-6,-5],[4,-5],[-25,4],[23,4]])
+  m.moods={'0,30':'sun','0,-30':'sun','-26,0':'dark','26,0':'fantasy'}
+  m.spawn=[.5,31.5];return m
  }
  if(layout==='trial'){
   rect(m,-7,-6,15,8)
@@ -167,7 +198,7 @@ function pathCheck(m,start,force=false){
 }
 const cellPoint=p=>p.split(',').map(n=>Number(n)+.5)
 function canWalk(m,x,z,r=.225){
- for(let dx of [-r,r])for(let dz of [-r,r])if(!at(m,x+dx,z+dz))return false
+ for(let dx of [-r,r])for(let dz of [-r,r])if(!at(m,x+dx,z+dz)&&!outside(m,x+dx,z+dz))return false
  for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++){
   for(let [d,u,v] of sides(i,j)){
    let k=getEdge(m,d,u,v)
@@ -201,6 +232,7 @@ function validateProject(m){
  if(!m||m.version!==1||typeof m.name!=='string'||!Array.isArray(m.items)||m.items.length>1000||!Number.isInteger(m.seed)||m.seed<1||!Number.isFinite(m.light)||m.light<.4||m.light>2||(!Number.isInteger(m.ceiling)||m.ceiling<4||m.ceiling>18)||!['navy','stone','oak'].includes(m.style)||!Array.isArray(m.spawn)||m.spawn.length!==2||!m.spawn.every(Number.isFinite))return false
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
+ if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
@@ -217,4 +249,4 @@ function validateProject(m){
  })
 }
 
-export {LIM,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

@@ -10,6 +10,7 @@ import { GLTFLoader } from './lib/GLTFLoader.js'
 const TAU = Math.PI * 2
 const ENVDIR = new URL('../tank/models/env/', import.meta.url)
 export const TIME = { value: 0 }
+export { VNOISE, CAUSTIC, WATER }
 
 /* ---------- GLSL（3D水槽ページの tank.js と同じもの） ---------- */
 const CAUSTIC = `
@@ -63,7 +64,7 @@ const WATERS = [
   { abs: [.26, .06, .05],  scat: '#08303c', top: '#3a9db4', lamp: '#ffffff' }   // クリア
 ]
 
-function tankUniforms(o, wbox) {
+export function tankUniforms(o, wbox) {
   const W = WATERS[o.tone] || WATERS[0]
   return {
     uTime: TIME,
@@ -109,7 +110,7 @@ export function waterPatch(mat, U, o = {}) {
           vec3 cs = vec3(caustic(cuv - dd, tt), caustic(cuv, tt), caustic(cuv + dd, tt));
           float sl = .35 + .75 * shaftLight(vWP, uTime);
           // 照明は水面の上から：上を向いた面ほど明るく、深いほど暗い
-          outgoingLight += diffuseColor.rgb * uLampCol * (cs * (.04 + cU * cU * .9) * uCaus * sl + cU * .18) * dep;
+          outgoingLight += diffuseColor.rgb * uLampCol * (cs * (.04 + cU * cU * .9) * uCaus * sl + cU * .18) * dep * (1.0 - smoothstep(uBoxMax.y - .12, uBoxMax.y + .03, vWP.y));
         }
         #include <opaque_fragment>
         gl_FragColor.rgb = waterTint(gl_FragColor.rgb, vWP);`)
@@ -122,7 +123,7 @@ export function waterPatch(mat, U, o = {}) {
 /* ---------- 水そのもの：水の奥の面に、通ってきた水の量だけ色を付ける ----------
    ① 奥にあるもの（部屋・ガラスの向こう）を、水の吸収で暗く青くする（掛け算）
    ② 水が散らした光と、光の筋を足す（足し算）。魚や岩の手前はそれぞれの材質が受け持つ */
-function volumeMaterials(U) {
+export function volumeMaterials(U) {
   const vs = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`
   const absorb = new T.ShaderMaterial({
     uniforms: U, vertexShader: vs, side: T.BackSide, transparent: true, depthWrite: false,
@@ -277,7 +278,7 @@ function sandFloor(box, theme, U, seed) {
 /* ---------- 実物スキャンの岩・サンゴ・流木・水草 ---------- */
 const loader = new GLTFLoader()
 const ENVM = {}
-function loadEnv(name) {
+export function loadEnv(name) {
   return ENVM[name] ||= (async () => {
     const url = new URL(name + '.glb', ENVDIR).href
     let buf
@@ -290,7 +291,7 @@ function loadEnv(name) {
     return { geo, map: m.map, nmap, bb: geo.boundingBox }
   })()
 }
-function scanMat(e, U, o = {}) {
+export function scanMat(e, U, o = {}) {
   const m = new T.MeshStandardMaterial({ map: e.map, color: o.tint ?? 0xffffff, roughness: o.rough ?? .9, side: o.double ? T.DoubleSide : T.FrontSide })
   if (!o.inst && e.nmap) { m.normalMap = e.nmap; m.normalMapType = T.ObjectSpaceNormalMap }
   if (o.glow) { m.emissive = new T.Color(o.glow); m.emissiveMap = e.map }
