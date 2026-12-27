@@ -4,6 +4,7 @@
 import * as T from '../three.js'
 import * as L from '../layout.js'
 import { rooftopPlant } from './rooftop.js'
+import { mergeByMaterial } from './merge.js'
 
 function grating() {
   const c = document.createElement('canvas'); c.width = c.height = 128
@@ -27,7 +28,8 @@ export function makeDecks(m) {
   const group = new T.Group(); group.name = 'decks'
   const gt = grating(), st = stoneTex()
   const M = {
-    floor: new T.MeshStandardMaterial({ map: st, roughness: .55 }),
+    // 暗い部屋の中の2階でも床が見えるよう、少しだけ自分で光らせる
+    floor: new T.MeshStandardMaterial({ map: st, roughness: .55, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: .16 }),
     grate: new T.MeshStandardMaterial({ map: gt, roughness: .6, metalness: .3, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: .18 }),
     tube: new T.MeshBasicMaterial({ color: new T.Color(1.4, 1.38, 1.3), toneMapped: false }),
     under: new T.MeshStandardMaterial({ color: 0xe4e6e8, roughness: .9 }),
@@ -150,11 +152,12 @@ export function makeDecks(m) {
   wall.map.repeat.set(12, 2)
   const pipe = new T.MeshStandardMaterial({ color: 0x6f7b82, roughness: .5, metalness: .6 })
   const blue = new T.MeshStandardMaterial({ color: 0x2c6f9e, roughness: .55 })
+  const plants = []
   for (const b of m.backstage || []) {
     const cx = b.x + b.w / 2, cz = b.z + b.d / 2, y0 = b.y - .45, H = b.h + .45
     if (b.open) {
       // 屋上の南の屋根：ろ過の設備一式（歩けない屋根の上。屋上の通路から見下ろせる）
-      if (b.plant) group.add(rooftopPlant(b, b.plant, b.plant[4], !!globalThis.shiosaiLite))
+      if (b.plant) { const pg = rooftopPlant(b, b.plant, b.plant[4], !!globalThis.shiosaiLite); group.add(pg); plants.push(pg) }
       // 空の下の屋上：まわりに低い立ち上がりと手すり、照明柱
       const para = new T.MeshStandardMaterial({ color: 0xc9c6bf, roughness: .9 })
       for (const [ax, az, bx, bz] of [[b.x, b.z, b.x + b.w, b.z], [b.x, b.z + b.d, b.x + b.w, b.z + b.d], [b.x, b.z, b.x, b.z + b.d], [b.x + b.w, b.z, b.x + b.w, b.z + b.d]]) {
@@ -221,8 +224,11 @@ export function makeDecks(m) {
       if (g.stair.side !== 's') sg.rotation.y = Math.PI
     }
   }
+  mergeByMaterial(group)
   return {
     group,
+    // 屋上の機械は、屋上か外にいるときだけ描く
+    update(vis) { for (const g of plants) g.visible = !vis || vis.outside },
     dispose() { group.removeFromParent(); group.traverse(o => { o.geometry?.dispose(); if (o.material?.map) o.material.map.dispose() }); for (const k in M) M[k].dispose() }
   }
 }

@@ -47,7 +47,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus19')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus22')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +60,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus19','1')}catch{}
+ try{localStorage.setItem(slot+'.campus22','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -842,10 +842,10 @@ function pace(t){
  const d=t-paceLast;paceLast=t
  if(d<=0||d>250)return
  paceSum+=d;paceN++
- if(t-paceAt<2000||paceN<20)return
- const avg=paceSum/paceN,top=globalThis.shiosaiLite?1.25:1.6,low=globalThis.shiosaiLite?.55:.8
+ if(t-paceAt<1200||paceN<15)return
+ const avg=paceSum/paceN,top=globalThis.shiosaiLite?1.25:1.5,low=globalThis.shiosaiLite?.5:.6
  let r=scene.res
- if(avg>26&&r>low)r=Math.max(low,r-.15)
+ if(avg>26&&r>low)r=Math.max(low,r-(avg>40?.25:.15))
  else if(avg<17&&r<top)r=Math.min(top,r+.05)
  if(r!==scene.res){scene.res=r;scene.resize()}
  paceAt=t;paceN=0;paceSum=0

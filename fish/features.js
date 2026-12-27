@@ -3,6 +3,7 @@
 //  ・イルカのナイトショー：プールの上の光の輪、色の付いた水のカーテン、動くスポットライト、階段席
 // 動きはすべてシェーダーの中で時間から決める（毎フレームの計算は、見えているかの判定だけ）
 import * as T from '../three.js'
+import { footprint, seen } from './cull.js'
 import * as L from '../layout.js'
 import { TIME } from './water.js'
 import { plantRoom, yardRoom } from './backyard.js'
@@ -415,15 +416,20 @@ export function makeFeatures(m) {
     const g = new T.Group(); g.name = f.type
     try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
-    parts.push({ g, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
+    parts.push({ g, f, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }
   const size = new T.Vector2()
   return {
     group,
     // 画面に入っている部屋だけ描く
-    update(fr, renderer) {
+    // 館内を歩いているときは、壁の向こうの部屋の飾りも描かない（vis：見える部屋）
+    update(fr, renderer, vis, rooms, cam) {
       if (renderer?.getDrawingBufferSize) { renderer.getDrawingBufferSize(size); U.uPx.value = size.y }
-      for (const p of parts) p.g.visible = !fr || fr.intersectsBox(p.box)
+      for (const p of parts) {
+        if (p.rooms !== rooms) { p.rooms = rooms; p.fp = rooms ? footprint(rooms, p.f.x, p.f.z, p.f.w, p.f.d) : null }
+        // 外の休憩所・中庭は、歩いているときは近いものだけ（館内からは見える部屋のぶんだけ）
+        p.g.visible = (!fr || fr.intersectsBox(p.box)) && (!vis || !p.fp || seen(vis, p.fp)) && (!cam?.isPerspectiveCamera || p.f.type !== 'garden' || p.box.distanceToPoint(cam.position) < (globalThis.shiosaiLite ? 55 : 90))
+      }
     },
     dispose() {
       group.removeFromParent()

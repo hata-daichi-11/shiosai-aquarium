@@ -260,7 +260,10 @@ function poolShell(s,o){
    }
   }
  }
- if(len>0){
+ if(len>0&&o.beach&&s.waterTanks){
+  // 砂浜・岩場の岸は fish/beach.js が描く（水の中へなだらかに下る）。ここでは岸の下の土台だけ
+  box(0,-h/2-.1,-D*.5+len*.25,W-.65,h-.3,len*.5,0x8c8474)
+ }else if(len>0){
   box(0,-h/2+.154,-D*.5+len*.5,W-.65,h+.25,len,0xbab39d)
   box(0,.31,-D*.5+len*.5,W-.73,.068,len,0xe0cfad)
   for(let i=1;i<=4;i++)box(0,.34-i*.061,-D*.5+len+i*.19,Math.min(W*.51,4),.12,.245,0xd9cbb5)

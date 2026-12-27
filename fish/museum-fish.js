@@ -4,6 +4,8 @@ import { makeGuides } from './guides.js'
 import { makePanels } from './panels.js'
 import { makeFeatures } from './features.js'
 import { makeDecks } from './decks.js'
+import * as Cull from './cull.js'
+import { makeBeach } from './beach.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
 import * as World from './world.js'
@@ -29,7 +31,9 @@ const LOCO = {
   shark: { stride: .55, rmin: .8,  piv: .15, env: [.3, -.6, 1.3],   wave: 5.4, amp: .085, bank: .2 },  // サメ：ゆっくり大きく
   ang:   { stride: .42, rmin: .12, piv: 1,   env: [.45, .15, .4],   wave: 10,  amp: .09,  bank: .05 }, // ウナギ：体全体を波打たせる
   pec:   { stride: .6,  rmin: .15, piv: 2.2, env: [.2, -.6, 1.4],   wave: 5.5, amp: .06,  bank: .06 }, // チョウチョウウオ・フグ：胸びれで進む
-  ray:   { stride: 1.1, rmin: .9,  piv: .3,  env: null, wave: 0, amp: 0, bank: .45 }                   // エイ：翼を羽ばたく
+  ray:   { stride: 1.1, rmin: .9,  piv: .3,  env: null, wave: 0, amp: 0, bank: .45 },                  // エイ：翼を羽ばたく
+  turtle:{ stride: 1.3, rmin: .7,  piv: .5,  env: null, wave: 0, amp: 0, bank: .3 },                   // ウミガメ：前ひれをゆっくり大きく羽ばたく
+  mola:  { stride: .5,  rmin: .7,  piv: .45, env: [0, 0, 1],      wave: 0,   amp: .3,   bank: .03 }  // マンボウ：背びれとしりびれを左右に振る
 }
 
 /* ============ 生き物（すべて実物の3Dスキャン、CC0） ============
@@ -66,7 +70,10 @@ const SP = {
   barramundi:{ name: 'バラマンディ', L: .8, v: .4, b: 'solo', lo: 'sub', file: '../barramundi' },
   // 実物スキャンが見つからない2種：3D水槽ページのコードで作った形（tank/species.js）を使う
   whale:     { name: 'ジンベエザメ', L: 8, v: .8, b: 'cruise', lo: 'shark', proc: 'whale', ampK: .7 },
-  manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', proc: 'manta', ray: .11 }
+  manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', proc: 'manta', ray: .11 },
+  // 自由に使える実物スキャンがない2種：コードで作った形（fish/creatures.js）
+  turtle:    { name: 'アカウミガメ', L: 1, v: .38, b: 'cruise', lo: 'turtle', gen: 'turtle', ray: .2 },
+  mola:      { name: 'マンボウ', L: 1.3, v: .28, b: 'cruise', lo: 'mola', gen: 'mola' }
 }
 
 /* ============ 展示テーマ（水槽ごとに選べる） ============
@@ -80,6 +87,10 @@ const THEMES = {
   monster:  { name: '大型淡水魚', ref: 20, fish: { barramundi: 3, koi: 3, funa: 8, unagi: 2 } },
   tunnel:   { name: 'トンネル水槽（回遊魚とエイ）', ref: 4500, fish: { manta: 2, sardine: 380, fusilier: 120, katsuo: 24, buri: 12, hammer: 2, tobiei: 3, akaei: 2, nekozame: 2, blueshark: 1 } },
   tunnelreef: { name: 'トンネル水槽（岩礁の魚）', ref: 3800, fish: { fusilier: 150, hatatate: 14, kinchaku: 10, fugu: 8, lionfish: 6, parrot: 8, akahata: 8, matsukasa: 10, tobiei: 1 } },
+  mola:     { name: 'マンボウの大水槽', ref: 2000, fish: { mola: 14, sardine: 90 } },
+  turtle:   { name: 'ウミガメ', ref: 600, fish: { turtle: 5, fusilier: 30, hatatate: 4, kinchaku: 3 } },
+  // 海獣用の大水槽（中は Pod が泳ぐ）
+  bluewhale:{ name: 'シロナガスクジラ', ref: 1, fish: {}, pods: { bluewhale: 3 } },
   none:     { name: '魚を入れない', ref: 1, fish: {} }
 }
 // おまかせ：大きさとガラスの色から決める
@@ -224,6 +235,7 @@ async function procedural(key) {
 }
 function assets(key) {
   if (SP[key].proc) return cache[key] ||= procedural(key)
+  if (SP[key].gen) return cache[key] ||= import('./creatures.js').then(C => C[SP[key].gen]())
   return cache[key] ||= fetchModel(key).then(g => {
     const sp = SP[key]
     return normalize(g.scene, sp)
@@ -518,7 +530,10 @@ function sync(s, m) {
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
-    s.fish.set(o.id, { key, box, tank, schools: spawn(plan(o), box, s.fishRoot, tank.U) })
+    const schools = spawn(plan(o), box, s.fishRoot, tank.U)
+    // クジラなど海獣の大水槽：水面は水槽のてっぺん
+    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: null, surf: box.max.y }, s.fishRoot, tank.U))
+    s.fish.set(o.id, { key, box, tank, schools })
   }
   // アクリルトンネルの水槽
   ;(m.tunnels || []).forEach((t, i) => {
@@ -533,6 +548,11 @@ function sync(s, m) {
     s.fish.set(id, { key, box, tank, schools: spawn(planBox(theme, box), box, s.fishRoot, tank.U) })
   })
   for (const [id, f] of s.fish) if (!seen.has(id)) { f.schools.forEach(x => x.dispose()); f.tank.dispose(); s.fish.delete(id) }
+  // どの部屋にあるか（壁の向こうを描かないため）。部屋の分け方が変わることもあるので毎回
+  if (s.rooms) {
+    for (const o of m.items) { const f = s.fish.get(o.id); if (f) f.fp = Cull.footprint(s.rooms, o.x, o.z, o.w, o.d) }
+    ;(m.tunnels || []).forEach((t, i) => { const f = s.fish.get('tunnel' + i); if (f) f.fp = Cull.footprint(s.rooms, t.x, t.z, t.w, t.d) })
+  }
   // 海の魚（一度だけ）
   if (s.world && !s.seaFish) s.seaFish = World.SEA_SCHOOLS.map(({ theme, box }) => planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, s.world.U))).flat()
   // 魚のいない水槽も、水面や光は動き続ける
@@ -542,12 +562,13 @@ function sync(s, m) {
 function syncPool(s, o) {
   const outdoor = s.rooms?.at(o.x + o.w / 2, o.z + o.d / 2)?.mood === 'open'
   const win = s.model ? L.poolWindow(s.model, o) : null
-  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor, o.show || 0, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
+  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.beach || 0, o.profile, poolThemeOf(o), outdoor, o.show || 0, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
   if (old && old.key === key) return
   if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
   const water = makePool(o, outdoor, win), geo = poolGeom(o)
   geo.show = o.show === 1    // ショーのプール：イルカがよく跳ぶ
   s.fishRoot.add(water.group)
+  if (o.beach && o.shelf > 0) water.group.add(makeBeach(o, water.U))
   // 見え方の判定には、跳ねたとき・上陸場にいるときの分も含める
   const box = { min: water.wbox.min.clone(), max: water.wbox.max.clone() }; box.max.y += 3
   const pods = poolPlan(o).map(([k, n]) => new Pod(k, n, geo, s.fishRoot, water.U))
@@ -595,13 +616,20 @@ function step(s) {
   frame++
   const cam = s.camera; cam.updateMatrixWorld(); PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PV)
   s.lod = [0, 0, 0, 0]
+  // 館内を歩いているときは、壁の向こうの部屋（扉・ガラスで2つ先より遠い部屋）のものを描かない
+  const vis = Cull.visibleRooms(s, cam), lite = globalThis.shiosaiLite
   for (const f of s.fish.values()) {
-    const t = tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now)
-    // 見えない・遠い水槽は、岩・サンゴ・水草だけ描かない（水・壁・ガラスは消さない）
     const g = f.tank?.group
-    if (g) { const far = t === 0; for (const c of g.children) if (c.userData.deco) c.visible = !far }
+    const hidden = vis && f.fp && !Cull.seen(vis, f.fp) && BX.copy(f.box).distanceToPoint(cam.position) > 12
+    if (g) g.visible = !hidden
+    const t = hidden ? 0 : tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now)
+    // 遠い水槽は、岩・サンゴ・水草だけ描かない。スマホで館全体を見ているときも
+    if (g && !hidden) { const far = t === 0 || (lite && !cam.isPerspectiveCamera && t < 2); for (const c of g.children) if (c.userData.deco) c.visible = !far }
   }
-  s.features?.update(FR, s.renderer)
+  s.features?.update(FR, s.renderer, vis, s.rooms, cam)
+  s.decks?.update?.(vis)
+  // 外が見えない部屋の中では、外の景色（海・砂浜・広場）を描かない
+  if (s.world?.grp) s.world.grp.visible = !vis || vis.outside
   s.panels?.update(s.eye)
   // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
   if (s.seaFish) {
@@ -612,7 +640,7 @@ const rebuild = Museum.prototype.rebuild
 Museum.prototype.rebuild = function (m) {
   // 館内の色付きガラスの代わりに澄んだガラスを使い、水面は水槽ごとに描く
   if (!this.renderer?.soft) { this.mats.tankglass ||= clearGlass(); this.waterTanks = true }
-  try { this.rooms = World.roomsOf(m) } catch (e) { console.warn('部屋を分けられませんでした', e); this.rooms = null }
+  try { this.rooms = World.roomsOf(m); this.roomGraph = Cull.roomGraph(m, this.rooms); this.visCache = null } catch (e) { console.warn('部屋を分けられませんでした', e); this.rooms = this.roomGraph = null }
   rebuild.call(this, m)
   // 外の砂浜・海・部屋の照明：失敗しても館内はそのまま開く
   try { World.build(this, m) } catch (e) { console.warn('外の景色を作れませんでした', e); this.worldFailed = true; this.beforeRender = null }

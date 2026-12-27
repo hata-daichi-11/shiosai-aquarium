@@ -376,7 +376,9 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
     const m = new T.Mesh(e.geo, mat); m.scale.set(sx, sy, sz); m.rotation.y = ry
     m.position.set(x, fy(x, z) - e.bb.min.y * sy - sink, z); m.castShadow = false; m.receiveShadow = true; m.userData.deco = true; grp.add(m); return m
   }
-  const rocks = Math.max(2, Math.min(18, Math.round(w * d * E.n)))
+  // スマホは岩とサンゴの数を減らす（1つずつ描くので、数がそのまま重さになる）
+  const LITE = !!globalThis.shiosaiLite
+  const rocks = Math.max(2, Math.min(LITE ? 8 : 18, Math.round(w * d * E.n * (LITE ? .6 : 1))))
   const tint = E.tint ? new T.Color(...E.tint) : undefined
   const spots = []
   for (let i = 0; i < rocks; i++) {
@@ -388,7 +390,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
   }
   if (E.branch || E.brain || E.fan) {
     // サンゴ：岩の上やそばに
-    for (const [x0, z0, r] of spots) for (let k = 0; k < 3; k++) {
+    for (const [x0, z0, r] of spots) for (let k = 0; k < (LITE ? 2 : 3); k++) {
       const x = x0 + rr(-r, r) * 1.2, z = z0 + rr(-r, r) * 1.2, col = pick(CORAL), s = clamp(r * rr(.5, .9), .06, hw * .25)
       const kind = R(), c = new T.Color(col).lerp(new T.Color(1, 1, 1), .25)
       if (kind < .45) { const e = await loadEnv(pick(E.branch)), h = e.bb.max.y - e.bb.min.y, sc = s * 1.25 / h; add(e, scanMat(e, U, { tint: c, glow: new T.Color(col).multiplyScalar(.5), rough: .7 }), clampX(x), clampZ(z), sc, sc, sc, rr(0, TAU), h * sc * .14) } // 台座を砂に埋める

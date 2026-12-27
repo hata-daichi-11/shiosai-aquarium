@@ -5,6 +5,7 @@ import * as T from '../three.js'
 import * as L from '../layout.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import { TIME } from './water.js'
+import { mergeByMaterial } from './merge.js'
 
 const DIR = new URL('../tank/models/props/', import.meta.url)
 const loader = new GLTFLoader(), cache = {}, texs = {}
@@ -189,13 +190,15 @@ export function gardenRoom(f, grp) {
     }
   }
   // サインと、レストランの吊り下げの明かり
-  put(grp, new T.PlaneGeometry(7, 1), sign('RESTAURANT', 'しおさい  水槽を見ながらランチ', 7, 1, '#ffffff', 'rgba(20,40,52,.85)'), 72, 4.25, -32.85, 0, false)
-  put(grp, new T.PlaneGeometry(4.6, .9), sign('SHOP', 'おみやげ', 4.6, .9, '#ffffff', 'rgba(20,40,52,.85)'), 23, 3.35, -36.85, 0, false)
+  if (!f.rest) put(grp, new T.PlaneGeometry(7, 1), sign('RESTAURANT', 'しおさい  水槽を見ながらランチ', 7, 1, '#ffffff', 'rgba(20,40,52,.85)'), 72, 4.25, -32.85, 0, false)
+  if (!f.rest) put(grp, new T.PlaneGeometry(4.6, .9), sign('SHOP', 'おみやげ', 4.6, .9, '#ffffff', 'rgba(20,40,52,.85)'), 23, 3.35, -36.85, 0, false)
   const bulb = new T.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc98a, emissiveIntensity: 2.4 })
   for (const g of spots) if (g.k === 'table') {
     put(grp, new T.SphereGeometry(.14, 12, 8), bulb, g.x, 2.7, g.z, 0, false)
     put(grp, new T.CylinderGeometry(.005, .005, 2.2), lambert(0x222222), g.x, 3.8, g.z, 0, false)
   }
+  // 芝生・小道・縁石・明かりなど、同じ材質の平らなものは1つにまとめて描く（部品の数がそのまま重さになる）
+  mergeByMaterial(grp)
   // パラソル
   spots.filter(g => g.k === 'set').forEach((g, i) => parasol(grp, g.x, g.z, i))
   // 旗飾り：大通りの街灯をつなぐ

@@ -238,6 +238,8 @@ function campus(){
  drop(poolAt(-68,20));Object.assign(poolAt(-94,20),{w:28,shelf:40})
  // 海獣スタジアム（屋内）：アシカのショー。裏の小プールもアシカ、ペンギンは屋外へ移す
  Object.assign(poolAt(64,-11),{fish:'sealion',depth:5});Object.assign(poolAt(52,-10),{fish:'sealion'});drop(poolAt(100,-10))
+ // 陸でも暮らす生き物（アザラシ・セイウチ・ラッコ・ペンギン・アシカ）：上陸場を、水の中へなだらかに下る砂浜や岩場にする
+ for(const [x,z,b,sh] of [[-69,-7,1,40],[-93,7,2,30],[-63,7,2,30],[-94,20,2,40],[52,-10,2,30],[-122,0,2,30]]){const o=poolAt(x,z);if(o)Object.assign(o,{beach:b,shelf:sh})}
  // 屋外デッキ（東）：イルカだけの長いプール
  drop(poolAt(86,26));Object.assign(poolAt(55,26),{w:49,d:8,depth:5,fish:'dolphin'})
  // 地下の観覧室：シャチ（大回遊ホールの南の岸から下りる）、シロイルカ
@@ -255,6 +257,17 @@ function campus(){
   m.moods={...m.moods,[L.key(x+14,z+14)]:'dark'}
   corridor(-96,-72,8,4,6,[['v',-96,-72,4],['v',-88,-72,4]])
   m.features=[...(m.features||[]),{type:'jelly',x,z,w:28,d:28,h:6,door:'e'}]}
+ // マンボウとウミガメの館（クラゲの部屋の西）：北の壁いっぱいのマンボウの大水槽、西の壁にウミガメの水槽
+ {const x=-168,z=-88,cells=[]
+  L.rect(m,x,z,40,36,'slate')
+  for(let a=x;a<x+40;a++)for(let b=z;b<z+36;b++)cells.push(L.key(a,b))
+  L.partition(m,'h',-152,-52,4,'door')
+  raise(cells,9)
+  m.moods={...m.moods,[L.key(x+20,z+18)]:'sun'}
+  corridor(-128,-72,4,4,6,[['v',-128,-72,4],['v',-124,-72,4]])
+  add('tank',-164,-88,{w:32,d:10,h:8,tone:2,fish:'mola'})
+  // ウミガメ：砂浜のあるプール（泳いだり、浜に上がって休んだり）
+  add('pool',-166,-75,{w:12,d:22,depth:2.5,shelf:36,beach:1,fish:'turtle',profile:2})}
  // イルカのナイトショー会場（海獣スタジアムの東）：光の輪・水のカーテン・動くスポットライト・階段席
  {const x=122,z=-30,cells=[]
   L.rect(m,x,z,44,44,'slate')
@@ -284,7 +297,7 @@ function campus(){
   move(50,157,-50);move(49,159,-44);move(51,159,-39)
   m.features=[...(m.features||[]),{type:'plant',x,z,w,d,h:6,door:'s',at:161}]}
  // 骨格標本：シロナガスクジラ館の入口側の床。頭の上に全長24 mの骨格を吊るす
- m.features=[...(m.features||[]),{type:'bones',x:-67,z:-144,w:57,d:32,h:16,hang:[-30,-126,9,24]}]
+ m.features=[...(m.features||[]),{type:'bones',x:-67,z:-128,w:57,d:16,h:16,hang:[-30,-120,10,24]}]
  // 行き止まりを減らす：シャチ館の裏からシロナガスクジラ館へ直接。クラゲの部屋・ナイトショー会場・クジラ館からは屋外へも出られる
  {const keep=Object.keys(m.walls).filter(k=>m.walls[k]==='door')
   corridor(-2,-112,4,4,8,[['h',-2,-108,4],['h',-2,-112,4]])
@@ -319,6 +332,9 @@ function campus(){
    // 南の館からも中庭へ
    L.partition(m,'h',52,-23,4,'door');L.partition(m,'h',74,-23,4,'door')
    m.features=[...(m.features||[]),{type:'garden',x:12,z:-46,w:80,d:22,h:10}]
+   // ほかの館と館のあいだ：休憩所と通路（芝生・小道・木・ベンチ・街灯）
+   for(const [x,z,w,d] of [[-57,-111,22,46],[-70,-58,35,24],[-49,-33,14,34],[-49,8,14,28],[35,-32,14,34],[35,8,14,28],[111,-43,10,38],[120,-107,40,50]])
+    m.features.push({type:'garden',rest:1,x,z,w,d,h:10})
   }
   // 外へ出る出口を増やす（大きな展示室から、館と館のあいだの屋外へ）
   for(const [d,u,v,n] of [['v',-18,-21,3],['v',18,-21,3],['h',-25,-46,4],['h',21,-46,4],['v',118,-62,4],['h',62,-44,4],['v',-50,-9,3],['v',110,10,4]])L.partition(m,d,u,v,n,'door')
@@ -334,10 +350,14 @@ function campus(){
  // シロナガスクジラ館（いちばん北）：長さ 200 m・水深 20 m のプール。南の岸の階段から地下の観覧室へ下りる
  {const sub=build('bluewhale'),dz=-144,gs=sub.galleries
   for(const k of Object.keys(sub.walls))if(sub.walls[k]==='door')delete sub.walls[k]     // 単独の施設用の入口は使わない
-  raise(graft(sub,0,dz),16)
+  raise(graft(sub,0,dz),24)
   m.galleries=[...(m.galleries||[]),...gs.map(g=>({...g,z:g.z+dz}))]
-  // 空の下のプール：屋根を開け、日の光が水に差し込む（横の窓から見上げる地下の観覧室は暗いまま）
-  m.moods={...m.moods,[L.key(0,-124)]:'open'}
+  // 客席は暗くして水槽を浮かび上がらせる。水槽の上は空の下の屋上（2階）：まわりに飼育員の通路、東の壁で囲まれた階段で上がる
+  m.moods={...m.moods,[L.key(0,-124)]:'dark'}
+  m.decks=[...(m.decks||[]),
+   {x:100,z:-200,w:4,d:40,h:21.7,stair:{side:'s',len:40},staff:1,shaft:1},{x:100,z:-208,w:4,d:8,h:21.7,staff:1},
+   {x:-100,z:-204,w:200,d:4,h:21.7,staff:1},{x:104,z:-208,w:4,d:67,h:21.7,staff:1},{x:-100,z:-144,w:200,d:3,h:21.7,staff:1},{x:100,z:-144,w:4,d:3,h:21.7,staff:1},{x:-104,z:-204,w:4,d:63,h:21.7,staff:1}]
+  m.backstage=[...(m.backstage||[]),{x:-104,z:-208,w:212,d:67,y:21.7,h:4.4,open:1,plant:[-100,-140,100,-114,24.08]}]
   corridor(-76,-112,5,31,8,[['h',-76,-81,4],['h',-76,-112,5]])}
  for(const x of [-82,-68])add('bench',x,-67)
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
@@ -377,8 +397,9 @@ function build(kind){
   // 底から水面まで高さ 24 m・長さ 120 m の窓で、泳ぐクジラを真横から見られる（水面の上は空）
   tiles(-110,-64,220,96);entry(32,8)
   const a=filter(3,98,24)
-  basin(4,-100,-60,a,{w:200,d:60,depth:24,shelf:0,fish:'bluewhale',tone:1})
-  m.galleries=[{x:-60,z:0,w:120,d:10,depth:24,stair:{side:'e',len:40},win:'n'}]
+  // 1階の床から高さ 21 m の大水槽：お客さんは1階で横から見上げる。水槽の上は空の下の飼育員の屋上（2階）
+  add('tank',-100,-60,{w:200,d:60,h:21,tone:2,fish:'bluewhale'})
+  m.galleries=[]
   fixture('bench',[[-40,12],[-20,12],[0,12],[20,12],[40,12]])
   fixture('sign',[[66,2]])
   fixture('tree',[[-104,26],[-90,26],[86,26]])

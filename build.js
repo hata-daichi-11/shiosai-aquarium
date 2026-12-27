@@ -184,7 +184,7 @@ class Museum{
  resize(){
   this.width=this.canvas.clientWidth;this.height=this.canvas.clientHeight;this.aspect=this.width/this.height
   // 解像度：スマホは低めから始め、描くのが遅いときは自動で下げる（this.res）
-  this.res??=LITE?1:1.6
+  this.res??=LITE?1:1.25
   this.renderer.setPixelRatio(Math.min(this.res,Math.max(LITE?.55:1,devicePixelRatio),2200/Math.max(this.width,this.height)));this.renderer.setSize(this.width,this.height,false)
   this.eye.aspect=this.aspect;this.eye.updateProjectionMatrix()
  }
