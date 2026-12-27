@@ -447,7 +447,7 @@ function look(s, walk, p) {
 
 /* ================= 組み立て ================= */
 export function setup(s) {
-  if (s.world || s.renderer?.soft) return
+  if (s.world || s.worldFailed || s.renderer?.soft) return
   const grp = new T.Group(); grp.name = 'outdoors'
   const sky = skyDome()
   const pt = paving(); pt.repeat.set(350, 150)
@@ -468,7 +468,7 @@ export function setup(s) {
   s.beforeRender = (walk, p) => look(s, walk, p)
 }
 export function build(s, m) {
-  if (s.renderer?.soft) return
+  if (s.renderer?.soft || s.worldFailed) return
   setup(s)
   try { decorateRooms(s, m) } catch (e) { console.warn('部屋の飾りを作れませんでした', e) }
 }

@@ -442,9 +442,10 @@ const rebuild = Museum.prototype.rebuild
 Museum.prototype.rebuild = function (m) {
   // 館内の色付きガラスの代わりに澄んだガラスを使い、水面は水槽ごとに描く
   if (!this.renderer?.soft) { this.mats.tankglass ||= clearGlass(); this.waterTanks = true }
-  this.rooms = World.roomsOf(m)
+  try { this.rooms = World.roomsOf(m) } catch (e) { console.warn('部屋を分けられませんでした', e); this.rooms = null }
   rebuild.call(this, m)
-  World.build(this, m)
+  // 外の砂浜・海・部屋の照明：失敗しても館内はそのまま開く
+  try { World.build(this, m) } catch (e) { console.warn('外の景色を作れませんでした', e); this.worldFailed = true; this.beforeRender = null }
   if (this.mats.tankglass) this.core.traverse(x => { if (x.material === this.mats.tankglass) x.renderOrder = 4 })
   try { sync(this, m) } catch (e) { console.warn('魚を入れられませんでした', e) }
 }

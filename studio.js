@@ -820,7 +820,9 @@ function initialize(){
   requestAnimationFrame(tick)
  }catch(e){
   console.error(e)
-  $('#loader small').textContent='3D の読み込みに失敗しました。WebGL を有効にして再読み込みしてください。'
+  $('#loader small').textContent='3D の読み込みに失敗しました。再読み込みしても直らないときは、下の文をそのまま知らせてください。'
+  let why=document.createElement('code');why.className='why';why.textContent=String(e?.name||'Error')+': '+String(e?.message||e).slice(0,240)+(e?.stack?' @ '+String(e.stack).split('\n').find(l=>/\.js/.test(l))?.trim().slice(-120):'')
+  $('#loader').append(why)
   $('#loader').insertAdjacentHTML('beforeend','<button class="btn" onclick="location.reload()">再読み込み</button>')
  }
 }

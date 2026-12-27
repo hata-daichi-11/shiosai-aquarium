@@ -81,6 +81,7 @@ p{font-size:14px;line-height:1.68;color:#b5ccd8;margin:11px 0 2px}hr{border:0;bo
 #loader b{font-size:23px;letter-spacing:.11em;font-family:serif}
 #loader img{width:72px}
 #loader small{color:#b6d2da}
+#loader .why{max-width:min(90vw,720px);color:#ffcf9e;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center}
 #dialog{border-radius:22px;width:min(92vw,500px);padding:21px;max-height:92dvh;overflow:auto}
 #dialog .grid button{min-height:72px}
 #dialog .head h2{font-size:20px}#dialog h3{font-size:16px;margin:16px 0 2px}#dialog p{margin:4px 0 13px}

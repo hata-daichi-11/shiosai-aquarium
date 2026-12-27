@@ -218,7 +218,7 @@ class Museum{
   this.time.value=performance.now()*.001
   this.light.intensity=(walk?1.62:1.89)*this.model.light
   this.sun.intensity=(walk?1.35:2.14)*this.model.light
-  this.beforeRender?.(walk,p)
+  try{this.beforeRender?.(walk,p)}catch(e){console.warn('照明の切り替えを止めました',e);this.beforeRender=null}
   this.renderer.render(this.scene,this.camera)
  }
  locate(x,y){
