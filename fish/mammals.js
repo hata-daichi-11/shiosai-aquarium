@@ -414,6 +414,7 @@ export class Pod {
         mesh = new T.InstancedMesh(geo, swimMat(mat, this.d, this.U), n)
         mesh.instanceMatrix = this.im; mesh.frustumCulled = false; mesh.castShadow = false
       }
+      mesh.visible = this.shown !== false
       this.root.add(mesh); this.meshes.push(mesh)
     }
     this.write()

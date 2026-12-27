@@ -762,6 +762,21 @@ window.onkeyup=e=>keys[e.code]=false
 $('#jump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();act('jump')})
 $('#jump').addEventListener('click',e=>{e.stopPropagation()},true)
 window.onblur=()=>{keys={};joystick=[0,0];points.clear();drag=null;pinch=null}
+// 描くのが遅いとき（1 コマ 26 ms 超が続く）は解像度を下げ、余裕があれば少しずつ戻す
+let paceAt=0,paceN=0,paceSum=0,paceLast=0
+function pace(t){
+ if(scene.renderer.soft)return
+ const d=t-paceLast;paceLast=t
+ if(d<=0||d>250)return
+ paceSum+=d;paceN++
+ if(t-paceAt<2000||paceN<20)return
+ const avg=paceSum/paceN,top=globalThis.shiosaiLite?1.25:1.6,low=globalThis.shiosaiLite?.55:.8
+ let r=scene.res
+ if(avg>26&&r>low)r=Math.max(low,r-.15)
+ else if(avg<17&&r<top)r=Math.min(top,r+.05)
+ if(r!==scene.res){scene.res=r;scene.resize()}
+ paceAt=t;paceN=0;paceSum=0
+}
 function tick(t){
  requestAnimationFrame(tick)
  let dt=L.clamp((t-when)/1000,0,.085);when=t
@@ -816,6 +831,7 @@ function tick(t){
  // 水槽の魚：泳ぐあいだは描き直し続ける（俯瞰はおよそ毎秒30回）
  if(!scene.renderer.soft&&scene.hasFish&&t-lastFrame>(walking?14:30))dirty=true
  if(dirty){
+  pace(t)
   lastFrame=t;dirty=false;scene.draw(walking,player);circuitLabels()
   if(walking)radar()
   else {

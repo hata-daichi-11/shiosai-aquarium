@@ -142,22 +142,24 @@ function leafGeom(){
  }
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g
 }
+// スマホ・タブレット（指で操作する端末）では軽い設定で描く
+const LITE=globalThis.shiosaiLite=matchMedia('(pointer:coarse)').matches
 class Museum{
  constructor(canvas){
   this.canvas=canvas
-  let opts={canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true,alpha:false}
+  let opts={canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false,alpha:false}
   let context=null
   try{context=canvas.getContext('webgl2',opts)}catch{}
   this.renderer=context?new T.WebGLRenderer({...opts,context}):new SoftwareRenderer(canvas)
   this.renderer.shadowMap.enabled=true
-  this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false
+  this.renderer.shadowMap.type=LITE?T.PCFShadowMap:T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false
   this.scene=new T.Scene()
   this.scene.background=new T.Color('#132437')
   this.ortho=new T.OrthographicCamera(-20,20,15,-15,.1,320)
   this.eye=new T.PerspectiveCamera(71,1,.035,160)
   this.light=new T.HemisphereLight(0xe2f6ff,0xd4e3ef,1.85)
   this.sun=new T.DirectionalLight(0xfff7dc,2.1)
-  this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048)
+  this.sun.castShadow=true;this.sun.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048)
   Object.assign(this.sun.shadow.camera,{near:.1,far:160,left:-26,right:26,top:26,bottom:-26})
   this.sun.shadow.bias=-.0001;this.sun.shadow.normalBias=.028;this.sun.shadow.radius=2
   this.sun.position.set(-18,34,19)
@@ -181,7 +183,9 @@ class Museum{
  }
  resize(){
   this.width=this.canvas.clientWidth;this.height=this.canvas.clientHeight;this.aspect=this.width/this.height
-  this.renderer.setPixelRatio(Math.min(1.6,Math.max(1,devicePixelRatio),2200/Math.max(this.width,this.height)));this.renderer.setSize(this.width,this.height,false)
+  // 解像度：スマホは低めから始め、描くのが遅いときは自動で下げる（this.res）
+  this.res??=LITE?1:1.6
+  this.renderer.setPixelRatio(Math.min(this.res,Math.max(LITE?.55:1,devicePixelRatio),2200/Math.max(this.width,this.height)));this.renderer.setSize(this.width,this.height,false)
   this.eye.aspect=this.aspect;this.eye.updateProjectionMatrix()
  }
  fit(m,aside=0){

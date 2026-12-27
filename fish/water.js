@@ -84,6 +84,8 @@ export function tankUniforms(o, wbox) {
     uLampCol: { value: new T.Color(W.lamp) },
     uLDir: { value: new T.Vector3(.08, -1, .05).normalize() },
     uCaus: { value: 1.6 }, uCausS: { value: 1.6 }, uShaftS: { value: 1.25 }, uVolI: { value: .9 },
+    // 光の筋を集める回数（スマホは少なく）
+    uSteps: { value: globalThis.shiosaiLite ? 6 : 14 },
     uTube: { value: new T.Vector4(0, 0, 0, 0) }
   }
 }
@@ -149,7 +151,7 @@ export function volumeMaterials(U) {
   const scatter = new T.ShaderMaterial({
     uniforms: U, vertexShader: vs, side: T.BackSide, transparent: true, depthWrite: false,
     blending: T.AdditiveBlending,
-    fragmentShader: `uniform float uTime, uVolI; uniform vec3 uLampCol; varying vec3 vWP; ${VNOISE}${WATER}${SHAFT}
+    fragmentShader: `uniform float uTime, uVolI; uniform int uSteps; uniform vec3 uLampCol; varying vec3 vWP; ${VNOISE}${WATER}${SHAFT}
       void main(){
         vec3 rd = vWP - cameraPosition; float L = length(rd); rd /= L;
         float t0 = waterSeg(cameraPosition, rd).x, path = max(L - t0, 0.0);
@@ -158,10 +160,11 @@ export function volumeMaterials(U) {
         vec3 col = mix(uScat, uScatTop, k * k) * (1.0 - tMean(Tr));
         // 光の筋：視線に沿って水の中を少しずつ進み、照らされた水が散らす光を集める
         // 長い視線（トンネルや大水槽を奥まで見通すとき）でも間引きの模様が出ないよう、光の筋を集めるのは手前 12 m まで
-        float dt = min(path, 12.0) / 14.0;
+        float dt = min(path, 12.0) / float(uSteps);
         float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + fract(uTime * 7.31));
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 14; i++) {
+          if (i >= uSteps) break;
           float t = t0 + (float(i) + j) * dt; vec3 p = cameraPosition + rd * t;
           float dep = max(uBoxMax.y - p.y, 0.0);
           acc += exp(-uAbs * (dep + t - t0)) * shaftLight(p, uTime);

@@ -121,7 +121,9 @@ function planBox(theme, box) {
 const loader = new GLTFLoader()
 const cache = {}
 async function fetchModel(key) {
-  const base = new URL((SP[key].file || key) + '.glb', MODELS).href
+  // スマホ：大群で泳ぐ小さな魚は、三角形を 1/4 にした軽い形（tank/models/lo）
+  const lo = globalThis.shiosaiLite && !SP[key].file && ['sardine', 'fusilier'].includes(key)
+  const base = new URL((lo ? 'lo/' : '') + (SP[key].file || key) + '.glb', MODELS).href
   let buf
   try { const r = await fetch(base); if (!r.ok) throw 0; buf = await r.arrayBuffer() }
   catch {
@@ -315,6 +317,9 @@ class School {
       geo.setAttribute('aSw', this.swA)
       const mesh = new T.InstancedMesh(geo, m, n)
       mesh.instanceMatrix = this.im; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false
+      // 読み込みより先に「隠す・間引く」が決まっていたら、それに合わせる
+      mesh.visible = this.shown !== false
+      if (this.tier) mesh.count = Math.max(1, Math.round(n * THIN[this.tier]))
       this.root.add(mesh); this.meshes.push(mesh)
     }
     this.write()
@@ -447,6 +452,8 @@ class School {
     this.im.needsUpdate = true; this.swA.needsUpdate = true
   }
   show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v }
+  // 遠くの群れは一部だけ描く（小さくて数えられないので、少なくても見た目は変わらない）
+  thin(k) { const c = Math.max(1, Math.round(this.n * k)); for (const m of this.meshes) if (m.isInstancedMesh) m.count = c }
   dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.geometry.dispose(); m.material.dispose() } this.meshes = [] }
 }
 
@@ -500,22 +507,33 @@ function syncPool(s, o) {
 }
 // 見え方ごとの動かし方：視界の外は止めて隠す。小さく見えるものは、まばらに軽く動かす
 const FR = new T.Frustum(), PV = new T.Matrix4(), BX = new T.Box3(), CEN = new T.Vector3()
+// 歩いているとき、これより遠い水槽は描かない（館内は壁で見えないことが多い。スマホは短め）
+const FAR = globalThis.shiosaiLite ? 42 : 75
 function tier(cam, box) {
   BX.min.copy(box.min); BX.max.copy(box.max)
   if (!FR.intersectsBox(BX)) return 0
+  if (cam.isPerspectiveCamera && BX.distanceToPoint(cam.position) > FAR) return 0
   BX.getCenter(CEN); const r = BX.max.distanceTo(BX.min) * .5
   let frac
   if (cam.isPerspectiveCamera) {
     const d = Math.max(cam.position.distanceTo(CEN) - r * .5, .5)
     frac = r / (d * Math.tan(cam.fov * Math.PI / 360))
-  } else frac = r / ((cam.top - cam.bottom) / cam.zoom / 2)
-  return frac > .22 ? 3 : frac > .07 ? 2 : 1
+  } else {
+    frac = r / ((cam.top - cam.bottom) / cam.zoom / 2)
+    // スマホの俯瞰で館全体を見ているとき、点にしか見えない水槽の魚は描かない
+    if (globalThis.shiosaiLite && frac < .045) return 0
+  }
+  return globalThis.shiosaiLite ? (frac > .3 ? 3 : frac > .1 ? 2 : 1) : (frac > .22 ? 3 : frac > .07 ? 2 : 1)
 }
-const EVERY = [0, 6, 2, 1]
+// スマホは遠くの魚をもっとまばらに動かす
+const EVERY = globalThis.shiosaiLite ? [0, 10, 3, 1] : [0, 6, 2, 1]
+const THIN = globalThis.shiosaiLite ? [0, .3, .6, 1] : [0, .5, .85, 1]
 let last = 0, frame = 0
 function run(list, t, dt, now) {
   for (const x of list) {
     x.show(t > 0)
+    if (t > 0 && x.thin && x.tier !== t) x.thin(THIN[t])
+    x.tier = t
     x.acc = (x.acc || 0) + dt
     if (t === 0 || (frame + (x.n & 7)) % EVERY[t]) continue
     x.step(Math.min(x.acc, .25), now, t < 3); x.acc = 0
@@ -529,7 +547,11 @@ function step(s) {
   frame++
   const cam = s.camera; cam.updateMatrixWorld(); PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PV)
   s.lod = [0, 0, 0, 0]
-  for (const f of s.fish.values()) { const t = tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now) }
+  for (const f of s.fish.values()) {
+    const t = tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now)
+    // 見えない水槽は、水・岩・サンゴも描かない
+    if (f.tank?.group) f.tank.group.visible = t > 0
+  }
   // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
   if (s.seaFish) {
     for (const x of s.seaFish) run([x], s.seaActive === false ? 0 : s.seaFilm ? 2 : tier(cam, x.box), dt, now)

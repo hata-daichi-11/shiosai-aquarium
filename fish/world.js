@@ -451,7 +451,7 @@ function look(s, walk, p) {
   if (under) s.scene.background.copy(waterColor(s.world.U, cam.y)); else s.scene.background.set(0x132437)
   s.seaActive = !walk || under || !room || room.mood === 'fantasy' || room.mood === 'open'
   s.seaFilm = walk && room?.mood === 'fantasy'
-  if (walk && room?.mood === 'fantasy' && s.world.frame++ % 2 === 0) filmSea(s)
+  if (walk && room?.mood === 'fantasy' && s.world.frame++ % (globalThis.shiosaiLite ? 8 : 2) === 0) filmSea(s)
 }
 
 /* ================= 組み立て ================= */
@@ -471,7 +471,7 @@ export function setup(s) {
   s.scene.add(sky, grp)
   s.eye.far = 2400; s.eye.updateProjectionMatrix()
   // 海の中のカメラ：「幻想の照明」の部屋の壁に映す
-  const cube = new T.WebGLCubeRenderTarget(384, { generateMipmaps: false })
+  const cube = new T.WebGLCubeRenderTarget(globalThis.shiosaiLite ? 192 : 384, { generateMipmaps: false })
   const cubeCam = new T.CubeCamera(.1, 260, cube); cubeCam.position.set(4, -5.2, SHORE + 86)
   s.world = { sky, plaza, grp, U, box, cube, cubeCam, frame: 0 }
   s.beforeRender = (walk, p) => look(s, walk, p)
