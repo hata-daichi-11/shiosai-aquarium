@@ -636,7 +636,11 @@ globalThis.shiosaiFish = {
   poolName: o => { const k = poolThemeOf(o); return k === 'none' ? '' : POOL_THEMES[k].name },
   autoName: o => o.kind === 'pool' ? POOL_THEMES[poolAuto(o)].name : THEMES[autoTheme(o)].name,
   // 3D水槽ページで、いちばん近い水槽を開く
-  tankPage: o => new URL('../tank/index.html#' + ({ kuroshio: 'kuroshio', reef: 'reef', river: 'lake', pond: 'goldfish', monster: 'monster' }[themeOf(o)] || 'planted'), import.meta.url).href,
+  // 3D水槽ページの、テーマが近い見本の水槽（合うものがなければ null：リンクを出さない）
+  tankPage: o => {
+    const id = { kuroshio: 'kuroshio', whaleshark: 'kuroshio', tunnel: 'kuroshio', reef: 'reef', tunnelreef: 'reef', river: 'lake', pond: 'goldfish', monster: 'monster' }[themeOf(o)]
+    return id ? new URL('../tank/index.html#' + id, import.meta.url).href : null
+  },
   describe: o => {
     if (o.kind === 'pool') {
       const p = poolPlan(o)

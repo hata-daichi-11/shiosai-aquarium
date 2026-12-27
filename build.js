@@ -188,11 +188,17 @@ class Museum{
   this.renderer.setPixelRatio(Math.min(this.res,Math.max(LITE?.55:1,devicePixelRatio),2200/Math.max(this.width,this.height)));this.renderer.setSize(this.width,this.height,false)
   this.eye.aspect=this.aspect;this.eye.updateProjectionMatrix()
  }
- fit(m,aside=0){
+ // 館全体が画面に収まる幅（m）
+ spanFor(m,aside=0){
   const {l,t,r,b}=L.floorBounds(m)
   let dx=(r-l+1),dz=(b-t+1),c=Math.abs(Math.cos(this.bearing)),s=Math.abs(Math.sin(this.bearing))
   let wide=(dx*c+dz*s),tall=(dz*c+dx*s)*Math.sin(this.lift)+4.3*Math.cos(this.lift)
-  this.span=Math.max(wide/(1-aside/this.width)*1.06,tall*this.aspect*(this.height<600?1.41:Math.max(dx,dz)>45?1.23:1.16))
+  return Math.max(wide/(1-aside/this.width)*1.06,tall*this.aspect*(this.height<600?1.41:Math.max(dx,dz)>45?1.23:1.16))
+ }
+ fit(m,aside=0){
+  const {l,t,r,b}=L.floorBounds(m)
+  let dx=(r-l+1),dz=(b-t+1)
+  this.span=this.spanFor(m,aside)
   this.focus.set((l+r)/2,.53,(t+b)/2)
   this.shift((aside/2),this.height*(Math.max(dx,dz)>45?.019:-.006))
  }

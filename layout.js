@@ -93,6 +93,33 @@ function againstWall(m,o){
  return rows.every(z=>getEdge(m,'v',o.x,z)||!at(m,o.x-1,z))||rows.every(z=>getEdge(m,'v',o.x+o.w,z)||!at(m,o.x+o.w,z))
   ||cols.every(x=>getEdge(m,'h',x,o.z)||!at(m,x,o.z-1))||cols.every(x=>getEdge(m,'h',x,o.z+o.d)||!at(m,x,o.z+o.d))
 }
+// 保存・書き出し用に、床を「行ごとの連続（z, x, 長さ）」にまとめる。
+// 全館の床は数万マスあり、1マスずつ書くと 1 MB を超えて読み込めなくなるため。
+function pack(m){
+ const rows=Object.keys(m.tiles).map(k=>{const [x,z]=k.split(',').map(Number);return [z,x,m.tiles[k]]}).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ const runs={};let cur=null
+ for(const [z,x,t] of rows){
+  if(cur&&cur[3]===t&&cur[0]===z&&cur[1]+cur[2]===x){cur[2]++;continue}
+  cur=[z,x,1,t];(runs[t]||(runs[t]=[])).push(cur)
+ }
+ const out={...m};delete out.tiles
+ out.tileRuns={};for(const t in runs)out.tileRuns[t]=runs[t].flatMap(r=>r.slice(0,3))
+ return out
+}
+// pack の逆。まとめていない（古い形の）設計はそのまま返す。形がおかしければ手を付けずに返す（検証で落ちる）
+function unpack(d){
+ if(!d||typeof d!=='object'||Array.isArray(d)||d.tiles||!d.tileRuns||typeof d.tileRuns!=='object'||Array.isArray(d.tileRuns))return d
+ const tiles={};let n=0
+ for(const t in d.tileRuns){
+  const a=d.tileRuns[t];if(!Array.isArray(a)||a.length%3)return d
+  for(let i=0;i<a.length;i+=3){
+   const z=a[i],x=a[i+1],len=a[i+2]
+   if(![z,x,len].every(Number.isInteger)||len<1||len>1000||(n+=len)>500000)return d
+   for(let k=0;k<len;k++)tiles[key(x+k,z)]=t
+  }
+ }
+ const out={...d};delete out.tileRuns;out.tiles=tiles;return out
+}
 // 壁に付いていない水槽の後ろに壁を立てる。いちばん近くの外壁・間仕切りの側を「裏」にする
 // （水槽と壁のあいだのすき間は、客の入れない作業用の通路になる）
 function backWalls(m){
@@ -453,4 +480,4 @@ function validateProject(m){
  })
 }
 
-export {featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

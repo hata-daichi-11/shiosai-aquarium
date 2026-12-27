@@ -12,7 +12,7 @@ const slot='shiosai.studio.layout.1',clone=structuredClone
 // 視点の向き：上下と左右をそれぞれ反転できる（この端末に保存）
 let lookFlip=false,lookFlipX=false;try{lookFlip=!!localStorage.getItem('shiosai.lookFlip');lookFlipX=!!localStorage.getItem('shiosai.lookFlipX')}catch{}
 let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
-let m=H.design('world'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
+let m=H.design('world'),H0=m,scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
 let roomCell=null,swimHint=false
 let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newItem('tank',0,0),decor='bench',moving=null
 // スマホ・タブレット（指で操作する端末）
@@ -30,12 +30,41 @@ const counts=()=>H.basins(m).length
 const info=s=>`<p>${s}</p>`
 const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
 const row=(...list)=>`<div class="row">${list.join('')}</div>`
-function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
-try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus9'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
-// 廊下でつないだ全館を一度だけ開く。それまでの設計は「直前の設計を開く」で戻せる
-try{localStorage.setItem(slot+'.campus9','1')}catch{}
+// 俯瞰で引ける最大の幅：館全体が収まる幅より少し広く（大きな館で「縮小」が拡大にならないように）
+const maxSpan=()=>Math.max(185,scene.spanFor(m)*1.25)
+function note(msg,warn=false,ms=2700){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',ms)}
+// 設計の保存形式（床は行ごとにまとめる）。古い形のデータもそのまま読める
+const encode=v=>JSON.stringify(L.pack(v)),decode=s=>L.unpack(JSON.parse(s))
+// 今のルール（水槽は壁付け）に合わない古い設計は、水槽の後ろに壁を補ったコピーで開く
+function repair(d){
+ if(L.validateProject(d))return {plan:d}
+ try{const c=L.backWalls(clone(d));if(L.validateProject(c))return {plan:c,fixed:true}}catch{}
+ return null
+}
+// holdSave：開けなかった元の設計を守るため、自動保存を止めている
+let holdSave=false,startNote=''
+{
+ let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
+ if(raw){
+  let r=null;try{r=repair(decode(raw))}catch{}
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus9')}catch{return false}})()
+  const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
+  if(!r){
+   // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
+   try{if(!localStorage.getItem(slot+'.legacy'))localStorage.setItem(slot+'.legacy',raw);startNote='保存してあった設計を開けませんでした。元のデータはメニューから書き出せます'}
+   catch{holdSave=true;startNote='保存してあった設計を開けませんでした。元のデータを守るため、自動保存を止めています'}
+  }else if(!fresh){m=r.plan;if(r.fixed)startNote='今のルールに合わせて、水槽の後ろに壁を補いました'}
+  // 新しい全館を一度だけ開く。前の設計は「直前の設計を開く」に残す
+  // （前の設計が、手を付けていない全館なら残さない：その前に残した自分の設計を消さないため）
+  else if(!auto){try{localStorage.setItem(slot+'.backup',encode(r.plan))}catch{}}
+ }
+ // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
+ if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
+ try{localStorage.setItem(slot+'.campus9','1')}catch{}
+}
 function save(){
- try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
+ if(holdSave){pristine=false;return}
+ try{localStorage.setItem(slot,encode(m));pristine=true}
  catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}
 }
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
@@ -62,6 +91,7 @@ function recalc(home=false){
  save();refresh();dirty=true
 }
 function change(mutator,home=false){
+ try{localStorage.removeItem(slot+'.auto')}catch{}
  let d=clone(m),reason=mutator(d)
  if(typeof reason==='string'&&reason){note(reason,true);return false}
  if(JSON.stringify(d)===JSON.stringify(m))return false
@@ -87,7 +117,7 @@ function tankPanel(o){
  let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
  return choices+dimension(o,'w','幅',1,200)+dimension(o,'d','奥行き',1,200)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
  <div class="label">泡の装置</div><div class="grid">${[['0','なし'],['1','エアストーン'],['2','バブルカーテン']].map(([k,n])=>button('air:'+k,n,'',String(o.air||0)===k?'on':'')).join('')}</div>
- <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
+ <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+(shiosaiFish.tankPage(o)?`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">近いテーマの見本水槽を3D水槽ページで見る ↗</a></p>`:''):'')
 }
 // プールの生き物を選ぶ
 function poolLife(o){
@@ -351,6 +381,7 @@ function showMenu(page='menu'){
   text=head('この間取りで始めますか','home','close')+info('現在の設計は「直前の設計を開く」に残ります。2つ以上の設計を残すときは先に書き出してください。')+row(button('export','書き出す','download'),button('replace','開く','check','primary'))
  }else{
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
+  if(legacyRaw())text+=button('legacy','開けなかった元の設計を書き出す','download','inlineBtn')
   {const t=touchUI?'指':'マウス',up=(touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く',right=(touchUI?!lookFlipX:lookFlipX)?'右を向く':'左を向く'
    text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+t+'を上に動かすと'+up+'</small>','rotate','',false)+button('lookflipx',(lookFlipX?'視点の左右：反転中':'視点の左右：標準')+'<small>'+t+'を右に動かすと'+right+'</small>','rotate','',false)}
   text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
@@ -406,12 +437,13 @@ function takeSeat(o){
  serviceId=null;approachId=null;player=seatView(o);autopilot=[];mode(true);refresh()
 }
 function storageBackup(){
- try{let data=JSON.parse(localStorage.getItem(slot+'.backup'));return L.validateProject(data)?data:null}catch{return null}
+ try{return repair(decode(localStorage.getItem(slot+'.backup')))?.plan||null}catch{return null}
 }
+function legacyRaw(){try{return localStorage.getItem(slot+'.legacy')}catch{return null}}
 function switchPlan(v){
  running=false
  modal.hidden=true;mode(false);cancel()
- if(JSON.stringify(m)!==JSON.stringify(v))try{localStorage.setItem(slot+'.backup',JSON.stringify(m))}catch{}
+ if(JSON.stringify(m)!==JSON.stringify(v))try{localStorage.setItem(slot+'.backup',encode(m))}catch{}
  change(d=>{
   for(let key in d)delete d[key]
   Object.assign(d,clone(v))
@@ -494,9 +526,10 @@ function act(name){
   case 'lookflip':lookFlip=!lookFlip;try{localStorage.setItem('shiosai.lookFlip',lookFlip?'1':'')}catch{};showMenu();return
   case 'lookflipx':lookFlipX=!lookFlipX;try{localStorage.setItem('shiosai.lookFlipX',lookFlipX?'1':'')}catch{};showMenu();return
   case 'backup':putAt=storageBackup();if(putAt)showMenu('replace');return
+  case 'legacy':{const raw=legacyRaw();if(raw){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));download(url,'shiosai-floor-old.json');setTimeout(()=>URL.revokeObjectURL(url),1000)}return}
   case 'save':save();if(pristine)note('このブラウザに保存しました');return
   case 'export':{
-   const url=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)],{type:'application/json'}));download(url,'shiosai-floor.json');setTimeout(()=>URL.revokeObjectURL(url),1000);return
+   const url=URL.createObjectURL(new Blob([encode(m)],{type:'application/json'}));download(url,'shiosai-floor.json');setTimeout(()=>URL.revokeObjectURL(url),1000);return
   }
   case 'import':$('#import').click();return
   case 'snap':scene.renderer.quick=false;scene.draw(walking,player);download(viewport.toDataURL('image/png'),'shiosai-'+(walking?'walk':'plan')+'.png');modal.hidden=true;return
@@ -558,7 +591,7 @@ function act(name){
   case 'home':scene.bearing=.42;scene.lift=.86;scene.fit(m,shifted);break
   case 'grid':scene.lift=scene.lift>1.56?.86:1.5707;scene.bearing=scene.lift>1.56?0:.42;scene.fit(m,shifted);break
   case 'spin':scene.bearing+=Math.PI/2;scene.fit(m,shifted);break
-  case 'zin':case 'zout':scene.span=L.clamp(scene.span*(cmd==='zin'?.82:1.22),4,185);break
+  case 'zin':case 'zout':scene.span=L.clamp(scene.span*(cmd==='zin'?.82:1.22),4,maxSpan());break
  }
  refresh()
 }
@@ -571,10 +604,12 @@ $('#import').onchange=async e=>{
  let f=e.target.files[0];e.target.value=''
  if(!f)return
  try{
-  if(f.size>900000)throw Error()
-  let v=JSON.parse(await f.text());if(!L.validateProject(v))throw Error()
-  putAt=v;showMenu('replace')
- }catch{note('この設計図は読み込めません。書き出した JSON を選んでください',true)}
+  if(f.size>8*1024*1024){note('ファイルが大きすぎます（8 MB まで）',true);return}
+  let v;try{v=decode(await f.text())}catch{note('JSON として読めません。書き出した設計図（.json）を選んでください',true);return}
+  const r=v&&typeof v==='object'?repair(v):null
+  if(!r){note('この設計図は、今の版の形式や配置のルールに合わないため開けません',true);return}
+  putAt=r.plan;showMenu('replace');if(r.fixed)note('今のルールに合わせて、水槽の後ろに壁を補います')
+ }catch{note('この設計図は読み込めません',true)}
 }
 box.addEventListener('change',e=>{
  const t=e.target
@@ -583,6 +618,10 @@ box.addEventListener('change',e=>{
   if(!isFinite(raw)){refresh();return}
   let v=Math.min(max,Math.max(min,Math.round(raw/st)*st));v=Math.round(v*10)/10
   if(v!==raw)note(`${min}〜${max} の範囲で ${v} にしました`)
+  if(k==='ceiling'){
+   change(d=>{const old=d.ceiling;d.ceiling=v;for(const o of d.items){const r=L.verify(d,o);if(r){d.ceiling=old;return `天井 ${v} m では ${H.name(d,o)} が入りません`}}})
+   refresh();return
+  }
   mutateItem(o=>{o[k]=v});return
  }
  if(t.id==='name')change(d=>{d.name=e.target.value.trim()||'しおさい水族館'})
@@ -621,7 +660,7 @@ viewport.onpointermove=e=>{
   let a=pinchMetrics()
   scene.shift(pinch[2]-a[2],pinch[3]-a[3])
   // 2本指の中心を動かさずに拡大・縮小する
-  let q=scene.locate(a[2],a[3]);scene.span=L.clamp(scene.span*pinch[0]/Math.max(2,a[0]),4,185)
+  let q=scene.locate(a[2],a[3]);scene.span=L.clamp(scene.span*pinch[0]/Math.max(2,a[0]),4,maxSpan())
   scene.setupCamera(false,player);let r=scene.locate(a[2],a[3]);if(q&&r){scene.focus.x+=q.x-r.x;scene.focus.z+=q.z-r.z}
   // 回転は、はっきりひねったときだけ（拡大のつもりで回ってしまわないように）
   let turn=Math.atan2(Math.sin(a[1]-pinch[1]),Math.cos(a[1]-pinch[1]));pinchTurn+=turn
@@ -659,7 +698,7 @@ viewport.onpointerup=e=>{
  if(pinch){if(points.size===0)pinch=null;return}
  let a=drag;if(!a||a.which!==e.pointerId)return
  // 一人称で、指で軽くタップ：その先にある水槽や観客席を調べる
- if(walking&&touch&&!a.moved&&performance.now()-a.t0<500){drag=null;interact(e.clientX,e.clientY);return}
+ if(walking&&(touch||a.btn===0)&&!a.moved&&performance.now()-a.t0<500){drag=null;interact(e.clientX,e.clientY);return}
  // 俯瞰で、指を払ったあとは少しのあいだ滑る
  if(!walking&&touch&&a.moved&&!a.item&&!moving&&Math.hypot(a.vx,a.vy)>1.5)glide=[a.vx,a.vy]
  if(!walking&&a.btn===0){
@@ -676,7 +715,7 @@ viewport.onwheel=e=>{
  if(walking){
   scene.eye.fov=L.clamp(scene.eye.fov+e.deltaY*.043,42,90);scene.eye.updateProjectionMatrix()
  }else{
-  let q=scene.locate(e.clientX,e.clientY);scene.span=L.clamp(scene.span*Math.exp(e.deltaY*.0012),4,185)
+  let q=scene.locate(e.clientX,e.clientY);scene.span=L.clamp(scene.span*Math.exp(e.deltaY*.0012),4,maxSpan())
   scene.setupCamera(false,player);let p=scene.locate(e.clientX,e.clientY)
   if(q&&p){scene.focus.x+=q.x-p.x;scene.focus.z+=q.z-p.z}
  }
@@ -712,7 +751,7 @@ function interact(x,y){
 function peek(o){
  const b=$('#peek');if(!o){b.hidden=true;return}
  const f=globalThis.shiosaiFish,isTank=o.kind==='tank'
- b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">3D水槽ページで近くから見る ↗</a></p>`:f?info(esc(f.describe(o)))+info(`幅 ${o.w} m　奥行き ${o.d} m　水深 ${o.depth} m`):info(`幅 ${o.w} m　奥行き ${o.d} m`))
+ b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+(f.tankPage(o)?`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">近いテーマの見本水槽を見る ↗</a></p>`:''):f?info(esc(f.describe(o)))+info(`幅 ${o.w} m　奥行き ${o.d} m　水深 ${o.depth} m`):info(`幅 ${o.w} m　奥行き ${o.d} m`))
  b.hidden=false
 }
 function radar(){
@@ -867,6 +906,7 @@ function initialize(){
   recalc(true)
   scene.draw(false,player);circuitLabels();dirty=false
   $('#loader').hidden=true
+  if(startNote)note(startNote,true,9000)
   window.onresize=()=>{scene.resize();if(!walking)scene.fit(m,shifted);refresh()}
   requestAnimationFrame(tick)
  }catch(e){
