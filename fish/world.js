@@ -442,6 +442,7 @@ function look(s, walk, p) {
   s.world.sky.position.copy(cam)
   if (under) s.scene.background.copy(waterColor(s.world.U, cam.y)); else s.scene.background.set(0x132437)
   s.seaActive = !walk || under || !room || room.mood === 'fantasy'
+  s.seaFilm = walk && room?.mood === 'fantasy'
   if (walk && room?.mood === 'fantasy' && s.world.frame++ % 2 === 0) filmSea(s)
 }
 

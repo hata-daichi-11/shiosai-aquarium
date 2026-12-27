@@ -92,6 +92,7 @@ p{font-size:14px;line-height:1.68;color:#b5ccd8;margin:11px 0 2px}hr{border:0;bo
 #steps{position:absolute;left:50%;transform:translateX(-50%);bottom:25px;font-size:14px;border-radius:32px;white-space:nowrap;padding:10px 19px}
 #walkOps{position:absolute;right:var(--edge);bottom:24px}
 #touchPad{position:absolute;left:var(--edge);bottom:24px;width:105px;height:105px;touch-action:none;background:#071c3087;border-radius:50%;border:1px solid #b9f3fe68;display:grid;place-items:center;backdrop-filter:blur(6px)}
+#jump{touch-action:none}
 #touchPad b{display:block;width:42px;height:42px;border-radius:50%;background:#acf2eff0;box-shadow:0 8px 18px #02131f66;border:2px solid #dffbff}
 #app.hiddenUI #walkUI,#app.hiddenUI header{display:none}#app.hiddenUI #viewport{top:0;height:100%}
 @media(max-width:1100px){

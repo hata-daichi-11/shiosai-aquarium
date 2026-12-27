@@ -293,7 +293,8 @@ class School {
     }
     this.write()
   }
-  step(dt, t) {
+  // lite：遠くて小さく見えるときは、仲間を見ずに行き先だけで泳ぐ（軽い）
+  step(dt, t, lite = false) {
     const sp = this.sp, lo = this.lo, n = this.n, P = this.p, school = sp.b === 'school'
     const r = this.lim(sp.L), D = new T.Vector3(), G = this.G
     if (school) {
@@ -304,7 +305,7 @@ class School {
       if (this.Gt < 0 || Math.hypot(G.x - cx, G.y - cy, G.z - cz) < sp.L * 4) { this.schoolGoal(G); this.Gt = 6 + Math.random() * 8 }
       this.cx = cx; this.cy = cy; this.cz = cz
     }
-    const K = Math.min(n - 1, 14), stride = Math.max(1, Math.floor((n - 1) / Math.max(K, 1)))
+    const K = lite ? 0 : Math.min(n - 1, 14), stride = Math.max(1, Math.floor((n - 1) / Math.max(K, 1)))
     for (let i = 0; i < n; i++) {
       const i3 = i * 3, L = this.size[i], cr = this.cr[i]
       let px = P[i3], py = P[i3 + 1], pz = P[i3 + 2]
@@ -403,6 +404,7 @@ class School {
     }
     this.im.needsUpdate = true; this.swA.needsUpdate = true
   }
+  show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v }
   dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.geometry.dispose(); m.material.dispose() } this.meshes = [] }
 }
 
@@ -428,15 +430,42 @@ function sync(s, m) {
   // 魚のいない水槽も、水面や光は動き続ける
   s.hasFish = s.fish.size > 0 || !!s.seaFish?.length
 }
-let last = 0
+// 見え方ごとの動かし方：視界の外は止めて隠す。小さく見えるものは、まばらに軽く動かす
+const FR = new T.Frustum(), PV = new T.Matrix4(), BX = new T.Box3(), CEN = new T.Vector3()
+function tier(cam, box) {
+  BX.min.copy(box.min); BX.max.copy(box.max)
+  if (!FR.intersectsBox(BX)) return 0
+  BX.getCenter(CEN); const r = BX.max.distanceTo(BX.min) * .5
+  let frac
+  if (cam.isPerspectiveCamera) {
+    const d = Math.max(cam.position.distanceTo(CEN) - r * .5, .5)
+    frac = r / (d * Math.tan(cam.fov * Math.PI / 360))
+  } else frac = r / ((cam.top - cam.bottom) / cam.zoom / 2)
+  return frac > .22 ? 3 : frac > .07 ? 2 : 1
+}
+const EVERY = [0, 6, 2, 1]
+let last = 0, frame = 0
+function run(list, t, dt, now) {
+  for (const x of list) {
+    x.show(t > 0)
+    x.acc = (x.acc || 0) + dt
+    if (t === 0 || (frame + (x.n & 7)) % EVERY[t]) continue
+    x.step(Math.min(x.acc, .25), now, t < 3); x.acc = 0
+  }
+}
 function step(s) {
   if (!s.fish) return
   const now = performance.now() * .001, dt = clamp(now - (last || now), 0, .05); last = now
   TIME.value = now
   if (dt <= 0) return
-  for (const f of s.fish.values()) for (const x of f.schools) x.step(dt, now)
-  // 海の魚は、海や「幻想の照明」の部屋（海の映像）が見えるときだけ動かす
-  if (s.seaFish && s.seaActive !== false) for (const x of s.seaFish) x.step(dt, now)
+  frame++
+  const cam = s.camera; cam.updateMatrixWorld(); PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PV)
+  s.lod = [0, 0, 0, 0]
+  for (const f of s.fish.values()) { const t = tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now) }
+  // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
+  if (s.seaFish) {
+    for (const x of s.seaFish) run([x], s.seaActive === false ? 0 : s.seaFilm ? 2 : tier(cam, x.box), dt, now)
+  }
 }
 const rebuild = Museum.prototype.rebuild
 Museum.prototype.rebuild = function (m) {

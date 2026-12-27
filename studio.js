@@ -517,7 +517,7 @@ function act(name){
    })
    roomCell=cell;panel='mood';refresh();return
   }
-  case 'jump':if(walking&&player&&player.swimY!=null){player.rise=.7;return}if(walking&&player&&!player.seated&&player.jump==null)player.jump=0;return
+  case 'jump':if(walking&&player&&player.swimY!=null){player.rise=.7;return}if(walking&&player&&!player.seated&&player.jump==null){player.jump=0;player.leap=(keys.ShiftLeft||keys.ShiftRight||sprint)?1.3:1}return
   case 'fish':mutateItem(o=>{if(k==='auto')delete o.fish;else o.fish=k});return
   case 'delta':
    if(k==='ceiling'){
@@ -740,8 +740,12 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault()
  keys[e.code]=true
  if(walking)autopilot=[]
+ if(e.code==='Space'&&walking&&!e.repeat){e.preventDefault();act('jump')}
 }
 window.onkeyup=e=>keys[e.code]=false
+// ジャンプボタン：指を置いた瞬間に跳ぶ（もう片方の指でスティックを倒したまま走りながら押せる）
+$('#jump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();act('jump')})
+$('#jump').addEventListener('click',e=>{e.stopPropagation()},true)
 window.onblur=()=>{keys={};joystick=[0,0];points.clear();drag=null;pinch=null}
 function tick(t){
  requestAnimationFrame(tick)
@@ -783,7 +787,7 @@ function tick(t){
  // 俯瞰：払ったあとの慣性
  if(!walking&&glide){scene.shift(-glide[0]*dt*60,-glide[1]*dt*60);let k=Math.exp(-dt*4.5);glide=[glide[0]*k,glide[1]*k];if(Math.hypot(...glide)<.15)glide=null;dirty=true}
  // 一人称：ジャンプ
- if(walking&&player&&player.jump!=null){player.jump+=dt;let k=player.jump/.62;player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48:0);if(k>=1)player.jump=null;dirty=true}
+ if(walking&&player&&player.jump!=null){player.jump+=dt;let q=player.leap||1,k=player.jump/(.62*Math.sqrt(q));player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48*q:0);if(k>=1)player.jump=null;dirty=true}
  if(walking&&(side||ahead)&&!$('#peek').hidden)peek(null)
  // 屋外は地面の高さに合わせ、海の深いところでは泳ぐ
  if(walking&&player&&!player.seated){
