@@ -203,7 +203,30 @@ function seats(s,o){
  box(0,2.38,D*.5-.09,W-.1,.06,.068,0xbfe3ea,'steel')
  for(let j=-4;j<=4;j++)box(j*(W-.23)/8,1.98,D*.5-.09,.05,.77,.05,0x9fb6bf,'steel')
 }
+// 丸いプール：床の四隅をふさぐ板、ふちの石、低いアクリルの柵、足もとの明かり
+function roundShell(s,o){
+ const R=o.w/2,cx=o.x+R,cz=o.z+R,h=o.depth,seg=128
+ const mesh=(g,mat,y=0)=>{const m=new T.Mesh(g,mat);m.position.set(cx,y,cz);m.receiveShadow=true;s.core.add(m);return m}
+ // 床：プールの四角の範囲のうち、円の外を床と同じ高さでふさぐ
+ const sq=new T.Shape();sq.moveTo(-R,-R);sq.lineTo(R,-R);sq.lineTo(R,R);sq.lineTo(-R,R);sq.closePath()
+ const hole=new T.Path();hole.absarc(0,0,R-.02,0,PI*2,true);sq.holes.push(hole)
+ const deck=new T.ShapeGeometry(sq,64);deck.rotateX(-half)
+ mesh(deck,new T.MeshStandardMaterial({color:0x2b3846,roughness:.85}),-.004)
+ // ふち（石の笠木）と外側の立ち上がり
+ const lathe=(pts,mat,y=0)=>mesh(new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(r,y)),seg),mat,y)
+ lathe([[R-.05,-h],[R-.05,.02],[R-.08,.17],[R+.32,.2],[R+.36,.02],[R+.36,-.01]],new T.MeshStandardMaterial({color:0xcfdde2,roughness:.6,side:T.DoubleSide}))
+ // 足もとの明かり（青く光る細い輪）
+ const glow=new T.Mesh(new T.TorusGeometry(R+.37,.025,6,seg),new T.MeshBasicMaterial({color:0x69ffff}));glow.rotation.x=half;glow.position.set(cx,.09,cz);s.core.add(glow)
+ // 低いアクリルの柵と、上の手すり
+ const fence=new T.Mesh(new T.CylinderGeometry(R+.27,R+.27,.85,seg,1,true),new T.MeshPhysicalMaterial({color:0xe8f6fb,transparent:true,opacity:.16,roughness:.05,side:T.DoubleSide,depthWrite:false}))
+ fence.position.set(cx,.2+.425,cz);fence.renderOrder=2;s.core.add(fence)
+ const rail=new T.Mesh(new T.TorusGeometry(R+.27,.03,8,seg),new T.MeshStandardMaterial({color:0xdaf1f5,metalness:.6,roughness:.3}));rail.rotation.x=half;rail.position.set(cx,1.07,cz);s.core.add(rail)
+ const posts=[];for(let i=0;i<40;i++){const a=i/40*PI*2,g=new T.BoxGeometry(.04,.88,.05);g.rotateY(-a);g.translate(Math.cos(a)*(R+.27),.62,Math.sin(a)*(R+.27));posts.push(g)}
+ for(const g of posts)mesh(g,new T.MeshStandardMaterial({color:0x93adbc,metalness:.5,roughness:.4}))
+ if(!s.waterTanks)s.graphic(water(s,o,o.w,o.d),cx,.074,cz,o.w-.43,o.d-.43,0,s.core,-half)
+}
 function poolShell(s,o){
+ if(o.round)return roundShell(s,o)
  const {box,W,D,sign}=project(s,o),len=D*o.shelf/100
  const h=o.depth,trim=0xcce2e8,base=0x206186
  box(0,-h-.05,0,W,.1,D,base)

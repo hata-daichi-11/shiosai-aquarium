@@ -305,6 +305,42 @@ const STRIP_F = `uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; ${H
   void main(){ float t = uTime; vec3 c = mix(hue(.55 + .12 * sin(t * .13)), hue(vUv.x * 2.0 + t * .09), smoothstep(-.2, .2, sin(t * .21))); gl_FragColor = vec4(c * .9, 1.0); }`
 const STRIP_V = `attribute float aX; varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = vec2(aX, 0.0); vN = normal; vV = vec3(0.0, 0.0, 1.0); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`
 
+// プールを囲む階段席：後ろほど高い段を、通路のあいだごとに回して作る
+function ringSeats(f, add, sh) {
+  const [cx, cz, r0, r1] = f.seatRing, rows = 6, dep = (r1 - r0) / rows, rise = .45, TAU2 = Math.PI * 2
+  // 通路を除いた角度の範囲
+  const gaps = (f.gaps || []).map(([a, b]) => [a, b]).sort((p, q) => p[0] - q[0]), spans = []
+  let a = -Math.PI
+  for (const [g0, g1] of gaps) { if (g0 > a + .02) spans.push([a, g0]); a = Math.max(a, g1) }
+  if (a < Math.PI - .02) spans.push([a, Math.PI])
+  // つながる範囲（-π と π をまたぐ）をまとめる
+  if (spans.length > 1 && spans[0][0] <= -Math.PI + 1e-3 && spans.at(-1)[1] >= Math.PI - 1e-3) { const f0 = spans.shift(); spans[spans.length - 1][1] = f0[1] + TAU2 }
+  const prof = [[r0, 0]]
+  for (let r = 0; r < rows; r++) prof.push([r0 + r * dep, (r + 1) * rise], [r0 + (r + 1) * dep, (r + 1) * rise])
+  prof.push([r1, 0])
+  const steps = [], backs = [], strips = [], stripX = []
+  const lathe = (pts, a0, a1) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), Math.max(4, Math.ceil((a1 - a0) * 40)), Math.PI / 2 - a1, a1 - a0)
+  for (const [a0, a1] of spans) {
+    const g = lathe(prof, a0, a1); g.translate(cx, 0, cz); steps.push(g)
+    // 端のふた（段の横の面）
+    for (const aa of [a0, a1]) {
+      const shp = new T.Shape(); prof.forEach(([r, y], i) => i ? shp.lineTo(r, y) : shp.moveTo(r, y)); shp.closePath()
+      const c = new T.ShapeGeometry(shp); c.rotateY(-aa); c.translate(cx, 0, cz); steps.push(c)
+    }
+    for (let r = 0; r < rows; r++) {
+      const ra = r0 + (r + 1) * dep - .12, top = (r + 1) * rise
+      const bk = lathe([[ra - .05, top], [ra - .05, top + .42], [ra + .04, top + .42], [ra + .04, top]], a0 + .01, a1 - .01); bk.translate(cx, 0, cz); backs.push(bk)
+      const st = lathe([[r0 + r * dep + .03, top + .002], [r0 + r * dep + .03, top + .03], [r0 + r * dep + .07, top + .03], [r0 + r * dep + .07, top + .002]], a0 + .01, a1 - .01); st.translate(cx, 0, cz)
+      const p = st.attributes.position; for (let i = 0; i < p.count; i++) stripX.push((Math.atan2(p.getZ(i) - cz, p.getX(i) - cx) + Math.PI) / TAU2)
+      strips.push(st)
+    }
+  }
+  const steel = new T.MeshStandardMaterial({ color: 0x101820, roughness: .8, side: T.DoubleSide })
+  add(merge(steps), steel)
+  add(merge(backs), new T.MeshStandardMaterial({ color: 0x173a66, roughness: .6, side: T.DoubleSide }))
+  const sg = merge(strips); sg.setAttribute('aX', new T.Float32BufferAttribute(stripX, 1))
+  add(sg, sh(STRIP_V, STRIP_F))
+}
 function showHall(f, grp, U) {
   const uTime = TIME, uPx = U.uPx
   const [rx, rz, R] = f.ring, ringY = Math.min(f.h - 3.5, 8.8)
@@ -348,6 +384,7 @@ function showHall(f, grp, U) {
   const fx = []
   for (let i = 0; i < nS; i++) { const g = new T.CylinderGeometry(.35, .45, .7, 16); g.translate(sp[i * 4], sp[i * 4 + 1] + .2, sp[i * 4 + 2]); fx.push(g) }
   add(merge(fx), darkMetal())
+  if (f.seatRing) { ringSeats(f, add, sh); return }
   // 階段席：後ろほど高い。3つのかたまりに分け、あいだは通路
   const [sx0, sz0, sx1, sz1] = f.seat, rows = 9, depth = (sz1 - sz0) / rows, rise = .48
   const steps = [], backs = [], strips = [], stripX = []

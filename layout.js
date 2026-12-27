@@ -40,7 +40,7 @@ function wallMap(m){
 const itemNames={pool:'プール',plant:'ろ過設備',stand:'観客席',tank:'水槽',tree:'植栽',bench:'ベンチ',counter:'受付カウンター',sign:'フロアサイン'}
 const sizes={pool:[16,10,1.09],plant:[4,3,2.52],stand:[10,5,2.76],tank:[3,2,2.1],tree:[1,1,2.3],bench:[2,1,.48],counter:[4,1,1.06],sign:[1,1,1.85]}
 const newItem=(kind,x,z,o={})=>({kind,x,z,w:sizes[kind][0],d:sizes[kind][1],h:sizes[kind][2],rot:0,tone:0,...o})
-const occupied=(o,x,z,pad=0)=>x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
+const occupied=(o,x,z,pad=0)=>o.round?Math.hypot(x-o.x-o.w/2,z-o.z-o.d/2)<o.w/2+pad:x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
 function part(m,o){o.id=m.seed++;m.items.push(o);return o}
 function rect(m,x,z,w,d,sty='stone'){
  for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)m.tiles[key(a,b)]=sty
@@ -223,13 +223,25 @@ function featureSolids(f){
   const [x0,z0,x1,z1]=f.seat
   out.push({c:0,x0,z0,x1,z1,k:'seats'})
  }
+ // プールを囲む階段席（あいだの通路は空ける）
+ if(f.type==='show'&&f.seatRing){
+  const [x,z,r0,r1]=f.seatRing
+  out.push({a:1,x,z,r0,r1,gaps:f.gaps||[],k:'seats'})
+ }
  solidCache.set(f,out)
  return out
+}
+// 輪の形の席：内と外の半径のあいだで、通路（角度の範囲）でなければ当たる。通路のふちには体の幅ぶんの余白
+function ringHit(s,x,z,r){
+ const d=Math.hypot(x-s.x,z-s.z)
+ if(d<s.r0-r||d>s.r1+r)return false
+ const a=Math.atan2(z-s.z,x-s.x),m=r/Math.max(d,1)
+ return !s.gaps.some(([a0,a1])=>{for(const k of [-2*Math.PI,0,2*Math.PI])if(a+k>a0+m&&a+k<a1-m)return true;return false})
 }
 function featureHit(m,x,z,r=0){
  for(const f of m.features||[]){
   if(x<f.x-r||x>f.x+f.w+r||z<f.z-r||z>f.z+f.d+r)continue
-  for(const s of featureSolids(f))if(s.c?Math.hypot(x-s.x,z-s.z)<s.r+r:x+r>s.x0&&x-r<s.x1&&z+r>s.z0&&z-r<s.z1)return true
+  for(const s of featureSolids(f))if(s.a?ringHit(s,x,z,r):s.c?Math.hypot(x-s.x,z-s.z)<s.r+r:x+r>s.x0&&x-r<s.x1&&z+r>s.z0&&z-r<s.z1)return true
  }
  return false
 }
@@ -243,7 +255,7 @@ function verify(m,o){
   if(sides(x,z).some(e=>getEdge(m,...e)==='door'))return '出入口の前を空けてください'
  }
  if(m.items.some(a=>a.id!==o.id&&o.x<a.x+a.w&&o.x+o.w>a.x&&o.z<a.z+a.d&&o.z+o.d>a.z))return '別の設備と重なっています'
- if(m.features)for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++)if(featureHit(m,x+.5,z+.5,.45))return '別の設備と重なっています'
+ if(m.features)for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++)if((!o.round||occupied(o,x+.5,z+.5,.5))&&featureHit(m,x+.5,z+.5,.45))return '別の設備と重なっています'
  return ''
 }
 function blueprint(layout='gallery'){
@@ -494,8 +506,9 @@ function validateProject(m){
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
+ if(!m.items.every(o=>o.round==null||(o.round===1&&o.kind==='pool'&&o.w===o.d&&!o.shelf)))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard','bones'].includes(f.type)&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard','bones'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false

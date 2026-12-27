@@ -500,14 +500,23 @@ export function makePool(o, outdoor = false, win = null) {
   if (outdoor) U.uLDir.value.set(-.35, -1, .3).normalize()
   const grp = new T.Group(); grp.name = 'pool-water'
   const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
-  const boxGeo = new T.BoxGeometry(size.x, size.y, size.z)
+  const RR = o.round ? o.w / 2 - .25 : 0
+  const boxGeo = o.round ? new T.CylinderGeometry(RR, RR, size.y, 96) : new T.BoxGeometry(size.x, size.y, size.z)
   const [absorb, scatter] = volumeMaterials(U)
   const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
   v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
-  const surf = new T.Mesh(new T.PlaneGeometry(size.x, size.z, 1, 1), surfaceMaterial(U))
+  const surf = new T.Mesh(o.round ? new T.CircleGeometry(RR, 96) : new T.PlaneGeometry(size.x, size.z, 1, 1), surfaceMaterial(U))
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   // タイル張りの底と内壁（1枚 .5 m）
   const geos = []
+  if (o.round) {
+    const fl = new T.CircleGeometry(RR, 96), fu = fl.attributes.uv, fp = fl.attributes.position
+    for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 4, fp.getY(i) / 4)
+    fl.rotateX(-Math.PI / 2); fl.translate(mid.x, wbox.min.y - .015, mid.z); geos.push(fl)
+    const wl = new T.CylinderGeometry(RR + .002, RR + .002, size.y + .1, 96, 1, true), wu = wl.attributes.uv
+    for (let i = 0; i < wu.count; i++) wu.setXY(i, wu.getX(i) * Math.PI * 2 * RR / 4, wu.getY(i) * (size.y + .1) / 4)
+    wl.translate(mid.x, mid.y, mid.z); geos.push(wl)
+  }
   const tile = (w, ht, x, y, z, ry, rx = 0) => {
     const g = new T.PlaneGeometry(w, ht); const uv = g.attributes.uv
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 4, uv.getY(i) * ht / 4)
@@ -523,7 +532,7 @@ export function makePool(o, outdoor = false, win = null) {
     if (sd === 'n') tile(w, ht, a, y, ib.min.z + e, 0); else if (sd === 's') tile(w, ht, a, y, ib.max.z - e, Math.PI)
     else if (sd === 'w') tile(w, ht, ib.min.x + e, y, a, Math.PI / 2); else tile(w, ht, ib.max.x - e, y, a, -Math.PI / 2)
   }
-  for (const sd of ['n', 's', 'w', 'e']) {
+  for (const sd of o.round ? [] : ['n', 's', 'w', 'e']) {
     const A0 = sd === 'n' || sd === 's' ? ib.min.x : ib.min.z, A1 = sd === 'n' || sd === 's' ? ib.max.x : ib.max.z
     if (win && win.side === sd) {
       side(sd, A0, win.a0, y0, y1); side(sd, win.a1, A1, y0, y1)
@@ -531,7 +540,7 @@ export function makePool(o, outdoor = false, win = null) {
     } else side(sd, A0, A1, y0, y1)
   }
   const shellGeo = mergeGeos(geos)
-  const shell = new T.Mesh(shellGeo, waterPatch(new T.MeshStandardMaterial({ map: tileTex(), roughness: .35, metalness: 0 }), U))
+  const shell = new T.Mesh(shellGeo, waterPatch(new T.MeshStandardMaterial({ map: tileTex(), roughness: .35, metalness: 0, side: o.round ? T.DoubleSide : T.FrontSide }), U))
   shell.receiveShadow = true
   grp.add(v1, v2, surf, shell)
   // 観覧窓の厚いアクリル（プールの外枠の面）

@@ -468,7 +468,7 @@ export function poolGeom(o) {
     const [ex, ez] = pos(0, -D / 2 + len), [sx, sz] = pos(0, -D / 2)
     shelf = { min: [a[0], a[2]], max: [a[1], a[3]], top: .345, out: [ex - sx, ez - sz].map(v => v / Math.max(len, 1e-3)) }
   }
-  return { box, shelf }
+  return { box, shelf, round: o.round ? { cx: o.x + o.w / 2, cz: o.z + o.d / 2, R: o.w / 2 - .3 } : null }
 }
 
 /* ================= 群れ（プールひとつの、ひと種類） ================= */
@@ -654,7 +654,13 @@ export class Pod {
       const th = this.th[i], fx = Math.cos(th), fz = -Math.sin(th)
       const la = Math.max(this.s[i], cr * .5) * 1.4 + L * .6
       const push = (v, a, b) => v < a ? (a - v) / la : v > b ? (b - v) / la : 0
-      const ux = push(px + fx * la, r.x0, r.x1), uz = push(pz + fz * la, r.z0, r.z1)
+      let ux = push(px + fx * la, r.x0, r.x1), uz = push(pz + fz * la, r.z0, r.z1)
+      const rd = this.pool.round
+      if (rd) {
+        // 丸いプール：先を見た点がふちに近ければ、中心へ向ける
+        const Rm = rd.R - Math.min(L * .55, rd.R * .35), ax = px + fx * la - rd.cx, az = pz + fz * la - rd.cz, dd = Math.hypot(ax, az)
+        ux = dd > Rm ? -ax / dd * (dd - Rm) / la : 0; uz = dd > Rm ? -az / dd * (dd - Rm) / la : 0
+      }
       Dx += ux * 4; Dz += uz * 4
       const urg = Math.hypot(ux, uz)
       // 向き：頭の向きに進み、体ごと弧を描いて曲がる
@@ -678,6 +684,7 @@ export class Pod {
       // ペンギン：水面近くでは、小さく跳ねながら進む（イルカ跳び）
       if (d.porpoise && st === SWIM && py > r.y1 - L * .3 && s > cr * .8 && Math.random() < dt * d.porpoise) { this.vy[i] = Math.sqrt(2 * 9.8 * rnd(.15, .35)); this.st[i] = LEAP }
       P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = clamp(py, r.y0, Math.max(r.y1, SURF - L * .04)); P[i3 + 2] = clamp(pz, r.z0, r.z1)
+      if (rd) { const Rc = rd.R - L * .5, ax = P[i3] - rd.cx, az = P[i3 + 2] - rd.cz, dd = Math.hypot(ax, az); if (dd > Rc) { P[i3] = rd.cx + ax / dd * Rc; P[i3 + 2] = rd.cz + az / dd * Rc } }
       // 尾びれを数回打っては、しばらく惰性で進む（クジラ・イルカ）
       if (d.glide && st === SWIM) { const g = Math.sin(t * d.glide * TAU + i * 2.3); if (g > .55) { A *= .25; this.s[i] = Math.max(this.s[i] - dt * .04 * cr, cr * .75) } }
       this.A[i] = A; this.anim(i, dt, s)

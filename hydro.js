@@ -262,8 +262,10 @@ function campus(){
   raise(cells,14)
   m.moods={...m.moods,[L.key(x+22,z+30)]:'dark'}
   corridor(110,-7,12,4,6,[['v',110,-7,4],['v',122,-7,4]])
-  basin(1,128,-26,{w:32,d:18,depth:6,shelf:0,fish:'dolphin',show:1})
-  m.features=[...(m.features||[]),{type:'show',x,z,w:44,d:44,h:14,ring:[144,-17,9],curtain:[129,159,-25.4],seat:[124,-2,164,13]}]}
+  basin(1,132,-20,{w:24,d:24,depth:6,shelf:0,fish:'dolphin',show:1,round:1})
+  // 席のあいだの通路：北は舞台（水のカーテン）と機械室への扉、東西は出入口、南に3本
+  const gaps=[[-2.25,-.55],[-.12,.3],[.72,.86],[1.5,1.64],[2.28,2.42],[2.8,3.1416],[-3.1416,-3.0]]
+  m.features=[...(m.features||[]),{type:'show',x,z,w:44,d:44,h:14,ring:[144,-8,10],curtain:[134,154,-21.6],seatRing:[144,-8,14.6,20.9],gaps}]}
  // 客に見せない裏側：海獣ケア館の西に飼育員のバックヤード、ショー会場の舞台裏の奥に機械室
  const move=(id,x,z)=>{const o=m.items.find(o=>o.id===id);if(o){o.x=x;o.z=z}}
  {const x=-124,z=-20,w=28,d=32,cells=[]
