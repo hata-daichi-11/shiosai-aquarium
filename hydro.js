@@ -184,13 +184,14 @@ function campus(){
  raise(graft(design('abyss'),0,-77),18)
  // ジンベエザメの大水槽ホール（北東・天井高 16 m）：幅 72 m・高さ 15.6 m の水槽が北の壁一面
  const X=38,Z=-100
- L.rect(m,X,Z,80,56,'slate');L.rect(m,X+2,Z+18,76,36,'stone')
- const mega=add('tank',X+4,Z+1,{w:72,d:14,h:15.6,tone:2,fish:'whaleshark'})
+ // 水槽は奥行き 30 m：ホールを北へ 11 m 広げ、その分も水槽にする
+ L.rect(m,X,Z-11,80,67,'slate');L.rect(m,X+2,Z+18,76,36,'stone')
+ const mega=add('tank',X+4,Z-10,{w:72,d:30,h:15.6,tone:2,fish:'whaleshark'})
  for(const x of [X+7,X+35,X+63])add('stand',x,Z+38)
  for(const x of [X+18,X+30,X+48,X+60])add('bench',x,Z+30)
  for(const [x,z] of [[X+2,Z+52],[X+77,Z+52],[X+2,Z+20],[X+77,Z+20]])add('tree',x,z)
  add('sign',X+33,Z+50);add('sign',X+46,Z+50)
- raise(Object.keys(m.tiles).filter(k=>{const [x,z]=k.split(',').map(Number);return x>=X&&z>=Z&&z<Z+56}),16)
+ raise(Object.keys(m.tiles).filter(k=>{const [x,z]=k.split(',').map(Number);return x>=X&&x<X+80&&z>=Z-11&&z<Z+56}),16)
  // ろ過の機械室：大水槽の水をまわす大水量プラント。スタジアムへ向かう廊下から中が見える
  L.rect(m,93,-42,11,17,'slate')
  const p1=put(plant(3,94,-41)),p2=put(plant(3,94,-31))

@@ -115,7 +115,7 @@ function planBox(theme, box) {
     // 大きな魚は、水槽が大きくても増やしすぎない（狭く見えないように）
     let n = Math.round(n0 * (sp.L >= 1 ? Math.min(k, 1.3) : k)); if (n0 > 0 && n < 1) n = 1
     if (sp.b === 'school' && n < 6) n = Math.min(6, Math.round(n0 * .5) || 1)
-    if (n > 0) out.push([key, Math.min(n, 400)])
+    if (n > 0) out.push([key, Math.min(n, th.ref >= 10000 && !globalThis.shiosaiLite ? 800 : 400)])
   }
   return out
 }
@@ -461,6 +461,24 @@ class School {
 }
 
 /* ============ 館内への組み込み ============ */
+// 魚を水槽に入れる。長い水槽では、群れを何組かに分けて端から端まで散らす
+// （1つの群れは1か所に集まるので、そのままだと大水槽の端に魚がいなくなる）
+function spawn(list, box, root, U) {
+  const out = []
+  const lx = box.max.x - box.min.x, lz = box.max.z - box.min.z, axis = lx >= lz ? 'x' : 'z', long = Math.max(lx, lz)
+  for (const [k, n] of list) {
+    let parts = SP[k].b === 'school' && long > 28 ? Math.min(6, Math.round(long / 16)) : 1
+    while (parts > 1 && n / parts < 8) parts--
+    if (parts === 1) { out.push(new School(k, n, box, root, U)); continue }
+    const seg = long / parts
+    for (let i = 0; i < parts; i++) {
+      const b = { min: box.min.clone(), max: box.max.clone(), tube: box.tube }
+      b.min[axis] = Math.max(box.min[axis], box.min[axis] + seg * (i - .2)); b.max[axis] = Math.min(box.max[axis], box.min[axis] + seg * (i + 1.2))
+      out.push(new School(k, Math.round(n / parts), b, root, U))
+    }
+  }
+  return out
+}
 function tankKey(o, m) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o), o.air || 0, o.air && m ? L.wallSide(m, o) : ''].join(',') }
 function sync(s, m) {
   if (s.renderer?.soft) return
@@ -483,7 +501,7 @@ function sync(s, m) {
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
-    s.fish.set(o.id, { key, box, tank, schools: plan(o).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
+    s.fish.set(o.id, { key, box, tank, schools: spawn(plan(o), box, s.fishRoot, tank.U) })
   }
   // アクリルトンネルの水槽
   ;(m.tunnels || []).forEach((t, i) => {
@@ -495,7 +513,7 @@ function sync(s, m) {
     const tank = makeTunnel({ ...t, h: L.TUNNEL_H }, theme === 'tunnelreef' ? 'reef' : 'kuroshio', L.TUNNEL_SIDE)
     s.fishRoot.add(tank.group)
     const box = { min: tank.wbox.min.clone().addScalar(.1), max: tank.wbox.max.clone().addScalar(-.15), tube: tank.tube }
-    s.fish.set(id, { key, box, tank, schools: planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
+    s.fish.set(id, { key, box, tank, schools: spawn(planBox(theme, box), box, s.fishRoot, tank.U) })
   })
   for (const [id, f] of s.fish) if (!seen.has(id)) { f.schools.forEach(x => x.dispose()); f.tank.dispose(); s.fish.delete(id) }
   // 海の魚（一度だけ）
@@ -601,7 +619,9 @@ function aimSun(s, walk, p) {
 }
 const draw = Museum.prototype.draw
 Museum.prototype.draw = function (walk, p) {
+  const t0 = performance.now()
   try { step(this) } catch (e) { console.warn(e) }
+  this.stepMs = (this.stepMs || 0) * .9 + (performance.now() - t0) * .1    // 魚の計算にかかった時間（調整用）
   try { if (this.sun && !this.renderer?.soft) aimSun(this, walk, p) } catch (e) { console.warn(e) }
   return draw.call(this, walk, p)
 }
