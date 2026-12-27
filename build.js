@@ -393,6 +393,13 @@ class Museum{
     }
     continue
    }
+   if(type==='glass'){
+    line(0,.06,0,1.002,.12,.2,0x3b3f42,'steel')
+    line(0,(H+.12)/2,0,1,H-.12,.03,0xffffff,'clear',this.inner)
+    line(-.48,H/2,0,.05,H,.12,0x2f2620,'steel',this.inner)
+    line(0,H-.05,0,1.004,.1,.16,0x2f2620,'steel',this.inner)
+    continue
+   }
    let low=type==='auto'?.93:1.36
    line(0,low*.5,0,1.002,low,.206,tone,wood?'oak':'stone')
    line(0,(low+H)/2,0,1.002,H-low,.206,tone,wood?'oak':'stone',this.inner)

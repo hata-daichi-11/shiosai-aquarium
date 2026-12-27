@@ -186,19 +186,34 @@ function boneSpots(f){
   {k:'bluewhale',x:f.hang[0],z:f.hang[1],y:f.hang[2],L:f.hang[3]||24,hang:1}
  ]
 }
-// 中庭：芝生と小道、木・ベンチ・街灯、北側にレストランと売店（u：西→東、v：北→南。f の角から m）
+// 中庭：芝生・石畳の小道・噴水・木・ベンチ・街灯・テラス席。レストランとお土産屋さんの中の家具も（x, z は館の座標）
 function gardenSpots(f){
- const X=f.x,Z=f.z,P=(k,u,v,o={})=>({k,x:X+u,z:Z+v,...o})
- const out=[
-  P('restaurant',67,5,{w:22,d:8}),P('shop',21,4,{w:10,d:6}),
-  P('jacaranda',35,4.5,{h:9}),P('jacaranda',41,16.5,{h:8.5}),P('island',5,4.5,{h:6.5}),P('island',23,16.5,{h:6}),P('island',47,4,{h:6.2}),P('island',76,17,{h:5.5}),
-  P('bench',30,8.1,{rot:Math.PI}),P('bench',16,12.9,{rot:0}),P('bench',34,12.9,{rot:0})
- ]
- for(let u=4;u<80;u+=10)out.push(P('lamp',u,u%20===4?8.5:12.5))
- for(let i=0;i<3;i++)for(let j=0;j<2;j++)out.push(P('picnic',60+i*7,15+j*3.6,{rot:Math.PI/2}))
- out.push(P('planter',55,7.8,{rot:0}),P('planter',79,7.8,{rot:0}),P('planter',15,7.8,{rot:0}),P('planter',27,7.8,{rot:0}))
+ if(spotCache.has(f))return spotCache.get(f)
+ const out=[],P=(k,x,z,o={})=>out.push({k,x,z,...o}),R=(k,x0,z0,x1,z1,o={})=>out.push({k,x0,z0,x1,z1,x:(x0+x1)/2,z:(z0+z1)/2,...o})
+ // 芝生
+ R('lawn',4,-37,50,-24);R('lawn',50,-37,58,-23);R('lawn',32,-44,58,-37);R('lawn',4,-46,14,-37);R('lawn',58,-33,94,-24)
+ // 小道：東西の大通り、店の扉から大通りへ、南の館の扉へ、テラス
+ R('path',10,-31,104,-28);R('path',20.5,-37,24.5,-24);R('path',32,-42.5,37,-39.5);R('path',47,-38.5,58,-35.5)
+ R('path',62.5,-33,66.5,-31);R('path',79.5,-33,83.5,-31);R('path',51.5,-28,55.5,-24);R('path',58,-28,92,-24);R('path',73.5,-28,77.5,-24)
+ // 噴水の広場（まん中にクジラの像）
+ P('plaza',42,-36,{r:6.6});P('fountain',42,-36,{r:3.2})
+ for(const [x,z,h] of [[14,-25.5,8],[33,-24.5,9],[47,-25.5,7.5],[53,-41,8.5],[12,-33,7],[28,-42.5,6.5]])P('tree',x,z,{h})
+ P('bench',34.6,-36,{rot:Math.PI/2});P('bench',49.4,-36,{rot:-Math.PI/2});P('bench',16,-26.6,{rot:0});P('bench',40,-26.6,{rot:0})
+ for(let x=14,i=0;x<=100;x+=8,i++)P('lamp',x,i%2?-27.4:-31.6)
+ // レストランのテラス席（パラソル付き）
+ for(const x of [61,67.5,81,87.5])P('set',x,-25.6,{rot:x*.7})
+ for(const x of [61.5,67.5,77.5,83.5])P('planter',x,-32.4);for(const x of [19.6,25.4])P('planter',x,-36.4)
+ // レストランの中：水槽に向いたテーブル席、西の壁ぎわにカウンター
+ for(let i=0;i<6;i++)for(const z of [-38.6,-35.6])P('table',67.5+i*4,z)
+ R('counter',58.4,-43.4,60.6,-39.6)
+ // お土産屋さんの中：壁ぎわの棚、まん中の台、会計カウンター
+ for(let z=-45;z<=-38.5;z+=1.3)P('shelf',14.5,z,{rot:Math.PI/2})
+ for(const x of [15.6,16.9,18.2,26.2,27.5,28.8,30.1])P('shelf',x,-45.6,{rot:0})
+ P('island',17.5,-41,{w:2.4,d:1.4});P('island',28,-41.5,{w:2.4,d:1.4});R('counter',27,-38.6,30.4,-37.6,{shop:1})
+ spotCache.set(f,out)
  return out
 }
+const spotCache=new WeakMap()
 function featureSolids(f){
  if(solidCache.has(f))return solidCache.get(f)
  const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
@@ -233,13 +248,19 @@ function featureSolids(f){
  // 骨格標本：低い展示台（吊るしたクジラは頭の上なので当たらない）
  if(f.type==='bones')for(const b of boneSpots(f))if(!b.hang)B(b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2,'plinth',.6)
  if(f.type==='garden')for(const g of gardenSpots(f)){
-  if(g.k==='restaurant'||g.k==='shop')B(g.x-g.w/2,g.z-g.d/2,g.x+g.w/2,g.z+g.d/2,g.k,4.4)
-  else if(g.k==='jacaranda'||g.k==='island')out.push({c:1,x:g.x,z:g.z,r:.45,h:g.h,k:'tree'})
-  else if(g.k==='lamp')out.push({c:1,x:g.x,z:g.z,r:.25,h:4,k:'lamp'})
-  else if(g.k==='bench')B(g.x-2.6,g.z-.45,g.x+2.6,g.z+.45,'bench',.5)
-  else if(g.k==='picnic')B(g.x-.95,g.z-1.1,g.x+.95,g.z+1.1,'table',.8)
-  else if(g.k==='planter')B(g.x-.7,g.z-.35,g.x+.7,g.z+.35,'planter',.6)
+  const k=g.k
+  if(k==='fountain')out.push({c:1,x:g.x,z:g.z,r:g.r+.25,h:1,k})
+  else if(k==='tree')out.push({c:1,x:g.x,z:g.z,r:.45,h:g.h,k})
+  else if(k==='lamp')out.push({c:1,x:g.x,z:g.z,r:.22,h:4,k})
+  else if(k==='set')out.push({c:1,x:g.x,z:g.z,r:1.05,h:1,k})
+  else if(k==='bench'){const a=Math.abs(Math.sin(g.rot))>.5;B(g.x-(a?.45:2.6),g.z-(a?2.6:.45),g.x+(a?.45:2.6),g.z+(a?2.6:.45),k,.5)}
+  else if(k==='planter')B(g.x-.65,g.z-.25,g.x+.65,g.z+.25,k,.5)
+  else if(k==='table')B(g.x-.85,g.z-.45,g.x+.85,g.z+1.1,k,.8)
+  else if(k==='counter')B(g.x0,g.z0,g.x1,g.z1,k,1.1)
+  else if(k==='shelf'){const a=Math.abs(Math.sin(g.rot))>.5;B(g.x-(a?.32:.45),g.z-(a?.45:.32),g.x+(a?.32:.45),g.z+(a?.45:.32),k,1.8)}
+  else if(k==='island')B(g.x-g.w/2,g.z-g.d/2,g.x+g.w/2,g.z+g.d/2,k,.9)
  }
+
  if(f.type==='show'&&f.seat){
   const [x0,z0,x1,z1]=f.seat
   out.push({c:0,x0,z0,x1,z1,k:'seats'})
@@ -522,7 +543,7 @@ function validateProject(m){
  if(!m||!m.tiles||!m.walls||m.tiles.constructor!==Object||m.walls.constructor!==Object)return false
  if(!m||m.version!==1||typeof m.name!=='string'||!Array.isArray(m.items)||m.items.length>1000||!Number.isInteger(m.seed)||m.seed<1||!Number.isFinite(m.light)||m.light<.4||m.light>2||(!Number.isInteger(m.ceiling)||m.ceiling<4||m.ceiling>18)||!['navy','stone','oak'].includes(m.style)||!Array.isArray(m.spawn)||m.spawn.length!==2||!m.spawn.every(Number.isFinite))return false
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
- if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
+ if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak','glass'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false

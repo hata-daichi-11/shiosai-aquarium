@@ -291,9 +291,21 @@ function campus(){
   L.partition(m,'h',-111,-56,3,'door')
   L.partition(m,'v',166,-8,4,'door')
   L.partition(m,'v',110,-128,4,'door')
-  // 中庭（北と南の館のあいだ）：芝生・小道・木、北側にレストランと売店。南の館からも出入りできる
-  L.partition(m,'h',52,-23,4,'door')
-  m.features=[...(m.features||[]),{type:'garden',x:12,z:-45,w:80,d:21,h:10}]
+  // 中庭（北と南の館のあいだ）：芝生・石畳の小道・噴水・木、北東にレストラン（大きな水槽を見ながら食事）、北西にお土産屋さん
+  {
+   // 床を敷き、壁と扉を付けてから天井の高さを決める（先に決めると、隣の館まで同じ高さになる）
+   const room=(x,z,w,d,h,mood,doors)=>{const cells=[];L.rect(m,x,z,w,d,'stone');for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)cells.push(L.key(a,b));doors();raise(cells,h);m.moods={...m.moods,[L.key(x+1,z+1)]:mood}}
+   // レストラン：北の壁いっぱいの水槽。北の大水槽ホールとも、中庭とも出入りできる
+   room(58,-44,32,11,5,'sun',()=>{L.partition(m,'h',58,-44,32,'wall');L.partition(m,'h',62,-44,4,'door')
+    L.partition(m,'h',58,-33,32,'glass');L.partition(m,'h',63,-33,3,'door');L.partition(m,'h',80,-33,3,'door');L.partition(m,'v',58,-38,3,'door')})
+   add('tank',67,-44,{w:22,d:3,h:3.4,tone:0,fish:'reef',air:2})
+   // お土産屋さん：北の館から入って、中庭へ抜けられる。中庭側はガラス張り
+   room(14,-46,18,9,4,'sun',()=>{L.partition(m,'h',14,-46,18,'wall');L.partition(m,'h',21,-46,4,'door')
+    L.partition(m,'h',14,-37,18,'glass');L.partition(m,'h',21,-37,4,'door');L.partition(m,'v',32,-42,3,'door')})
+   // 南の館からも中庭へ
+   L.partition(m,'h',52,-23,4,'door');L.partition(m,'h',74,-23,4,'door')
+   m.features=[...(m.features||[]),{type:'garden',x:12,z:-46,w:80,d:22,h:10}]
+  }
   // 外へ出る出口を増やす（大きな展示室から、館と館のあいだの屋外へ）
   for(const [d,u,v,n] of [['v',-18,-21,3],['v',18,-21,3],['h',-25,-46,4],['h',21,-46,4],['v',118,-62,4],['h',62,-44,4],['v',-50,-9,3],['v',110,10,4]])L.partition(m,d,u,v,n,'door')
   // 正面入口（いちばん最初の出入口）は変えない
