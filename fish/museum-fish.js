@@ -4,6 +4,7 @@ import * as World from './world.js'
 import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
+import * as L from '../layout.js'
 import { makeTank, waterPatch, clearGlass, TIME } from './water.js'
 
 const TAU = Math.PI * 2
@@ -55,12 +56,16 @@ const SP = {
   wakin:     { name: '和金', L: .14, v: .15, b: 'solo', lo: 'sub', pre: 1, file: 'kingyo', tint: [1.75, .8, .42] },
   medaka:    { name: 'メダカ', L: .035, v: .07, b: 'school', lo: 'car', pre: 1 },
   paradise:  { name: 'タイワンキンギョ', L: .09, v: .09, b: 'solo', lo: 'pec', pre: 1, flip: 1 },
-  barramundi:{ name: 'バラマンディ', L: .8, v: .4, b: 'solo', lo: 'sub', file: '../barramundi' }
+  barramundi:{ name: 'バラマンディ', L: .8, v: .4, b: 'solo', lo: 'sub', file: '../barramundi' },
+  // 実物スキャンが見つからない2種：3D水槽ページのコードで作った形（tank/species.js）を使う
+  whale:     { name: 'ジンベエザメ', L: 8, v: .8, b: 'cruise', lo: 'shark', proc: 'whale', ampK: .7 },
+  manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', proc: 'manta', ray: .11 }
 }
 
 /* ============ 展示テーマ（水槽ごとに選べる） ============
    ref：この数を入れるときの水量の目安(m³)。水槽の水量に合わせて数を増減する */
 const THEMES = {
+  whaleshark: { name: 'ジンベエザメの大水槽', ref: 14000, fish: { whale: 2, manta: 4, sardine: 400, fusilier: 160, katsuo: 40, buri: 18, yellowfin: 8, maguro: 5, hammer: 3, blueshark: 2, tobiei: 3, akaei: 2, nekozame: 2 } },
   kuroshio: { name: '黒潮の回遊魚', ref: 150, fish: { sardine: 260, fusilier: 50, katsuo: 24, buri: 10, yellowfin: 6, maguro: 3, blueshark: 2, hammer: 2, tobiei: 2, akaei: 2, nekozame: 2 } },
   reef:     { name: '岩礁の魚', ref: 12, fish: { fusilier: 14, hatatate: 4, kinchaku: 3, fugu: 3, lionfish: 2, parrot: 2, akahata: 2, matsukasa: 2 } },
   river:    { name: '川と湖の魚', ref: 12, fish: { tabira: 26, oikawa: 18, kawamutsu: 12, funa: 5, mugitsuku: 5, koi: 3, unagi: 1 } },
@@ -193,7 +198,21 @@ function swimMaterial(src, sp, U) {
   // 水槽の水：通ってきた水の色、水面から落ちる光の網目
   return U ? waterPatch(m, U) : m
 }
+// コードで作った形：体・ひれ・目の3つ。長さ1、頭が +X、背が +Y、aU＝頭0〜尾1（マンタは体の中心0〜翼の先1）
+async function procedural(key) {
+  const S = await import('../tank/species.js'), def = S.SPECIES[SP[key].proc]
+  const geos = S.speciesGeometry(def), mats = S.fishMaterials(def, m => m, null), parts = []
+  for (const k of ['body', 'fins', 'eyes']) {
+    if (!geos[k] || !mats[k]) continue
+    const g = geos[k].clone()
+    for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'aU'].includes(a)) g.deleteAttribute(a)
+    if (!g.attributes.normal) g.computeVertexNormals()
+    parts.push({ g, mat: mats[k] })
+  }
+  return parts
+}
 function assets(key) {
+  if (SP[key].proc) return cache[key] ||= procedural(key)
   return cache[key] ||= fetchModel(key).then(g => {
     const sp = SP[key]
     return normalize(g.scene, sp)
@@ -477,10 +496,27 @@ Museum.prototype.rebuild = function (m) {
   try { World.build(this, m) } catch (e) { console.warn('外の景色を作れませんでした', e); this.worldFailed = true; this.beforeRender = null }
   if (this.mats.tankglass) this.core.traverse(x => { if (x.material === this.mats.tankglass) x.renderOrder = 4 })
   try { sync(this, m) } catch (e) { console.warn('魚を入れられませんでした', e) }
+  // 設計画面の方眼の地面：館の大きさに合わせて広げる
+  try {
+    const b = L.floorBounds(m), span = Math.max(152, 2 * Math.max(-b.l, b.r, -b.t, b.b) + 40), k = span / 152
+    this.plane.scale.set(k, k, 1); this.mats.board.map?.repeat.set(19 * k, 19 * k)
+    this.sunAim = null
+  } catch (e) { console.warn(e) }
+}
+// 日差しの影：館が広いので、歩いている場所（設計画面では見ている範囲）のまわりだけ影を描く
+function aimSun(s, walk, p) {
+  const cx = walk && p ? p.x : s.focus.x, cz = walk && p ? p.z : s.focus.z
+  const r = walk ? 36 : clamp(s.span * .62, 26, 140), a = s.sunAim ||= { x: 1e9, z: 0, r: 0 }
+  if (Math.hypot(cx - a.x, cz - a.z) < r * .25 && Math.abs(r - a.r) < r * .2) return
+  a.x = cx; a.z = cz; a.r = r
+  s.sun.position.set(cx - 18, 34, cz + 19); s.sun.target.position.set(cx, 0, cz); s.sun.target.updateMatrixWorld()
+  Object.assign(s.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r }); s.sun.shadow.camera.updateProjectionMatrix()
+  s.renderer.shadowMap.needsUpdate = true
 }
 const draw = Museum.prototype.draw
 Museum.prototype.draw = function (walk, p) {
   try { step(this) } catch (e) { console.warn(e) }
+  try { if (this.sun && !this.renderer?.soft) aimSun(this, walk, p) } catch (e) { console.warn(e) }
   return draw.call(this, walk, p)
 }
 

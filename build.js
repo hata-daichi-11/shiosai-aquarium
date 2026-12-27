@@ -289,10 +289,11 @@ class Museum{
   for(let roof of [false,true]){
    // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える
    const mood=k=>this.rooms?.moodOf(k)||'normal'
+   const hk=k=>this.rooms?.heightOf?.(k)??m.ceiling
    let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'))
    for(let id of todo){
     let [x,z]=id.split(',').map(Number),w=1
-    while(todo.has(L.key(x+w,z))&&(roof||m.tiles[id]===m.tiles[L.key(x+w,z)]&&mood(id)===mood(L.key(x+w,z)))){todo.delete(L.key(x+w,z));w++}
+    while(todo.has(L.key(x+w,z))&&(roof?hk(id)===hk(L.key(x+w,z)):m.tiles[id]===m.tiles[L.key(x+w,z)]&&mood(id)===mood(L.key(x+w,z)))){todo.delete(L.key(x+w,z));w++}
     let shape='strip'+w
     if(!this.shapes[shape]){
      let g=this.shapes.cube.clone(),uv=g.attributes.uv
@@ -301,7 +302,7 @@ class Museum{
     }
     const shade={dark:[0x1a2430,0x241f1a,0x141c26],fantasy:[0x161a33,0x1d1a33,0x12142a]}[mood(id)]
     if(!roof)this.put(x+w/2,-.15,z+.5,w,.293,1,shade?shade[['stone','sand','slate'].indexOf(m.tiles[id])]:colors[m.tiles[id]],'tile',this.core,0,shape)
-    else this.put(x+w/2,m.ceiling+.04,z+.5,w,.076,1,0x202d3a,'tile',this.inner,0,shape)
+    else this.put(x+w/2,hk(id)+.04,z+.5,w,.076,1,0x202d3a,'tile',this.inner,0,shape)
    }
   }
   if(!ta.length)return
@@ -328,8 +329,11 @@ class Museum{
  walls(m){
   let wm=L.wallMap(m),H=m.ceiling,room=0
   this.wallBoxes=[]
+  // 壁の高さ：両側の部屋のうち、天井の高いほう
+  const hk=k=>this.rooms?.heightOf?.(k)??m.ceiling
   for(let o of wm.values()){
    let {type,d,x,z}=o,a=d==='h',cx=x+(a?.5:0),cz=z+(a?0:.5)
+   H=Math.max(...L.neighbors(d,x,z).filter(p=>L.at(m,...p)).map(p=>hk(L.key(...p))))
    let top=type==='door'?.66:type==='auto'?1.04:1.48
    let dx=a?.5:.163,dz=a?.163:.5
    this.wallBoxes.push({box:new T.Box3(V(cx-dx,-.08,cz-dz),V(cx+dx,top,cz+dz)),point:{x:cx,z:cz,wall:d}})
@@ -385,8 +389,9 @@ class Museum{
   }
  }
  lights(m){
-  const H=m.ceiling
-  let main=m.items.filter(i=>m.ceiling<8&&i.kind==='tank'&&i.w>=6).sort((a,b)=>b.w-a.w)[0]
+  let H=m.ceiling
+  const hk=k=>this.rooms?.heightOf?.(k)??m.ceiling
+  let main=m.items.filter(i=>m.ceiling<8&&!m.heights&&i.kind==='tank'&&i.w>=6).sort((a,b)=>b.w-a.w)[0]
   if(main&&H-main.h>=1){
    let line=main.z
    while(line>main.z-3&&!L.getEdge(m,'h',main.x+Math.floor(main.w/2),line))line--
@@ -397,6 +402,7 @@ class Museum{
   for(let id of L.floorKeys(m)){
    let [x,z]=id.split(',').map(Number)
    if((this.rooms?.moodOf(id)||'normal')!=='normal')continue
+   H=hk(id)
    if(H<8&&z%4===0){
     this.put(x+.5,H-.085,z+.5,1.005,.14,.2,0x121920,'steel',this.inner)
     this.put(x+.5,H-.158,z+.5,.993,.016,.056,0xecfbff,'lit',this.inner)

@@ -1,5 +1,5 @@
 
-const LIM=36
+const LIM=120
 // 建物の外：広場・浜辺・海。この範囲なら床がなくても歩ける（m.outdoor===false で閉じる）
 const OUT={x:150,zmin:-150,zmax:172}
 const outside=(m,x,z)=>m.outdoor!==false&&Math.abs(x)<OUT.x&&z>OUT.zmin&&z<OUT.zmax
@@ -42,9 +42,43 @@ function partition(m,d,x,z,n,style='wall'){
  for(let i=0;i<n;i++)m.walls[edge(d,x+(d==='h'?i:0),z+(d==='v'?i:0))]=style
 }
 const isWater=o=>o?.kind==='tank'||o?.kind==='pool'
+// 部屋ごとの天井高：m.heights{部屋の中のマス:高さ}。書いていない部屋は m.ceiling
+// 部屋の中に目印のマスを数m おきに置いておくので、そのマスまで部屋の中をたどれば分かる
+function ceilAt(m,x,z){
+ const k0=key(x,z)
+ if(!m.heights||!m.tiles[k0])return m.ceiling
+ if(m.heights[k0]!=null)return m.heights[k0]
+ const seen=new Set([k0]),q=[[x,z]]
+ for(let i=0;i<q.length&&i<20000;i++){
+  const [a,b]=q[i]
+  for(let [u,v,d,ex,ez] of [[a-1,b,'v',a,b],[a+1,b,'v',a+1,b],[a,b-1,'h',a,b],[a,b+1,'h',a,b+1]]){
+   const k=key(u,v)
+   if(seen.has(k)||!m.tiles[k]||getEdge(m,d,ex,ez))continue
+   if(m.heights[k]!=null)return m.heights[k]
+   seen.add(k);q.push([u,v])
+  }
+ }
+ return m.ceiling
+}
+const ceilFor=(m,o)=>ceilAt(m,o.x,o.z)
+// その部屋の天井高を決める：部屋の中に目印のマスを置く（前の目印は消す）
+function setRoomHeight(m,x,z,h){
+ m.heights||={}
+ const k0=key(x,z),seen=new Set([k0]),q=[[x,z]]
+ for(let i=0;i<q.length;i++){
+  const [a,b]=q[i]
+  for(let [u,v,d,ex,ez] of [[a-1,b,'v',a,b],[a+1,b,'v',a+1,b],[a,b-1,'h',a,b],[a,b+1,'h',a,b+1]]){
+   const k=key(u,v)
+   if(seen.has(k)||!m.tiles[k]||getEdge(m,d,ex,ez))continue
+   seen.add(k);q.push([u,v])
+  }
+ }
+ for(let [a,b] of q){const k=key(a,b);delete m.heights[k];if(h!==m.ceiling&&(k===k0||(((a%5)+5)%5===0&&((b%5)+5)%5===0)))m.heights[k]=h}
+ return q.map(([a,b])=>key(a,b))
+}
 function verify(m,o){
  if(!o||o.w<1||o.d<1)return '寸法を確認してください'
- if(o.h>m.ceiling-.29)return '建物の設定で天井を高くしてください'
+ if(o.h>ceilFor(m,o)-.29)return '建物の設定で天井を高くしてください'
  for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++){
   if(!at(m,x,z))return '床のある場所に置けます'
   if((x>o.x&&getEdge(m,'v',x,z))||(z>o.z&&getEdge(m,'h',x,z)))return '壁や出入口をまたいでいます'
@@ -232,11 +266,12 @@ function validateProject(m){
  if(!m||m.version!==1||typeof m.name!=='string'||!Array.isArray(m.items)||m.items.length>1000||!Number.isInteger(m.seed)||m.seed<1||!Number.isFinite(m.light)||m.light<.4||m.light>2||(!Number.isInteger(m.ceiling)||m.ceiling<4||m.ceiling>18)||!['navy','stone','oak'].includes(m.style)||!Array.isArray(m.spawn)||m.spawn.length!==2||!m.spawn.every(Number.isFinite))return false
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
+ if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
- if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=56&&o.d>=1&&o.d<=56&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<m.ceiling))return false
+ if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=80&&o.d>=1&&o.d<=80&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<Math.max(m.ceiling,...Object.values(m.heights||{}))))return false
  return m.items.every(o=>{
   if(o.kind==='plant'&&(![0,1,2,3].includes(o.level)||![0,1,2,3].includes(o.rot)||![0,50,75,100,120].includes(o.speed)||!Number.isFinite(o.dirt)||o.dirt<0||o.dirt>100))return false
   if(o.kind==='pool'&&(!Number.isFinite(o.depth)||o.depth<1||o.depth>18||!Number.isFinite(o.shelf)||o.shelf<0||o.shelf>40||o.w<4||o.d<4||![0,1,2,3,4].includes(o.profile)))return false
@@ -249,4 +284,4 @@ function validateProject(m){
  })
 }
 
-export {LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

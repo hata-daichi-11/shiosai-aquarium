@@ -145,7 +145,69 @@ export function simulate(m,hours){
   m.hours++;m.kwh+=net.energy
  }
 }
+// しおさい全館：中央の6部屋の館に、海獣ケア館（西）・海獣スタジアム（東）・大回遊ホール（北）・
+// ジンベエザメの大水槽ホール（北東）を廊下でつなぐ。南の出口から広場・浜辺・海へ出られる
+function campus(){
+ const m=L.blueprint('world')
+ const put=o=>L.part(m,o),add=(k,x,z,o={})=>put(L.newItem(k,x,z,o))
+ // 別の設計をずらして写す（水槽とろ過設備のつながりも写す）
+ const graft=(sub,dx,dz)=>{
+  const cells=[]
+  for(const [k,v] of Object.entries(sub.tiles)){const [x,z]=k.split(',').map(Number),n=L.key(x+dx,z+dz);m.tiles[n]=v;cells.push(n)}
+  for(const [k,v] of Object.entries(sub.walls)){const e=L.parseEdge(k);m.walls[L.edge(e.d,e.x+dx,e.z+dz)]=v}
+  const ids=new Map()
+  for(const o of sub.items){const c={...o,x:o.x+dx,z:o.z+dz};if(o.via)c.via=[o.via[0]+dx,o.via[1]+dz];ids.set(o.id,c);put(c)}
+  for(const c of ids.values())if(c.filter!=null)c.filter=ids.get(c.filter)?.id
+  return cells
+ }
+ // 部屋ごとの天井高
+ const raise=(cells,h)=>{const done=new Set();for(const k of cells){if(done.has(k))continue;const [x,z]=k.split(',').map(Number);for(const c of L.setRoomHeight(m,x,z,h))done.add(c)}}
+ // 廊下：建物とのつなぎ目は壁にし、両端だけ出入口にする
+ const corridor=(x,z,w,d,h,doors)=>{
+  const before=new Set(Object.keys(m.tiles)),cells=[]
+  L.rect(m,x,z,w,d,'stone')
+  for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++){
+   cells.push(L.key(a,b))
+   for(const [e,u,v] of L.sides(a,b)){
+    const other=L.neighbors(e,u,v).map(p=>L.key(...p)).find(k=>k!==L.key(a,b))
+    if(before.has(other)&&m.walls[L.edge(e,u,v)]!=='door')m.walls[L.edge(e,u,v)]='wall'
+   }
+  }
+  for(const [e,u,v,n] of doors)L.partition(m,e,u,v,n,'door')
+  raise(cells,h)
+ }
+ m.wing='campus'
+ // 海獣ケア館（西・天窓）と海獣スタジアム（東）：南の出入口から浜辺へも出られる
+ raise(graft(design('rescue'),-73,0),10)
+ raise(graft(design('arena'),80,0),14)
+ // 大回遊ホール（北・天井高 18 m）
+ raise(graft(design('abyss'),0,-77),18)
+ // ジンベエザメの大水槽ホール（北東・天井高 16 m）：幅 72 m・高さ 15.6 m の水槽が北の壁一面
+ const X=38,Z=-100
+ L.rect(m,X,Z,80,56,'slate');L.rect(m,X+2,Z+18,76,36,'stone')
+ const mega=add('tank',X+4,Z+1,{w:72,d:14,h:15.6,tone:2,fish:'whaleshark'})
+ for(const x of [X+7,X+35,X+63])add('stand',x,Z+38)
+ for(const x of [X+18,X+30,X+48,X+60])add('bench',x,Z+30)
+ for(const [x,z] of [[X+2,Z+52],[X+77,Z+52],[X+2,Z+20],[X+77,Z+20]])add('tree',x,z)
+ add('sign',X+33,Z+50);add('sign',X+46,Z+50)
+ raise(Object.keys(m.tiles).filter(k=>{const [x,z]=k.split(',').map(Number);return x>=X&&z>=Z&&z<Z+56}),16)
+ // ろ過の機械室：大水槽の水をまわす大水量プラント。スタジアムへ向かう廊下から中が見える
+ L.rect(m,93,-42,11,17,'slate')
+ const p1=put(plant(3,94,-41)),p2=put(plant(3,94,-31))
+ mega.filter=p1.id
+ // 廊下
+ L.partition(m,'v',34,3,4,'door');L.partition(m,'v',-34,3,4,'door');L.partition(m,'h',-3,-36,6,'door')
+ corridor(34,3,16,4,4,[['v',50,3,4]])                       // 中央の館 → 海獣スタジアム
+ corridor(-50,3,16,4,4,[['v',-50,3,4]])                     // 中央の館 → 海獣ケア館
+ corridor(-3,-46,6,10,5,[])                                 // 中央の館（川と湖の部屋）→ 大回遊ホール
+ corridor(34,-74,4,4,5,[['v',34,-74,4],['v',38,-74,4]])     // 大回遊ホール → 大水槽ホール
+ corridor(104,-44,4,21,5,[['h',104,-44,4],['h',104,-23,4],['v',104,-40,2],['v',104,-31,2]]) // 大水槽ホール → 機械室の前 → スタジアム
+ m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun'}
+ m.name='しおさい水族館'
+ return m
+}
 export function design(kind){
+ if(kind==='world')return campus()
  if(!['arena','abyss','rescue','atrium'].includes(kind))return L.blueprint(kind)
  const m=L.blueprint('land'),put=o=>L.part(m,o)
  m.wing=kind;m.ceiling=kind==='rescue'?10:kind==='abyss'?18:14

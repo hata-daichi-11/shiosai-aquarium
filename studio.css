@@ -237,3 +237,97 @@ p{font-size:14px;line-height:1.68;color:#b5ccd8;margin:11px 0 2px}hr{border:0;bo
  .touch #turnPhone{display:grid;position:fixed;inset:0;z-index:50;background:#071927f2;place-items:center;color:#e6f6ff;font-size:18px;font-weight:650;text-align:center;padding:30px}
 }
 .touch.sheet #actions{left:8px;transform:none;max-width:calc(100% - 330px)}
+
+/* ================================================================
+   Apple 風の見た目（ダークモード）
+   システムフォント・すりガラスの面・角丸・システムブルー。配置はそのまま
+   ================================================================ */
+:root{
+ --accent:#0a84ff;--tint:#0a84ff;--label:#f5f5f7;--label2:rgba(235,235,245,.62);--label3:rgba(235,235,245,.32);
+ --fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.16);--sep:rgba(84,84,88,.6);--line:rgba(255,255,255,.1);
+ --mat:rgba(28,28,30,.66);--matStrong:rgba(28,28,30,.86);--radius:14px
+}
+body{background:#000;color:var(--label);font:500 15px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;letter-spacing:0;-webkit-font-smoothing:antialiased}
+button:hover:not(:disabled){background-color:rgba(255,255,255,.08);color:inherit}
+button:active:not(:disabled){scale:.97;opacity:.85}
+button:focus-visible,input:focus-visible{outline:3px solid rgba(10,132,255,.55);outline-offset:2px}
+svg[stroke-width]{stroke-width:1.6}
+/* すりガラス */
+.glass,#tip,#notice,#touchPad,#actions{background:var(--mat)!important;border:.5px solid rgba(255,255,255,.12)!important;box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 .5px rgba(255,255,255,.06)!important;-webkit-backdrop-filter:saturate(180%) blur(28px);backdrop-filter:saturate(180%) blur(28px)}
+/* 上のバー */
+header{background:rgba(22,22,24,.72);border-bottom:.5px solid rgba(255,255,255,.1);box-shadow:none;-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+.brand{gap:10px}.brand img{width:34px;filter:saturate(.9)}
+.brand b{font:600 17px/1.25 inherit;font-family:inherit;letter-spacing:-.01em}
+.brand small{font:500 10px/1.4 inherit;font-family:inherit;letter-spacing:.08em;color:var(--label2)}
+.ib{border-radius:50%;color:var(--label)}
+.tools .ib{color:var(--tint)}
+.split{background:var(--sep)}
+.autosave{color:var(--label2)}.autosave svg{color:#30d158}
+/* 切り替え（セグメンテッドコントロール） */
+.viewMode{background:var(--fill);border:0;border-radius:10px;padding:2px;gap:0}
+.viewMode button{height:32px;width:112px;border-radius:8px;font-weight:600;font-size:14px;color:var(--label)}
+.viewMode .active,.viewMode .active:hover{background:#636366;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.24),0 .5px rgba(255,255,255,.12) inset}
+/* ボタン */
+.btn{background:var(--fill);border:0;border-radius:10px;font-weight:600;color:var(--label);min-height:38px}
+.btn:hover:not(:disabled){background:rgba(118,118,128,.34)}
+.btn.primary,.active.primary,.btn.primary:hover:not(:disabled){background:var(--tint);color:#fff;box-shadow:none}
+.btn.on,.ib.on,.stat.on{color:var(--tint);background:rgba(10,132,255,.18);border:0}
+.btn.danger,.caution,.btn.warn{color:#ff453a}
+.bigPlans .btn{background:linear-gradient(135deg,rgba(10,132,255,.28),rgba(94,92,230,.22));border:0}
+/* 道具の列（Dock） */
+#dock{border-radius:24px;padding:6px;gap:2px}
+#dock button{border-radius:16px;color:var(--label2);font-weight:500;font-size:12px}
+#dock button svg{color:var(--label)}
+#dock button:hover{color:var(--label);background:rgba(255,255,255,.08)}
+#dock .active,#dock .active:hover{background:rgba(10,132,255,.22);color:var(--tint);box-shadow:none}
+#dock .active svg{color:var(--tint)}
+#dock button[data-do="tool:erase"],#dock button[data-do="tool:erase"] svg{color:#ff453a}
+#dock button[data-do="tool:erase"].active{background:rgba(255,69,58,.2);color:#ff453a}
+/* 数字の札 */
+#stats{border-radius:var(--radius)}
+.stat{color:var(--label2)}.stat svg{color:var(--label2)}.stat b,.stat em{color:var(--label)}
+.stat.good,.stat.good svg{color:#30d158}.stat.bad,.stat.bad svg{color:#ff9f0a}
+/* 右の設定パネル（インスペクタ） */
+#inspector,#peek,#service{border-radius:18px}
+.head h2{font-weight:700;letter-spacing:-.01em}.head h2 svg{color:var(--tint)}
+.head .ib{background:var(--fill);color:var(--label2)}
+label,.label{color:var(--label2);font-size:13px;font-weight:500}
+.label{text-transform:none}
+p{color:var(--label2)}hr{border-top:.5px solid var(--sep)}
+input[type=text]{background:var(--fill2);border:0;border-radius:10px}
+input[type=range],input[type=checkbox]{accent-color:var(--tint)}
+.grid button small{color:var(--label2)}
+.dimension{border-bottom:.5px solid var(--sep)}.dimension span{color:var(--label2)}.dimension .ib{background:var(--fill);border-radius:8px;color:var(--tint)}
+.metric{background:var(--fill2);border-radius:12px}
+.metric span,.key,.caption,.simtime span{color:var(--label2)}.metric small{color:var(--label3)}
+.readline,.simtime{color:#64d2ff}
+#inspector .tankLink,#peek .tankLink{color:var(--tint);text-decoration:none}
+.swatch.on{outline:2px solid var(--tint)}
+#inspector,#peek,#dialog{scrollbar-width:none}
+/* お知らせ・ヒント */
+#notice{border-radius:14px;color:var(--label)}
+#notice.warn{color:#ffd60a}
+#tip{color:var(--label2);border-radius:20px}
+/* ダイアログ */
+#modal{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#dialog{border-radius:22px;background:var(--matStrong)!important}
+#dialog .head h2{font-size:22px}
+/* 読み込み中 */
+#loader{background:#000}
+#loader b{font:600 24px/1.3 inherit;font-family:inherit;letter-spacing:-.01em}
+#loader small{color:var(--label2)}
+/* 歩くとき */
+#radar div{color:var(--label2);font-size:12px}
+#touchPad b{background:rgba(255,255,255,.92);border:0;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#touchPad.run b{background:#ffd60a}
+.touch.walking #jump{color:var(--label);font-weight:600}
+#jump:active{background:rgba(10,132,255,.35)!important}
+#cross::before,#cross::after{background:rgba(255,255,255,.85);box-shadow:0 0 2px rgba(0,0,0,.5)}
+#steps{color:var(--label2)}
+.compass{background:var(--mat)}
+#readout .quickhall{color:var(--tint)}
+/* 地図の札 */
+#labels>div{font:600 11px/1.2 -apple-system,system-ui,sans-serif;background:rgba(28,28,30,.8);color:var(--label);border:.5px solid rgba(255,255,255,.18);border-radius:7px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#labels .pump{background:rgba(255,159,10,.85);color:#000;border:0}
+#labels .idle{color:#ff9f0a}
+.touch #turnPhone{background:#000!important;color:var(--label)}

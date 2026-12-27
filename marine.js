@@ -291,12 +291,13 @@ function panorama(){
  return basic(c)
 }
 export function hall(s,m){
- const Ht=m.ceiling
- if(Ht<8)return
+ let Ht=m.ceiling
+ // 部屋ごとの天井高：8 m 以上の部屋だけ、屋根の骨組みを渡す
+ const hOf=(x,z)=>L.at(m,x,z)?(s.rooms?.heightOf?.(L.key(x,z))??m.ceiling):0
  const {l,r,t,b}=L.floorBounds(m),front=m.wing==='arena'?-15:m.wing==='rescue'?-10:m.wing==='abyss'?-22:t
  const ww=Math.min(42,(r-l)*.64),c=Math.floor((l+r)/2)
  const beam=(x,y,z,w,h,d,col,mat='steel',rz=0)=>s.put(x,y,z,w,h,d,col,mat,s.inner,0,'cube',0,rz)
- let good=true
+ let good=Ht>=8&&['arena','rescue','abyss','atrium'].includes(m.wing)
  for(let x=Math.floor(c-ww*.5);x<c+ww*.5;x++){
   let k=L.getEdge(m,'h',x,front)
   if(!k||k==='door')good=false
@@ -315,9 +316,10 @@ export function hall(s,m){
  // Roof trusses follow the continuous runs of occupied floor.
  for(let z=t+3;z<b;z+=6){
   for(let x=l;x<r;){
-   if(!L.at(m,x,z)){x++;continue}
+   Ht=hOf(x,z)
+   if(Ht<8){x++;continue}
    let start=x
-   while(x<r&&L.at(m,x,z))x++
+   while(x<r&&hOf(x,z)===Ht)x++
    let span=x-start,mid=start+span/2
    for(let y of [Ht-.3,Ht-1.22])beam(mid,y,z,span,.16,.22,0x536571)
    for(let u=start;u<x;u+=2){

@@ -35,9 +35,13 @@ export function roomsOf(m) {
     list.push(room)
   }
   if (m.moods) for (const [k, v] of Object.entries(m.moods)) { const i = id.get(k); if (i != null && MOODS[v]) list[i].mood = v }
+  // 部屋ごとの天井高（m.heights の目印のマス）
+  for (const r of list) r.h = m.ceiling
+  if (m.heights) for (const [k, v] of Object.entries(m.heights)) { const i = id.get(k); if (i != null) list[i].h = v }
   const moodOf = k => { const i = id.get(k); return i == null ? null : list[i].mood }
+  const heightOf = k => { const i = id.get(k); return i == null ? m.ceiling : list[i].h }
   return {
-    id, list, moodOf,
+    id, list, moodOf, heightOf,
     at: (x, z) => { const i = id.get(L.key(Math.floor(x), Math.floor(z))); return i == null ? null : list[i] },
     // 壁の色：両側の部屋のうち、暗いほうに合わせる
     wallMood(d, x, z) {
@@ -263,6 +267,7 @@ function moodMaterials() {
   return { led, floorGlow }
 }
 
+const MASK = 256   // 天窓の位置の表：館の中心から ±128 m
 function sunMaterials(mask, H) {
   const common = {
     uMask: { value: mask }, uS: { value: SUN }, uH: { value: H }, uTime: TIME, uCol: { value: new T.Color('#ffe2b0') }
@@ -270,7 +275,7 @@ function sunMaterials(mask, H) {
   const LIT = `uniform sampler2D uMask; uniform vec3 uS; uniform float uH, uTime; uniform vec3 uCol;
     float lit(vec3 p){
       vec3 c = p + uS * ((uH - p.y) / uS.y);
-      float m = texture2D(uMask, (c.xz + 40.0) / 80.0).r;
+      float m = texture2D(uMask, (c.xz + ${(MASK / 2).toFixed(1)}) / ${MASK.toFixed(1)}).r;
       vec2 f = fract(c.xz * .5);
       float mull = smoothstep(.0, .05, f.x) * smoothstep(.0, .05, 1.0 - f.x) * smoothstep(.0, .05, f.y) * smoothstep(.0, .05, 1.0 - f.y);
       return m * mull;
@@ -311,13 +316,13 @@ function instanced(geo, mat, list, group) {
 }
 
 function decorateRooms(s, m) {
-  const H = m.ceiling, R = s.rooms, g = new T.Group(); g.name = 'room-moods'
+  const R = s.rooms, g = new T.Group(); g.name = 'room-moods'; let H = m.ceiling
   const cube = new T.BoxGeometry(1, 1, 1), sheet = new T.PlaneGeometry(1, 1)
   const steel = new T.MeshStandardMaterial({ color: 0x2a343c, roughness: .5, metalness: .5 })
   const glass = new T.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: .07, side: T.DoubleSide, depthWrite: false })
   const blue = new T.MeshBasicMaterial({ color: 0x3a8cff })
   const mm = moodMaterials()
-  const mask = new Uint8Array(80 * 80); let anySun = false
+  const mask = new Uint8Array(MASK * MASK); let anySun = false
   const mull = [], panes = [], leds = [], strips = [], glowCells = [], dots = [], pools = []
   // 部屋の内側から見た壁：その壁に面したマスの側
   const inward = (d, x, z, cell) => {
@@ -326,11 +331,12 @@ function decorateRooms(s, m) {
   }
   for (const [k, room] of R.list.entries()) {
     if (room.mood === 'normal') continue
+    H = room.h
     const set = new Set(room.cells), walls = []
     for (const c of room.cells) {
       const [x, z] = c.split(',').map(Number)
       if (room.mood === 'sun') {
-        anySun = true; if (Math.abs(x) < 40 && Math.abs(z) < 40) mask[(z + 40) * 80 + (x + 40)] = 255
+        anySun = true; if (Math.abs(x) < MASK / 2 && Math.abs(z) < MASK / 2) mask[(z + MASK / 2) * MASK + (x + MASK / 2)] = 255
         panes.push([x + .5, H + .02, z + .5, 1, 1, 1])
         if (x % 2 === 0) mull.push([x, H, z + .5, .1, .16, 1])
         if (z % 2 === 0) mull.push([x + .5, H, z, 1, .16, .1])
@@ -387,10 +393,10 @@ function decorateRooms(s, m) {
   const gl = instanced(sheet, mm.floorGlow, glowCells, g)
   if (gl) { const o = new T.Object3D(); glowCells.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.set(-Math.PI / 2, 0, 0); o.updateMatrix(); gl.setMatrixAt(i, o.matrix) }) }
   if (anySun) {
-    const tex = new T.DataTexture(mask, 80, 80, T.RedFormat); tex.needsUpdate = true; tex.magFilter = T.NearestFilter
-    const sm = sunMaterials(tex, H)
+    const tex = new T.DataTexture(mask, MASK, MASK, T.RedFormat); tex.needsUpdate = true; tex.magFilter = T.NearestFilter
     for (const room of R.list) {
       if (room.mood !== 'sun' || !room.box) continue
+      const H = room.h, sm = sunMaterials(tex, H)
       const [x0, z0, x1, z1] = room.box
       const bm = sm.beams.clone(); bm.uniforms = { ...sm.beams.uniforms, uMin: { value: V(x0 + .02, .02, z0 + .02) }, uMax: { value: V(x1 - .02, H - .05, z1 - .02) } }
       const b = new T.Mesh(cube, bm); b.scale.set(x1 - x0 - .04, H - .07, z1 - z0 - .04); b.position.set((x0 + x1) / 2, (H - .03) / 2, (z0 + z1) / 2); b.renderOrder = 6; g.add(b)

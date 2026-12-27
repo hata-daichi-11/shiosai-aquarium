@@ -76,3 +76,10 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 流木（枯れたアロエの枝） | Greg Zaal、Jenelle van Heerden（Poly Haven） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
+
+## しおさい全館（廊下でつないだ館）
+
+- 中央の6部屋の館に、海獣ケア館（西・天窓）、海獣スタジアム（東）、大回遊ホール（北・天井高 18 m）、ジンベエザメの大水槽ホール（北東・天井高 16 m、幅 72 m × 高さ 15.6 m の水槽）を廊下でつないだ。スタジアムへ向かう廊下の横に、ろ過の機械室がある
+- 部屋ごとに天井高を決められる（`m.heights`：部屋の中の目印のマスと高さ。layout.js の `setRoomHeight` / `ceilAt`）
+- ジンベエザメとナンヨウマンタは実物スキャンが見つからないため、3D水槽ページのコードで作った形（tank/species.js）を使う
+- 見た目は Apple 風（studio.css の最後のまとまり）

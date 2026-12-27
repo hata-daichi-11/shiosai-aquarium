@@ -29,7 +29,9 @@ const info=s=>`<p>${s}</p>`
 const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
 const row=(...list)=>`<div class="row">${list.join('')}</div>`
 function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
-try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d))m=d}catch{}
+try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
+// 廊下でつないだ全館を一度だけ開く。それまでの設計は「直前の設計を開く」で戻せる
+try{localStorage.setItem(slot+'.campus','1')}catch{}
 function save(){
  try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
  catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}
@@ -79,7 +81,7 @@ function dimension(o,k,n,min,max,unit='m',step=1){
 }
 function tankPanel(o){
  let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
- return choices+dimension(o,'w','幅',1,56)+dimension(o,'d','奥行き',1,56)+dimension(o,'h','高さ',.8,m.ceiling-.3,'m',.1)+`
+ return choices+dimension(o,'w','幅',1,80)+dimension(o,'d','奥行き',1,80)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
  <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.themes].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
 }
 function inspector(){
@@ -298,7 +300,7 @@ function applyAt(a,p,id,wasDragged){
   return
  }
  let q=areaRect(a,p)
- if(Math.max(Math.abs(q.x),Math.abs(q.z),Math.abs(q.x+q.w),Math.abs(q.z+q.d))>L.LIM){note('敷地の上限は72 × 72 mです',true);return}
+ if(Math.max(Math.abs(q.x),Math.abs(q.z),Math.abs(q.x+q.w),Math.abs(q.z+q.d))>L.LIM){note(`敷地の上限は${L.LIM*2} × ${L.LIM*2} mです`,true);return}
  change(d=>{
   if(tool==='floor')L.rect(d,q.x,q.z,q.w,q.d,floor)
   else if(tool==='erase'){
@@ -339,7 +341,7 @@ function showMenu(page='menu'){
  }else{
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
   text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
-  text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','6 部屋・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
+  text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','5 棟を廊下でつなぐ・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
  }
  $('#dialog').innerHTML=text
