@@ -405,7 +405,18 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 /* ---------- 水槽ひとつ分 ---------- */
-export function makeTank(o, theme) {
+// 大水槽の奥：館の壁が透けて黒く見えないよう、深い海の青のグラデーションを貼る
+let DEEP = null
+function deepTex() {
+  if (DEEP) return DEEP
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256
+  const g = c.getContext('2d'), r = g.createLinearGradient(0, 0, 0, 256)
+  r.addColorStop(0, '#3fa6e0'); r.addColorStop(.35, '#1a6fb0'); r.addColorStop(1, '#06294d')
+  g.fillStyle = r; g.fillRect(0, 0, 4, 256)
+  DEEP = new T.CanvasTexture(c); DEEP.colorSpace = T.SRGBColorSpace
+  return DEEP
+}
+export function makeTank(o, theme, opt = {}) {
   const f = Math.min(.49, o.h * .28)
   // 水の入っている範囲：ガラスの内側、底の砂利の上から水面まで
   const wbox = { min: new T.Vector3(o.x + .075, f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, o.h - .13, o.z + o.d - .075) }
@@ -420,6 +431,30 @@ export function makeTank(o, theme) {
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   const floor = sandFloor(wbox, theme, U, o.id * 31 + 7)
   grp.add(v1, v2, surf, floor)
+  // 外洋の大水槽：澄んだ明るい青、奥と左右の青い背景、水面の上の照明
+  const ocean = theme === 'whaleshark' || theme === 'kuroshio'
+  if (ocean) {
+    const big = theme === 'whaleshark' || o.h >= 6
+    U.uAbs.value.set(.24, .05, .028); U.uScat.value.set(big ? '#0b4f86' : '#08406c'); U.uScatTop.value.set(big ? '#3aa6e6' : '#2a8fcc')
+    U.uVolI.value = big ? .55 : .45; U.uCaus.value = 1.4
+    const mat = new T.MeshBasicMaterial({ map: deepTex(), toneMapped: false, fog: false })
+    const H = size.y, back = { n: 'n', s: 's', e: 'e', w: 'w' }[opt.back] || 'n'
+    const sides = back === 'n' || back === 's' ? [back, 'e', 'w'] : [back, 'n', 's']
+    for (const sd of sides) {
+      const along = sd === 'n' || sd === 's', w = along ? size.x : size.z
+      const pl = new T.Mesh(new T.PlaneGeometry(w, H), mat)
+      const e = .3
+      if (sd === 'n') { pl.position.set(mid.x, mid.y, wbox.min.z + e) }
+      if (sd === 's') { pl.position.set(mid.x, mid.y, wbox.max.z - e); pl.rotation.y = Math.PI }
+      if (sd === 'w') { pl.position.set(wbox.min.x + e, mid.y, mid.z); pl.rotation.y = Math.PI / 2 }
+      if (sd === 'e') { pl.position.set(wbox.max.x - e, mid.y, mid.z); pl.rotation.y = -Math.PI / 2 }
+      if (sd !== back) pl.scale.x = .999
+      pl.renderOrder = .5; grp.add(pl)
+    }
+    // 水面の上の照明（天井の梁を隠し、上から明るく照らす）
+    const lamp = new T.Mesh(new T.PlaneGeometry(size.x, size.z), new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.3, 1.45), toneMapped: false, fog: false }))
+    lamp.rotation.x = Math.PI / 2; lamp.position.set(mid.x, o.h + .12, mid.z); grp.add(lamp)
+  }
   let alive = true
   decorate(grp, wbox, theme, U, floor, o.id, () => alive)
   return {
@@ -578,6 +613,25 @@ export function makeTunnel(t, theme, side) {
   grp.add(endWalls)
   const walls = new T.Mesh(mergeAny(geos), wall); walls.castShadow = true; walls.receiveShadow = true
   grp.add(walls)
+  // 水の内側の四方に深い青の背景（館の壁が透けて縞や黒い箱に見えないように）。端の面には管の形の穴
+  {
+    const deep = new T.MeshBasicMaterial({ map: deepTex(), toneMapped: false, fog: false, side: T.DoubleSide }), bg = [], IN = .3
+    for (const sgn of [-1, 1]) {
+      const g = new T.PlaneGeometry(a1 - a0, H); if (along) g.translate((a0 + a1) / 2, H / 2, cu + sgn * (side - IN)); else { g.rotateY(Math.PI / 2); g.translate(cu + sgn * (side - IN), H / 2, (a0 + a1) / 2) }
+      bg.push(g)
+    }
+    const s2 = new T.Shape(); s2.moveTo(-side, 0); s2.lineTo(side, 0); s2.lineTo(side, H); s2.lineTo(-side, H); s2.closePath()
+    const h2 = new T.Path(), r2 = TUBE_R + .12
+    h2.moveTo(r2, 0); h2.lineTo(r2, TUBE_CY); h2.absarc(0, TUBE_CY, r2, 0, Math.PI, false); h2.lineTo(-r2, 0); h2.closePath(); s2.holes.push(h2)
+    for (const at of [a0 + IN, a1 - IN]) {
+      const g = new T.ShapeGeometry(s2, 40)
+      // 背景の色は高さで決まるので、形の高さを uv にする
+      const p = g.attributes.position, uv = g.attributes.uv
+      for (let i = 0; i < p.count; i++) uv.setXY(i, .5, p.getY(i) / H)
+      g.applyMatrix4(new T.Matrix4().makeTranslation(along ? at : cu, 0, along ? cu : at).multiply(basis)); bg.push(g)
+    }
+    for (const g of bg) { const m = new T.Mesh(g, deep); m.renderOrder = .5; grp.add(m) }
+  }
   // アクリルの管・継ぎ目の金具・足もとの明かり
   const tubeBasis = along ? new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)) : new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0))
   const at = new T.Matrix4().makeTranslation(along ? (a0 + a1) / 2 - END / 2 + END / 2 : cu, TUBE_CY, along ? cu : (a0 + a1) / 2)

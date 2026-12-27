@@ -244,6 +244,9 @@ function campus(){
  const galleries=[{x:-18,z:-65,w:36,d:6,depth:6,stair:{side:'e',len:9},win:'n'},{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
  for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
  m.galleries=galleries
+ // 観覧室の真上（階段の吹き抜け）を横切るしきりは取り除く
+ for(const g of galleries)for(const e of Object.keys(m.walls)){const [d,u,v]=e.split(','),x=+u,z=+v
+  if(d==='v'&&x>g.x&&x<g.x+g.w&&z>=g.z&&z<g.z+g.d||d==='h'&&z>g.z&&z<g.z+g.d&&x>=g.x&&x<g.x+g.w)delete m.walls[e]}
  // クラゲの部屋（円形の部屋の西）：暗い部屋に、黒い柱を囲む円柱水槽と、宙に浮かぶ光の玉
  {const x=-124,z=-84,cells=[]
   L.rect(m,x,z,28,28,'slate')
@@ -286,6 +289,8 @@ function campus(){
   L.partition(m,'h',-111,-56,3,'door')
   L.partition(m,'v',166,-8,4,'door')
   L.partition(m,'v',110,-128,4,'door')
+  // 外へ出る出口を増やす（大きな展示室から、館と館のあいだの屋外へ）
+  for(const [d,u,v,n] of [['v',-18,-21,3],['v',18,-21,3],['h',-25,-46,4],['h',21,-46,4],['v',118,-62,4],['h',62,-44,4],['v',-50,-9,3],['v',110,10,4]])L.partition(m,d,u,v,n,'door')
   // 正面入口（いちばん最初の出入口）は変えない
   const w={};for(const k of keep)w[k]=m.walls[k];for(const k in m.walls)if(!(k in w))w[k]=m.walls[k];m.walls=w}
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
