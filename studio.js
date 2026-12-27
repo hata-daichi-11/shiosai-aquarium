@@ -31,9 +31,9 @@ const info=s=>`<p>${s}</p>`
 const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
 const row=(...list)=>`<div class="row">${list.join('')}</div>`
 function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
-try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus4'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
+try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus5'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
 // 廊下でつないだ全館を一度だけ開く。それまでの設計は「直前の設計を開く」で戻せる
-try{localStorage.setItem(slot+'.campus4','1')}catch{}
+try{localStorage.setItem(slot+'.campus5','1')}catch{}
 function save(){
  try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
  catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}
@@ -353,7 +353,7 @@ function showMenu(page='menu'){
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
   {const t=touchUI?'指':'マウス',up=(touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く',right=(touchUI?!lookFlipX:lookFlipX)?'右を向く':'左を向く'
    text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+t+'を上に動かすと'+up+'</small>','rotate','',false)+button('lookflipx',(lookFlipX?'視点の左右：反転中':'視点の左右：標準')+'<small>'+t+'を右に動かすと'+right+'</small>','rotate','',false)}
-  text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m'],['bluewhale','シロナガスクジラ館','200 m プール・地下観覧室']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
+  text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
   text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','5 棟を廊下でつなぐ・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
  }

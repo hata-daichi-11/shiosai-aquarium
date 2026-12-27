@@ -227,12 +227,36 @@ function campus(){
   if(at([-93,-7]))o.fish='seal';else if(at([-69,-7]))o.fish='walrus';else if(at([-93,7]))o.fish='penguin';else if(at([-63,7]))o.fish='seal'
   else if(at([64,-11]))o.fish='dolphin';else if(at([52,-10]))o.fish='seal';else if(at([100,-10]))o.fish='penguin';else if(at([-24,-93]))o.fish='orca'
  }
+ // 生き物ごとに場所を分ける（1つのエリアに1種類）
+ const poolAt=(x,z)=>m.items.find(o=>o.kind==='pool'&&o.x===x&&o.z===z)
+ const drop=o=>{if(o)m.items=m.items.filter(v=>v!==o)}
+ // 海獣ケア館：シロイルカ（地下の観覧室から窓ごしに見る）、セイウチ、ラッコ、アザラシ
+ Object.assign(poolAt(-93,-7),{fish:'beluga',depth:6,shelf:0})
+ Object.assign(poolAt(-93,7),{fish:'otter',shelf:30})
+ // 屋外デッキ（西）：ペンギンだけの広い岩場
+ drop(poolAt(-68,20));Object.assign(poolAt(-94,20),{w:28,shelf:40})
+ // 海獣スタジアム（屋内）：アシカのショー。裏の小プールもアシカ、ペンギンは屋外へ移す
+ Object.assign(poolAt(64,-11),{fish:'sealion',depth:5});Object.assign(poolAt(52,-10),{fish:'sealion'});drop(poolAt(100,-10))
+ // 屋外デッキ（東）：イルカだけの長いプール
+ drop(poolAt(86,26));Object.assign(poolAt(55,26),{w:49,d:8,depth:5,fish:'dolphin'})
+ // 地下の観覧室：シャチ（大回遊ホールの南の岸から下りる）、シロイルカ
+ const galleries=[{x:-18,z:-65,w:36,d:6,depth:6,stair:{side:'e',len:9},win:'n'},{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
+ for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
+ m.galleries=galleries
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
  corridor(-76,-59,5,41,8,[['h',-76,-18,5]])                    // ケア館 → 円形の部屋（長さ 41 m）
  corridor(-88,-81,30,22,8,[['h',-76,-59,5]])                   // 円形の部屋
  corridor(-58,-64,24,5,8,[['v',-58,-64,5],['v',-34,-64,5]])    // 円形の部屋 → 大回遊ホール（長さ 24 m）
  m.tunnels=[{x:-76,z:-59,w:5,d:41},{x:-58,z:-64,w:24,d:5,fish:'tunnelreef'}]
- add('tank',-86,-80,{w:26,d:3,h:5.2,tone:0,fish:'reef'})
+ // 円形の部屋の北の壁：サンゴの水槽を2つに分け、あいだにシロナガスクジラ館への出入口
+ add('tank',-86,-80,{w:9,d:3,h:5.2,tone:0,fish:'reef'});add('tank',-71,-80,{w:11,d:3,h:5.2,tone:0,fish:'reef'})
+ // シロナガスクジラ館（いちばん北）：長さ 200 m・水深 20 m のプール。南の岸の階段から地下の観覧室へ下りる
+ {const sub=build('bluewhale'),dz=-144,gs=sub.galleries
+  for(const k of Object.keys(sub.walls))if(sub.walls[k]==='door')delete sub.walls[k]     // 単独の施設用の入口は使わない
+  raise(graft(sub,0,dz),16)
+  m.galleries=[...(m.galleries||[]),...gs.map(g=>({...g,z:g.z+dz}))]
+  m.moods={...m.moods,[L.key(0,-124)]:'dark'}
+  corridor(-76,-112,5,31,8,[['h',-76,-81,4],['h',-76,-112,5]])}
  for(const x of [-82,-68])add('bench',x,-67)
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
  m.name='しおさい水族館'
