@@ -243,7 +243,13 @@ function campus(){
  // 屋外デッキ（東）：イルカだけの長いプール
  drop(poolAt(86,26));Object.assign(poolAt(55,26),{w:49,d:8,depth:5,fish:'dolphin'})
  // 地下の観覧室：シャチ（大回遊ホールの南の岸から下りる）、シロイルカ
- const galleries=[{x:-18,z:-65,w:36,d:6,depth:6,stair:{side:'e',len:9},win:'n'},{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
+ // シャチのスタジアム（大回遊ホール）：空の下の直径 36 m・水深 10 m の円いプールを、8段の階段席がぐるりと囲む
+ {const o=poolAt(-24,-93);if(o)Object.assign(o,{x:-18,z:-92,w:36,d:36,depth:10,round:1,shelf:0,show:1,fish:'orca'})
+  for(const id of [83,84,85,86,87,88,93,94,95,96,97,98])drop(m.items.find(v=>v.id===id))
+  const gaps=[[-.13,.13],[1.44,1.7],[2.99,3.1416],[-3.1416,-2.99],[-1.7,-1.44],[.66,.8],[2.34,2.48],[-.8,-.66],[-2.48,-2.34]]
+  m.features=[...(m.features||[]),{type:'show',plain:1,x:-34,z:-99,w:68,d:53,h:18,rows:8,seatRing:[0,-74,19.6,25.5],gaps,screen:[0,-98.2,16,5,4.2]}]
+  m.moods={...m.moods,[L.key(0,-60)]:'open'}}
+ const galleries=[{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
  for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
  m.galleries=galleries
  // 観覧室の真上（階段の吹き抜け）を横切るしきりは取り除く

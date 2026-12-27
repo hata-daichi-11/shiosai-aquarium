@@ -307,9 +307,23 @@ const STRIP_F = `uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; ${H
   void main(){ float t = uTime; vec3 c = mix(hue(.55 + .12 * sin(t * .13)), hue(vUv.x * 2.0 + t * .09), smoothstep(-.2, .2, sin(t * .21))); gl_FragColor = vec4(c * .9, 1.0); }`
 const STRIP_V = `attribute float aX; varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = vec2(aX, 0.0); vN = normal; vV = vec3(0.0, 0.0, 1.0); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`
 
+// スタジアムの大きな画面：黒い枠の中に、海とシャチの名前（文字は館の中の札と同じ書き方）
+function stadiumScreen(f, add) {
+  const [x, z, w, h, y] = f.screen
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d')
+  const gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, '#0a3a66'); gr.addColorStop(.6, '#0b6aa6'); gr.addColorStop(1, '#0c86b8')
+  g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height)
+  for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(255,255,255,${.04 + .05 * Math.random()})`; g.lineWidth = 2 + Math.random() * 6; g.beginPath(); const yy = c.height * (.15 + .7 * Math.random()); g.moveTo(0, yy); g.bezierCurveTo(c.width * .3, yy - 30, c.width * .6, yy + 30, c.width, yy); g.stroke() }
+  g.fillStyle = '#ffffff'; g.font = `700 ${c.height * .2 | 0}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText('ORCA STADIUM', c.width / 2, c.height * .46)
+  g.font = `500 ${c.height * .11 | 0}px system-ui, sans-serif`; g.fillText('シャチのスタジアム', c.width / 2, c.height * .7)
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace
+  const scr = add(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(x, y + h / 2, z)
+  const frame = new T.BoxGeometry(w + .6, h + .6, .4); frame.translate(x, y + h / 2, z - .25); add(frame, darkMetal())
+  for (const s of [-1, 1]) { const leg = new T.BoxGeometry(.5, y, .5); leg.translate(x + s * w * .35, y / 2, z - .25); add(leg, darkMetal()) }
+}
 // プールを囲む階段席：後ろほど高い段を、通路のあいだごとに回して作る
 function ringSeats(f, add, sh) {
-  const [cx, cz, r0, r1] = f.seatRing, rows = 6, dep = (r1 - r0) / rows, rise = .45, TAU2 = Math.PI * 2
+  const [cx, cz, r0, r1] = f.seatRing, rows = f.rows || 6, dep = (r1 - r0) / rows, rise = .45, TAU2 = Math.PI * 2
   // 通路を除いた角度の範囲
   const gaps = (f.gaps || []).map(([a, b]) => [a, b]).sort((p, q) => p[0] - q[0]), spans = []
   let a = -Math.PI
@@ -337,14 +351,23 @@ function ringSeats(f, add, sh) {
       strips.push(st)
     }
   }
-  const steel = new T.MeshStandardMaterial({ color: 0x101820, roughness: .8, side: T.DoubleSide })
+  // 屋根のないスタジアム（f.plain）は明るいコンクリートの段と青い座席。夜のショー会場は暗い段
+  const steel = new T.MeshStandardMaterial({ color: f.plain ? 0x9aa0a4 : 0x101820, roughness: .85, side: T.DoubleSide })
   add(merge(steps), steel)
-  add(merge(backs), new T.MeshStandardMaterial({ color: 0x173a66, roughness: .6, side: T.DoubleSide }))
+  add(merge(backs), new T.MeshStandardMaterial({ color: f.plain ? 0x1f6fb5 : 0x173a66, roughness: .55, side: T.DoubleSide }))
   const sg = merge(strips); sg.setAttribute('aX', new T.Float32BufferAttribute(stripX, 1))
   add(sg, sh(STRIP_V, STRIP_F))
 }
 function showHall(f, grp, U) {
   const uTime = TIME, uPx = U.uPx
+  // シャチのスタジアム（f.plain）：空の下の円いプールと、まわりの階段席。北に大きな画面
+  if (f.plain) {
+    const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m }
+    const sh = (v, fr, extra = {}, o = {}) => new T.ShaderMaterial({ uniforms: { uTime, uPx, ...extra }, vertexShader: v, fragmentShader: fr, ...o })
+    if (f.seatRing) ringSeats(f, add, sh)
+    if (f.screen) stadiumScreen(f, add)
+    return
+  }
   const [rx, rz, R] = f.ring, ringY = Math.min(f.h - 3.5, 8.8)
   const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; m.frustumCulled = false; grp.add(m); return m }
   const sh = (v, fr, extra = {}, o = {}) => new T.ShaderMaterial({ uniforms: { uTime, uPx, ...extra }, vertexShader: v, fragmentShader: fr, ...o })
