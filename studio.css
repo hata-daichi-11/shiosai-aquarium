@@ -331,3 +331,12 @@ input[type=range],input[type=checkbox]{accent-color:var(--tint)}
 #labels .pump{background:rgba(255,159,10,.85);color:#000;border:0}
 #labels .idle{color:#ff9f0a}
 .touch #turnPhone{background:#000!important;color:var(--label)}
+
+/* ホーム画面から開いたとき（ブラウザの枠なし）：画面の切り欠きやホームバーにボタンが重ならないように */
+@supports (padding:max(0px)){
+ header{padding-left:max(var(--edge),env(safe-area-inset-left));padding-right:max(var(--edge),env(safe-area-inset-right))}
+ #readout,#inspector,#viewOps{right:max(var(--edge),env(safe-area-inset-right))}
+ #north,#radar{left:max(var(--edge),env(safe-area-inset-left))}
+ .touch.walking #jump{right:calc(max(var(--edge),env(safe-area-inset-right)) + 4px)}
+ #viewOps,#north{bottom:max(24px,calc(env(safe-area-inset-bottom) + 6px))}
+}

@@ -32,9 +32,19 @@ float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * 
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }`
 const WATER = `
 uniform vec3 uBoxMin, uBoxMax, uAbs, uScat, uScatTop;
+// トンネル水槽：x＝管の向き（0：x 方向、1：z 方向）、y＝管の中心の位置、z＝半径、w＝あり（1）。管の中は水がない
+uniform vec4 uTube;
 vec2 waterSeg(vec3 ro, vec3 rd){
   vec3 inv = 1.0 / (rd + vec3(1e-6)), t0 = (uBoxMin - ro) * inv, t1 = (uBoxMax - ro) * inv, a = min(t0, t1), b = max(t0, t1);
-  return vec2(max(max(max(a.x, a.y), a.z), 0.0), min(min(b.x, b.y), b.z));
+  vec2 seg = vec2(max(max(max(a.x, a.y), a.z), 0.0), min(min(b.x, b.y), b.z));
+  if (uTube.w > .5) {
+    // 管の中から見るときは、視線が管を出たところから水が始まる
+    vec2 o = uTube.x < .5 ? vec2(ro.z, ro.y) : vec2(ro.x, ro.y), d = uTube.x < .5 ? vec2(rd.z, rd.y) : vec2(rd.x, rd.y);
+    vec2 oc = o - vec2(uTube.y, .2);
+    float A = dot(d, d), B = dot(oc, d), C = dot(oc, oc) - uTube.z * uTube.z;
+    if (C < 0.0) seg.x = max(seg.x, A > 1e-8 ? (-B + sqrt(max(B * B - A * C, 0.0))) / A : 1e9);
+  }
+  return seg;
 }
 vec3 waterT(vec3 wp, out vec3 sc){
   vec3 rd = wp - cameraPosition; float L = length(rd); rd /= L;
@@ -73,7 +83,8 @@ export function tankUniforms(o, wbox) {
     uScat: { value: new T.Color(W.scat) }, uScatTop: { value: new T.Color(W.top) },
     uLampCol: { value: new T.Color(W.lamp) },
     uLDir: { value: new T.Vector3(.08, -1, .05).normalize() },
-    uCaus: { value: 1.6 }, uCausS: { value: 1.6 }, uShaftS: { value: 1.25 }, uVolI: { value: .9 }
+    uCaus: { value: 1.6 }, uCausS: { value: 1.6 }, uShaftS: { value: 1.25 }, uVolI: { value: .9 },
+    uTube: { value: new T.Vector4(0, 0, 0, 0) }
   }
 }
 
@@ -146,8 +157,9 @@ export function volumeMaterials(U) {
         float k = clamp((vWP.y - uBoxMin.y) / max(uBoxMax.y - uBoxMin.y, .01), 0.0, 1.0);
         vec3 col = mix(uScat, uScatTop, k * k) * (1.0 - tMean(Tr));
         // 光の筋：視線に沿って水の中を少しずつ進み、照らされた水が散らす光を集める
-        float dt = path / 14.0;
-        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + fract(uTime * 7.31));
+        // 長い視線（トンネルや大水槽を奥まで見通すとき）でも間引きの模様が出ないよう、光の筋を集めるのは手前 12 m まで
+        float dt = min(path, 12.0) / 14.0;
+        float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + fract(uTime * 7.31));
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 14; i++) {
           float t = t0 + (float(i) + j) * dt; vec3 p = cameraPosition + rd * t;
@@ -179,6 +191,9 @@ function surfaceMaterial(U) {
       }
       void main(){
         vec3 n = rip(vWP.xz, uTime);
+        // 遠くの水面は細かいさざ波を弱める（見通しの長いトンネルや大水槽で、細かい模様がちらつかないように）
+        float far = clamp(5.0 / length(cameraPosition - vWP), .12, 1.0);
+        n = normalize(vec3(n.x * far, n.y, n.z * far));
         vec3 v = normalize(cameraPosition - vWP);
         bool below = cameraPosition.y < vWP.y;
         if (below) n = -n;
@@ -196,7 +211,7 @@ function surfaceMaterial(U) {
         } else {
           // ガラス越しに見上げると：浅い角度では水中の景色を映す銀色の膜（全反射）
           float tir = smoothstep(.62, .4, c);
-          float cs = caustic(vWP.xz * uCausS * .7, uTime * .5);
+          float cs = mix(.35, caustic(vWP.xz * uCausS * .7, uTime * .5), far);
           col = mix(uScatTop * 1.3 + uLampCol * cs * .25, uScatTop * 2.2 + uLampCol * .35, tir);
           col = waterTint(col, vWP);
           a = .45 + .45 * tir;
@@ -480,4 +495,115 @@ function mergeGeos(list) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I)
   return g
+}
+
+
+/* ---------- アクリルトンネルの水槽 ----------
+   t：トンネルの通路（床のマス x, z, w, d）と水の高さ h。通路の両側に side m ずつ水が広がり、
+   通路の上を半円のアクリルの管が通る。管の中は水がない（uTube） */
+export const TUBE_R = 2.75, TUBE_CY = .2
+export function makeTunnel(t, theme, side) {
+  const along = t.w >= t.d, len = along ? t.w : t.d, cu = along ? t.z + t.d / 2 : t.x + t.w / 2, H = t.h, END = .35
+  const a0 = (along ? t.x : t.z) + END, a1 = (along ? t.x + t.w : t.z + t.d) - END
+  const box = (u0, u1, y0, y1) => along ? { min: new T.Vector3(a0, y0, u0), max: new T.Vector3(a1, y1, u1) } : { min: new T.Vector3(u0, y0, a0), max: new T.Vector3(u1, y1, a1) }
+  const wbox = box(cu - side, cu + side, 0, H)
+  const U = tankUniforms({ tone: 2 }, wbox)
+  U.uTube.value.set(along ? 0 : 1, cu, TUBE_R, 1)
+  U.uLampCol.value.set('#eaf6ff'); U.uLDir.value.set(.12, -1, .08).normalize()
+  U.uCaus.value = 1.5; U.uCausS.value = 1.1; U.uShaftS.value = .95; U.uVolI.value = .5
+  if (theme === 'reef') { U.uAbs.value.set(.36, .07, .05); U.uScat.value.set('#03344f'); U.uScatTop.value.set('#1a7fa3'); U.uVolI.value = .38 }
+  const grp = new T.Group(); grp.name = 'tunnel-water'
+  const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
+  const boxGeo = new T.BoxGeometry(size.x, size.y, size.z)
+  const [absorb, scatter] = volumeMaterials(U)
+  const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
+  v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
+  const surf = new T.Mesh(new T.PlaneGeometry(size.x, size.z), surfaceMaterial(U))
+  surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, H, mid.z); surf.renderOrder = 2.5
+  grp.add(v1, v2, surf)
+  // 両側の砂地と岩（管のすぐ脇まで）
+  const sand = theme === 'reef' ? 'reef' : 'kuroshio', floors = [], geos = []
+  let alive = true
+  for (const [u0, u1, k] of [[cu - side, cu - TUBE_R + .05, 1], [cu + TUBE_R - .05, cu + side, 2]]) {
+    const sb = box(u0, u1, 0, H), f = sandFloor(sb, sand, U, Math.round(cu * 7 + k * 13))
+    grp.add(f); floors.push(f)
+    decorate(grp, sb, sand, U, f, Math.round(a0 * 3 + k), () => alive)
+  }
+  // 水槽の壁：両側と両端（端の壁には管の形の穴）。外から見るとコンクリート、水の中からは深い青に見える
+  const wall = waterPatch(new T.MeshStandardMaterial({ color: '#56656c', roughness: .95 }), U)
+  const place = (g, mtx) => { g.applyMatrix4(mtx); geos.push(g) }
+  const basis = along ? new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0), new T.Vector3(1, 0, 0)) : new T.Matrix4()
+  for (const sgn of [-1, 1]) {
+    const g = new T.BoxGeometry(along ? len : .35, H + .45, along ? .35 : len)
+    g.translate(along ? (a0 + a1) / 2 : cu + sgn * (side + .175), (H + .45) / 2, along ? cu + sgn * (side + .175) : (a0 + a1) / 2); geos.push(g)
+  }
+  const sh = new T.Shape(); sh.moveTo(-side - .35, -.04); sh.lineTo(side + .35, -.04); sh.lineTo(side + .35, H + .45); sh.lineTo(-side - .35, H + .45); sh.closePath()
+  const hole = new T.Path(); const r = TUBE_R + .06
+  hole.moveTo(r, 0); hole.lineTo(r, TUBE_CY); hole.absarc(0, TUBE_CY, r, 0, Math.PI, false); hole.lineTo(-r, 0); hole.closePath(); sh.holes.push(hole)
+  for (const at of [a0 - END, a1]) {
+    const g = new T.ExtrudeGeometry(sh, { depth: END, bevelEnabled: false, curveSegments: 40 })
+    g.deleteAttribute('uv'); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
+    const m = new T.Matrix4().makeTranslation(along ? at : cu, 0, along ? cu : at).multiply(basis)
+    place(g.toNonIndexed ? g : g, m)
+  }
+  const walls = new T.Mesh(mergeAny(geos), wall); walls.castShadow = true; walls.receiveShadow = true
+  grp.add(walls)
+  // アクリルの管・継ぎ目の金具・足もとの明かり
+  const tubeBasis = along ? new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)) : new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0))
+  const at = new T.Matrix4().makeTranslation(along ? (a0 + a1) / 2 - END / 2 + END / 2 : cu, TUBE_CY, along ? cu : (a0 + a1) / 2)
+  const tg = new T.CylinderGeometry(TUBE_R, TUBE_R, a1 - a0 + 2 * END, 96, 1, true, -Math.PI / 2, Math.PI); tg.applyMatrix4(new T.Matrix4().multiplyMatrices(at, tubeBasis))
+  const tube = new T.Mesh(tg, tubeGlass()); tube.renderOrder = 3
+  const ribs = []
+  const n = Math.max(2, Math.round((a1 - a0) / 3.2))
+  for (let i = 0; i <= n; i++) {
+    const g = new T.TorusGeometry(TUBE_R + .02, .05, 8, 64, Math.PI)
+    if (along) g.rotateY(Math.PI / 2)
+    const u = a0 + (a1 - a0) * i / n
+    g.translate(along ? u : cu, TUBE_CY, along ? cu : u); ribs.push(g)
+    // 管の足もと：柱の付け根
+    for (const sgn of [-1, 1]) { const b = new T.BoxGeometry(.16, TUBE_CY + .02, .16); b.translate(along ? u : cu + sgn * TUBE_R, (TUBE_CY + .02) / 2, along ? cu + sgn * TUBE_R : u); ribs.push(b) }
+  }
+  for (const sgn of [-1, 1]) { const b = new T.BoxGeometry(along ? a1 - a0 : .14, TUBE_CY, along ? .14 : a1 - a0); b.translate(along ? (a0 + a1) / 2 : cu + sgn * (TUBE_R - .02), TUBE_CY / 2, along ? cu + sgn * (TUBE_R - .02) : (a0 + a1) / 2); ribs.push(b) }
+  const rib = new T.Mesh(mergeAny(ribs), new T.MeshStandardMaterial({ color: '#8b98a0', roughness: .35, metalness: .7 }))
+  const leds = []
+  for (const sgn of [-1, 1]) { const b = new T.BoxGeometry(along ? a1 - a0 : .03, .025, along ? .03 : a1 - a0); b.translate(along ? (a0 + a1) / 2 : cu + sgn * (TUBE_R - .12), .03, along ? cu + sgn * (TUBE_R - .12) : (a0 + a1) / 2); leds.push(b) }
+  const led = new T.Mesh(mergeAny(leds), new T.MeshBasicMaterial({ color: '#7fe9ff' }))
+  grp.add(tube, rib, led)
+  return {
+    group: grp, U, wbox, tube: { axis: along ? 'x' : 'z', c: cu, cy: TUBE_CY, R: TUBE_R },
+    dispose() { alive = false; grp.traverse(o => { if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose() }); grp.removeFromParent() }
+  }
+}
+// 形をまとめて1つにする（uv のない形も可）
+function mergeAny(list) {
+  const P = [], N = [], I = []
+  for (const g0 of list) {
+    const g = g0.index ? g0 : g0, b = P.length / 3, p = g.attributes.position
+    if (!g.attributes.normal) g.computeVertexNormals()
+    const n = g.attributes.normal
+    for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)) }
+    if (g.index) for (const k of g.index.array) I.push(b + k); else for (let i = 0; i < p.count; i++) I.push(b + i)
+    g0.dispose()
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I)
+  return g
+}
+// アクリルの管：ほとんど透明。浅い角度ほど部屋や水面の明るさを映し、厚みの縁がうっすら見える
+function tubeGlass() {
+  return new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: `varying vec3 n, w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; n = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `varying vec3 n, w;
+      void main(){
+        vec3 d = normalize(cameraPosition - w);
+        float c = abs(dot(d, n));
+        float F = .03 + .97 * pow(1. - c, 5.);
+        vec3 r = reflect(-d, faceforward(n, -d, n));
+        vec3 env = mix(vec3(.02, .08, .12), vec3(.45, .7, .8), smoothstep(-.3, .8, r.y));
+        float a = clamp(F * .85 + .025, 0., .8);
+        gl_FragColor = vec4(env * F / max(a, .001) + vec3(.6, .85, .95) * .03, a);
+        #include <colorspace_fragment>
+      }`
+  })
 }

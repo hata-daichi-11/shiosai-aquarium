@@ -320,9 +320,11 @@ export function hall(s,m){
  for(let z=t+3;z<b;z+=6){
   for(let x=l;x<r;){
    Ht=hOf(x,z)
-   if(Ht<8){x++;continue}
+   // 屋根のない部屋（アクリルトンネル・屋外デッキ・天窓）には骨組みを渡さない
+   const bare=(x,z)=>['tunnel','open'].includes(s.rooms?.moodOf?.(L.key(x,z)))
+   if(Ht<8||bare(x,z)){x++;continue}
    let start=x
-   while(x<r&&hOf(x,z)===Ht)x++
+   while(x<r&&hOf(x,z)===Ht&&!bare(x,z))x++
    let span=x-start,mid=start+span/2
    for(let y of [Ht-.3,Ht-1.22])beam(mid,y,z,span,.16,.22,0x536571)
    for(let u=start;u<x;u+=2){

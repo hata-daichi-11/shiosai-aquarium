@@ -290,7 +290,7 @@ class Museum{
    // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える
    const mood=k=>this.rooms?.moodOf(k)||'normal'
    const hk=k=>this.rooms?.heightOf?.(k)??m.ceiling
-   let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'&&mood(k)!=='open'))
+   let todo=new Set((roof?ta:visible).filter(k=>!roof||mood(k)!=='sun'&&mood(k)!=='open'&&mood(k)!=='tunnel'))
    for(let id of todo){
     let [x,z]=id.split(',').map(Number),w=1
     while(todo.has(L.key(x+w,z))&&(roof?hk(id)===hk(L.key(x+w,z)):m.tiles[id]===m.tiles[L.key(x+w,z)]&&mood(id)===mood(L.key(x+w,z)))){todo.delete(L.key(x+w,z));w++}
@@ -341,6 +341,8 @@ class Museum{
    {const k=this.rooms?.wallMood(d,x,z);if(k==='dark')tone=wood?0x2c2017:0x0b121a;else if(k==='fantasy')tone=0x0a0d20;else if(k==='sun'&&!wood)tone=m.style==='stone'?0xd9d4c8:0xe9edf0}
    const line=(u,y,f,w,h,th,c,mat='stone',g=this.core)=>this.put(cx+(a?u:f),y,cz+(a?f:u),a?w:th,h,a?th:w,c,mat,g)
    // 屋外デッキ：外との境は低いガラスの手すり、外への出入口は手すりの切れ目だけ
+   // アクリルトンネル：通路の両脇は水槽なので壁を描かない（歩けないのは同じ）
+   if(type==='auto'&&this.rooms?.wallMood(d,x,z)==='tunnel')continue
    const open=this.rooms?.wallMood(d,x,z)==='open'
    if(open&&(type==='auto'||type==='door'&&L.neighbors(d,x,z).some(p=>!L.at(m,...p)))){
     if(type==='door'){line(0,.012,0,1,.018,.31,0x8a8f93,'steel');continue}

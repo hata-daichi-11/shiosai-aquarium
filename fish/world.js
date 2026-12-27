@@ -16,7 +16,7 @@ export const MOODS = {
   fantasy: ['幻想の照明', '壁一面に外の海の中を映す'],
   open: ['屋外デッキ', '屋根のない屋外。外との境は手すり']
 }
-const RANK = { dark: 3, fantasy: 2, sun: 1, normal: 0, open: -1 }
+const RANK = { dark: 3, fantasy: 2, sun: 1, normal: 0, open: -1, tunnel: -2 }
 // 壁と出入口で区切られた床のまとまりを1つの部屋とする。照明は m.moods に、部屋のどこか1マスの位置で記録する
 export function roomsOf(m) {
   const id = new Map(), list = []
@@ -35,7 +35,7 @@ export function roomsOf(m) {
     }
     list.push(room)
   }
-  if (m.moods) for (const [k, v] of Object.entries(m.moods)) { const i = id.get(k); if (i != null && MOODS[v]) list[i].mood = v }
+  if (m.moods) for (const [k, v] of Object.entries(m.moods)) { const i = id.get(k); if (i != null && (MOODS[v] || v === 'tunnel')) list[i].mood = v }
   // 部屋ごとの天井高（m.heights の目印のマス）
   for (const r of list) r.h = m.ceiling
   if (m.heights) for (const [k, v] of Object.entries(m.heights)) { const i = id.get(k); if (i != null) list[i].h = v }
@@ -414,7 +414,8 @@ const LOOK = {
   dark: { hemi: .055, sky: 0x4a6aa8, gnd: 0x0d141c, sun: 0, fill: .04 },
   fantasy: { hemi: .12, sky: 0x6c5cff, gnd: 0x0e1030, sun: 0, fill: .22 },
   outdoor: { hemi: 1.05, sky: 0xd8ecff, gnd: 0xcdbf9f, sun: 1.75, fill: .45 },
-  under: { hemi: .75, sky: 0x8fd4ff, gnd: 0x1a4c62, sun: .55, fill: .3 }
+  under: { hemi: .75, sky: 0x8fd4ff, gnd: 0x1a4c62, sun: .55, fill: .3 },
+  tunnel: { hemi: .32, sky: 0x4aa3d8, gnd: 0x0a2230, sun: .5, fill: .12 }
 }
 const cur = { hemi: 1, sky: new T.Color(0xf2f7fa), gnd: new T.Color(0xd9dfe3), sun: 1, fill: 1 }
 let lastT = 0

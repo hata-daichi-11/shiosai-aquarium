@@ -9,6 +9,7 @@ import * as World from './fish/world.js'
 
 const viewport=$('#viewport'),box=$('#inspector'),app=$('#app'),mini=$('#mini'),modal=$('#modal')
 const slot='shiosai.studio.layout.1',clone=structuredClone
+let lookFlip=false;try{lookFlip=!!localStorage.getItem('shiosai.lookFlip')}catch{}
 let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
 let m=H.design('world'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
 let roomCell=null,swimHint=false
@@ -346,6 +347,7 @@ function showMenu(page='menu'){
   text=head('この間取りで始めますか','home','close')+info('現在の設計は「直前の設計を開く」に残ります。2つ以上の設計を残すときは先に書き出してください。')+row(button('export','書き出す','download'),button('replace','開く','check','primary'))
  }else{
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
+  text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+(touchUI?'指':'マウス')+'を上に動かすと'+((touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く')+'</small>','rotate',lookFlip?'on':'')
   text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
   text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','5 棟を廊下でつなぐ・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
@@ -484,6 +486,7 @@ function act(name){
    return
   }
   case 'overlay':seePipes=!seePipes;break
+  case 'lookflip':lookFlip=!lookFlip;try{localStorage.setItem('shiosai.lookFlip',lookFlip?'1':'')}catch{};showMenu();return
   case 'backup':putAt=storageBackup();if(putAt)showMenu('replace');return
   case 'save':save();if(pristine)note('このブラウザに保存しました');return
   case 'export':{
@@ -621,8 +624,10 @@ viewport.onpointermove=e=>{
  if(Math.hypot(x-drag.x,y-drag.y)>(touch?8:4))drag.moved=true
  if(walking){
   // 指：指を動かした向きに視点が向く（ゲームの操作と同じ）。マウス：画面をつかんで回す
-  if(touch){player.yaw+=dx*.0058;player.pitch=L.clamp(player.pitch-dy*.0052,-1.38,1.38)}
-  else{player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038,-1.38,1.38)}
+  // 視点の上下は設定で反転できる（メニューの「視点の上下を反転」）
+  const flip=lookFlip?-1:1
+  if(touch){player.yaw+=dx*.0058;player.pitch=L.clamp(player.pitch-dy*.0052*flip,-1.38,1.38)}
+  else{player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038*flip,-1.38,1.38)}
  }else if(drag.btn===2){
   scene.bearing-=dx*.007;scene.lift=L.clamp(scene.lift+dy*.006,.24,1.5707)
  }else if(drag.btn===1||(!drag.item&&!moving&&['select','tech'].includes(tool))){
@@ -665,11 +670,13 @@ viewport.onwheel=e=>{
 let pad=$('#touchPad')
 function stick(e){
  let r=pad.getBoundingClientRect(),a=(e.clientX-r.x-r.width/2)/32,b=(e.clientY-r.y-r.height/2)/32,n=Math.max(1,Math.hypot(a,b))
- joystick=[a/n,b/n];pad.firstElementChild.style.transform=`translate(${32*a/n}px,${32*b/n}px)`
+ // 前へ大きく倒し込むと走る（浮かぶスティックと同じ）
+ sprint=Math.hypot(a,b)>1.3&&b<-.5
+ joystick=[a/n,b/n];pad.firstElementChild.style.transform=`translate(${32*a/n}px,${32*b/n}px)`;pad.classList.toggle('run',sprint)
 }
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);autopilot=[];stick(e)}
 pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))stick(e)}
-pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{joystick=[0,0];sprint=false;pad.firstElementChild.style.transform=''}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{joystick=[0,0];sprint=false;pad.classList.remove('run');pad.firstElementChild.style.transform=''}
 // 浮かぶスティック：触れたところが中心。前へ大きく倒し込むと走る
 function floatStick(x,y){pad.classList.add('floating');pad.style.left=(x-52)+'px';pad.style.top=(y-52)+'px'}
 function moveStick(x,y){

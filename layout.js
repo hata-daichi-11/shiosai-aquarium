@@ -2,7 +2,14 @@
 const LIM=120
 // 建物の外：広場・浜辺・海。この範囲なら床がなくても歩ける（m.outdoor===false で閉じる）
 const OUT={x:150,zmin:-150,zmax:172}
-const outside=(m,x,z)=>m.outdoor!==false&&Math.abs(x)<OUT.x&&z>OUT.zmin&&z<OUT.zmax
+// アクリルトンネル：m.tunnels の通路（床のマス）の両側 TUNNEL_SIDE m に水槽が広がる。水槽の上は歩けない
+const TUNNEL_SIDE=10.5,TUNNEL_H=7
+function tunnelTank(t){
+ const along=t.w>=t.d,c=along?t.z+t.d/2:t.x+t.w/2,s=TUNNEL_SIDE+.4
+ return along?{x0:t.x,x1:t.x+t.w,z0:c-s,z1:c+s}:{x0:c-s,x1:c+s,z0:t.z,z1:t.z+t.d}
+}
+const inTank=(m,x,z)=>(m.tunnels||[]).some(t=>{const b=tunnelTank(t);return x>b.x0-.3&&x<b.x1+.3&&z>b.z0-.3&&z<b.z1+.3})
+const outside=(m,x,z)=>m.outdoor!==false&&Math.abs(x)<OUT.x&&z>OUT.zmin&&z<OUT.zmax&&!inTank(m,x,z)
 const key=(x,z)=>x+','+z
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const edge=(d,x,z)=>d+','+x+','+z
@@ -267,7 +274,8 @@ function validateProject(m){
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
- if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open'].includes(v))))return false
+ if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=80)))return false
+ if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
@@ -284,4 +292,4 @@ function validateProject(m){
  })
 }
 
-export {ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

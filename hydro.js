@@ -227,7 +227,14 @@ function campus(){
   if(at([-93,-7]))o.fish='seal';else if(at([-69,-7]))o.fish='walrus';else if(at([-93,7]))o.fish='penguin';else if(at([-63,7]))o.fish='seal'
   else if(at([64,-11]))o.fish='dolphin';else if(at([52,-10]))o.fish='seal';else if(at([100,-10]))o.fish='penguin';else if(at([-24,-93]))o.fish='orca'
  }
- m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open'}
+ // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
+ corridor(-76,-59,5,41,8,[['h',-76,-18,5]])                    // ケア館 → 円形の部屋（長さ 41 m）
+ corridor(-88,-81,30,22,8,[['h',-76,-59,5]])                   // 円形の部屋
+ corridor(-58,-64,24,5,8,[['v',-58,-64,5],['v',-34,-64,5]])    // 円形の部屋 → 大回遊ホール（長さ 24 m）
+ m.tunnels=[{x:-76,z:-59,w:5,d:41},{x:-58,z:-64,w:24,d:5,fish:'tunnelreef'}]
+ add('tank',-86,-80,{w:26,d:3,h:5.2,tone:0,fish:'reef'})
+ for(const x of [-82,-68])add('bench',x,-67)
+ m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
  m.name='しおさい水族館'
  return m
 }

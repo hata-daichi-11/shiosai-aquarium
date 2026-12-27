@@ -5,7 +5,7 @@ import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as L from '../layout.js'
-import { makeTank, makePool, waterPatch, clearGlass, TIME } from './water.js'
+import { makeTank, makePool, makeTunnel, waterPatch, clearGlass, TIME } from './water.js'
 import { Pod, poolGeom, poolPlan, poolThemeOf, poolAuto, POOL_THEMES, ANIMALS } from './mammals.js'
 
 const TAU = Math.PI * 2
@@ -72,6 +72,8 @@ const THEMES = {
   river:    { name: '川と湖の魚', ref: 12, fish: { tabira: 26, oikawa: 18, kawamutsu: 12, funa: 5, mugitsuku: 5, koi: 3, unagi: 1 } },
   pond:     { name: '金魚とメダカ', ref: 3, fish: { medaka: 24, wakin: 8, mugitsuku: 3, paradise: 2 } },
   monster:  { name: '大型淡水魚', ref: 20, fish: { barramundi: 3, koi: 3, funa: 8, unagi: 2 } },
+  tunnel:   { name: 'トンネル水槽（回遊魚とエイ）', ref: 4500, fish: { manta: 2, sardine: 380, fusilier: 120, katsuo: 24, buri: 12, hammer: 2, tobiei: 3, akaei: 2, nekozame: 2, blueshark: 1 } },
+  tunnelreef: { name: 'トンネル水槽（岩礁の魚）', ref: 3800, fish: { fusilier: 150, hatatate: 14, kinchaku: 10, fugu: 8, lionfish: 6, parrot: 8, akahata: 8, matsukasa: 10, tobiei: 1 } },
   none:     { name: '魚を入れない', ref: 1, fish: {} }
 }
 // おまかせ：大きさとガラスの色から決める
@@ -273,8 +275,12 @@ class School {
     return r
   }
   rndIn(out, zone = [.15, .9]) {
-    const r = this.lim(this.sp.L)
-    out.set(r.min.x + Math.random() * (r.max.x - r.min.x), r.min.y + (zone[0] + Math.random() * (zone[1] - zone[0])) * (r.max.y - r.min.y), r.min.z + Math.random() * (r.max.z - r.min.z))
+    const r = this.lim(this.sp.L), tb = this.box.tube
+    for (let k = 0; k < 10; k++) {
+      out.set(r.min.x + Math.random() * (r.max.x - r.min.x), r.min.y + (zone[0] + Math.random() * (zone[1] - zone[0])) * (r.max.y - r.min.y), r.min.z + Math.random() * (r.max.z - r.min.z))
+      // トンネルの管の中（空気）は避ける
+      if (!tb || Math.hypot((tb.axis === 'x' ? out.z : out.x) - tb.c, out.y - tb.cy) > tb.R + this.sp.L * 1.2) break
+    }
     return out
   }
   schoolGoal(out) { return this.rndIn(out, [.25, .8]) }
@@ -378,6 +384,12 @@ class School {
       const ux = push(lx, r.min.x, r.max.x), uy = push(ly, r.min.y, r.max.y), uz = push(lz, r.min.z, r.max.z)
       urg = Math.hypot(ux, uz)
       D.x += ux * 4; D.y += uy * 3; D.z += uz * 4
+      // トンネルの管：少し先が管にかかりそうなら、管から離れる向きへ
+      const tb = this.box.tube
+      if (tb) {
+        const ax = tb.axis === 'x', du = (ax ? lz : lx) - tb.c, dv = ly - tb.cy, rr = Math.hypot(du, dv), Rm = tb.R + L * .9
+        if (rr < Rm) { const k = (Rm - rr) / Rm * 5 / (rr || 1); if (ax) D.z += du * k; else D.x += du * k; D.y += Math.max(dv, 0) * k; urg = Math.max(urg, .6) }
+      }
       // 向きを決める（頭の向きに進む。体ごと弧を描いて曲がる）
       const dl = Math.hypot(D.x, D.z)
       let e = dl > 1e-4 ? wrap(Math.atan2(-D.z, D.x) - th) : 0
@@ -403,6 +415,16 @@ class School {
       const s = this.s[i], c2 = Math.cos(this.ps[i])
       px += Math.cos(this.th[i]) * c2 * s * dt; py += Math.sin(this.ps[i]) * s * dt; pz += -Math.sin(this.th[i]) * c2 * s * dt
       P[i3] = clamp(px, r.min.x, r.max.x); P[i3 + 1] = clamp(py, r.min.y, r.max.y); P[i3 + 2] = clamp(pz, r.min.z, r.max.z)
+      if (tb) {
+        // 管のアクリルにめり込まない
+        const ax = tb.axis === 'x', u = ax ? P[i3 + 2] : P[i3], du = u - tb.c, dv = P[i3 + 1] - tb.cy, rr = Math.hypot(du, dv), Rm = tb.R + L * .4
+        if (rr < Rm) {
+          const k = rr > 1e-3 ? Rm / rr : 0, nu = rr > 1e-3 ? tb.c + du * k : tb.c, nv = rr > 1e-3 ? tb.cy + Math.max(dv, 0) * k : tb.cy + Rm
+          if (ax) P[i3 + 2] = nu; else P[i3] = nu
+          P[i3 + 1] = dv < 0 ? Math.max(P[i3 + 1], tb.cy) : nv
+          if (dv < 0) { if (ax) P[i3 + 2] = tb.c + Math.sign(du || 1) * Rm; else P[i3] = tb.c + Math.sign(du || 1) * Rm }
+        }
+      }
       // 尾の振り：1回振るごとに stride×体長 進む。止まっていても胸びれ・尾を小さく動かす
       const hz = Math.max(s / (lo.stride * L), sp.ray ? .25 : .9 / Math.sqrt(L * 4 + .2))
       this.ph[i] = (this.ph[i] + TAU * hz * dt) % (TAU * 100)
@@ -445,6 +467,18 @@ function sync(s, m) {
     s.fishRoot.add(tank.group)
     s.fish.set(o.id, { key, box, tank, schools: plan(o).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
   }
+  // アクリルトンネルの水槽
+  ;(m.tunnels || []).forEach((t, i) => {
+    const id = 'tunnel' + i, key = [t.x, t.z, t.w, t.d, t.fish || ''].join(','), old = s.fish.get(id)
+    seen.add(id)
+    if (old && old.key === key) return
+    if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
+    const theme = THEMES[t.fish] ? t.fish : 'tunnel'
+    const tank = makeTunnel({ ...t, h: L.TUNNEL_H }, theme === 'tunnelreef' ? 'reef' : 'kuroshio', L.TUNNEL_SIDE)
+    s.fishRoot.add(tank.group)
+    const box = { min: tank.wbox.min.clone().addScalar(.1), max: tank.wbox.max.clone().addScalar(-.15), tube: tank.tube }
+    s.fish.set(id, { key, box, tank, schools: planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
+  })
   for (const [id, f] of s.fish) if (!seen.has(id)) { f.schools.forEach(x => x.dispose()); f.tank.dispose(); s.fish.delete(id) }
   // 海の魚（一度だけ）
   if (s.world && !s.seaFish) s.seaFish = World.SEA_SCHOOLS.map(({ theme, box }) => planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, s.world.U))).flat()
