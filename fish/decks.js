@@ -3,6 +3,7 @@
 //  ・飼育員通路（staff）：鋼のグレーチングの床、黄色い幅木のパイプ手すり、餌のバケツや道具
 import * as T from '../three.js'
 import * as L from '../layout.js'
+import { rooftopPlant } from './rooftop.js'
 
 function grating() {
   const c = document.createElement('canvas'); c.width = c.height = 128
@@ -128,7 +129,8 @@ export function makeDecks(m) {
   const top = (x, z, y) => L.headroom(m, x, z, y)
   for (const g of m.decks || []) if (g.staff && !g.stair) {
     const y = g.h, cx = g.x + g.w / 2, cz = g.z + g.d / 2
-    for (let a = g.x + 1.5; a < g.x + g.w - 1; a += 4) {
+    const sky = (m.backstage || []).some(b => b.open && g.x >= b.x && g.x < b.x + b.w && g.z >= b.z && g.z < b.z + b.d)
+    if (!sky) for (let a = g.x + 1.5; a < g.x + g.w - 1; a += 4) {
       add(new T.BoxGeometry(1.3, .05, .12), M.tube, a, y + 2.6, cz, false)
       const pool = add(new T.CircleGeometry(1.3, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xfff2d6, transparent: true, opacity: .1, depthWrite: false, blending: T.AdditiveBlending }), a, y + .012, cz, false)
       pool.renderOrder = 2
@@ -150,6 +152,22 @@ export function makeDecks(m) {
   const blue = new T.MeshStandardMaterial({ color: 0x2c6f9e, roughness: .55 })
   for (const b of m.backstage || []) {
     const cx = b.x + b.w / 2, cz = b.z + b.d / 2, y0 = b.y - .45, H = b.h + .45
+    if (b.open) {
+      // 屋上の南の屋根：ろ過の設備一式（歩けない屋根の上。屋上の通路から見下ろせる）
+      if (b.plant) group.add(rooftopPlant(b, b.plant, b.plant[4], !!globalThis.shiosaiLite))
+      // 空の下の屋上：まわりに低い立ち上がりと手すり、照明柱
+      const para = new T.MeshStandardMaterial({ color: 0xc9c6bf, roughness: .9 })
+      for (const [ax, az, bx, bz] of [[b.x, b.z, b.x + b.w, b.z], [b.x, b.z + b.d, b.x + b.w, b.z + b.d], [b.x, b.z, b.x, b.z + b.d], [b.x + b.w, b.z, b.x + b.w, b.z + b.d]]) {
+        const lx = Math.abs(bx - ax), lz = Math.abs(bz - az)
+        box(Math.max(lx, .3), 1.55, Math.max(lz, .3), para, (ax + bx) / 2, b.y - .45 + .775, (az + bz) / 2)
+        railing(ax + (lz ? (ax === b.x ? .2 : -.2) : 0), az + (lx ? (az === b.z ? .2 : -.2) : 0), b.y + .1, bx + (lz ? (ax === b.x ? .2 : -.2) : 0), bz + (lx ? (az === b.z ? .2 : -.2) : 0), b.y + .1, true)
+      }
+      for (let a2 = b.x + 6; a2 < b.x + b.w - 2; a2 += 16) for (const zz of [b.z + .5, b.z + b.d - .5]) {
+        add(new T.CylinderGeometry(.06, .08, 4.5, 10), M.rail, a2, b.y + 2.25, zz, false)
+        box(.6, .12, .3, M.edge, a2, b.y + 4.5, zz + (zz < cz ? .25 : -.25), false)
+        box(.5, .03, .22, M.tube, a2, b.y + 4.43, zz + (zz < cz ? .25 : -.25), false)
+      }
+    } else {
     const room = add(new T.BoxGeometry(b.w - .02, H, b.d - .02), wall, cx, y0 + H / 2, cz, false)
     // 下の面（床）は描かない：水槽の水面と通路の床が見えるように
     const idx = room.geometry.index.array, keep = []
@@ -164,6 +182,7 @@ export function makeDecks(m) {
       const p = add(new T.CylinderGeometry(r, r, b.w - .4, 14), pipe, cx, y, z, false); p.rotation.z = Math.PI / 2
     }
     for (let a = b.x + 2; a < b.x + b.w; a += 4) box(.05, 1.4, .08, M.edge, a, b.y + b.h - 1.3, b.z + .22, false)
+    }
     // 東の奥：ポンプ2台と、青い貯水タンク、配電盤
     for (let k = 0; k < 2; k++) {
       const px = b.x + b.w - 1.6, pz = b.z + b.d - 3 - k * 2.4

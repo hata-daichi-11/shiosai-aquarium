@@ -352,7 +352,7 @@ export function hall(s,m){
   for(let x=l;x<r;){
    Ht=hOf(x,z)
    // 屋根のない部屋（アクリルトンネル・屋外デッキ・天窓）には骨組みを渡さない
-   const bare=(x,z)=>['tunnel','open'].includes(s.rooms?.moodOf?.(L.key(x,z)))||m.items.some(o=>o.kind==='tank'&&o.h>hOf(x,z)-1.7&&x>=o.x-1&&x<o.x+o.w+1&&z>=o.z-1&&z<o.z+o.d+1)
+   const bare=(x,z)=>['tunnel','open'].includes(s.rooms?.moodOf?.(L.key(x,z)))||(m.backstage||[]).some(b=>b.open&&x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)||m.items.some(o=>o.kind==='pool'&&x>=o.x-1&&x<o.x+o.w+1&&z>=o.z-1&&z<o.z+o.d+1)||m.items.some(o=>o.kind==='tank'&&o.h>hOf(x,z)-1.7&&x>=o.x-1&&x<o.x+o.w+1&&z>=o.z-1&&z<o.z+o.d+1)
    if(Ht<8||bare(x,z)){x++;continue}
    let start=x
    while(x<r&&hOf(x,z)===Ht&&!bare(x,z))x++

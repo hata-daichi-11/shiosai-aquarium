@@ -338,9 +338,13 @@ function decorateRooms(s, m) {
       const [x, z] = c.split(',').map(Number)
       if (room.mood === 'sun') {
         anySun = true; if (Math.abs(x) < MASK / 2 && Math.abs(z) < MASK / 2) mask[(z + MASK / 2) * MASK + (x + MASK / 2)] = 255
-        panes.push([x + .5, H + .02, z + .5, 1, 1, 1])
-        if (x % 2 === 0) mull.push([x, H, z + .5, .1, .16, 1])
-        if (z % 2 === 0) mull.push([x + .5, H, z, 1, .16, .1])
+        // プールの上は屋根も天窓もない（空の下）。それ以外は天窓のガラスと桟
+        const open = (m.items || []).some(o => o.kind === 'pool' && x >= o.x - 1 && x < o.x + o.w + 1 && z >= o.z - 1 && z < o.z + o.d + 1)
+        if (!open) {
+          panes.push([x + .5, H + .02, z + .5, 1, 1, 1])
+          if (x % 4 === 0) mull.push([x, H, z + .5, .1, .16, 1])
+          if (z % 4 === 0) mull.push([x + .5, H, z, 1, .16, .1])
+        }
       }
       if (room.mood === 'fantasy') glowCells.push([x + .5, .006, z + .5, 1, 1, 1])
       // ショー会場は照明を落とす（光の輪とスポットライトだけ）
@@ -444,7 +448,8 @@ function look(s, walk, p) {
   const room = walk && p ? s.rooms?.at(p.x, p.z) : null
   const under = walk && cam.y < SEA && cam.z > SHORE - 3 && Math.abs(cam.x) < L.OUT.x
   // 地下の観覧室では、プールの窓の光だけの暗い部屋
-  const k = !walk ? 'normal' : under ? 'under' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
+  const roofTop = walk && p && (s.lofts || []).some(b => (p.base ?? 0) > b.y - 1 && p.x > b.x && p.x < b.x + b.w && p.z > b.z && p.z < b.z + b.d)
+  const k = !walk ? 'normal' : under ? 'under' : roofTop ? 'outdoor' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
   const tg = LOOK[k], a = walk ? 1 - Math.exp(-dt * 3.5) : 1
   cur.hemi += (tg.hemi - cur.hemi) * a; cur.sun += (tg.sun - cur.sun) * a; cur.fill += (tg.fill - cur.fill) * a
   cur.sky.lerp(new T.Color(tg.sky), a); cur.gnd.lerp(new T.Color(tg.gnd), a)
@@ -482,6 +487,7 @@ export function setup(s) {
 }
 export function build(s, m) {
   if (s.renderer?.soft || s.worldFailed) return
+  s.lofts = (m.backstage || []).filter(b => b.open)
   setup(s)
   try { decorateRooms(s, m) } catch (e) { console.warn('部屋の飾りを作れませんでした', e) }
   try { cutPlaza(s, m) } catch (e) { console.warn('広場の床を作れませんでした', e) }

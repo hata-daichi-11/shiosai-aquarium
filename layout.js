@@ -40,7 +40,9 @@ function wallMap(m){
 const itemNames={pool:'プール',plant:'ろ過設備',stand:'観客席',tank:'水槽',tree:'植栽',bench:'ベンチ',counter:'受付カウンター',sign:'フロアサイン'}
 const sizes={pool:[16,10,1.09],plant:[4,3,2.52],stand:[10,5,2.76],tank:[3,2,2.1],tree:[1,1,2.3],bench:[2,1,.48],counter:[4,1,1.06],sign:[1,1,1.85]}
 const newItem=(kind,x,z,o={})=>({kind,x,z,w:sizes[kind][0],d:sizes[kind][1],h:sizes[kind][2],rot:0,tone:0,...o})
-const occupied=(o,x,z,pad=0)=>o.round?Math.hypot(x-o.x-o.w/2,z-o.z-o.d/2)<o.w/2+pad:x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
+// 水槽の中を通るアクリルのトンネル（o.tube：管の中心の x。手前のガラスから奥へ）：管の中は歩ける
+const TUBE_HALF=2.75
+const occupied=(o,x,z,pad=0)=>o.tube!=null&&Math.abs(x-o.tube)+pad<TUBE_HALF-.55&&z>o.z-pad-.5&&z<o.z+o.d+pad+.5?false:o.round?Math.hypot(x-o.x-o.w/2,z-o.z-o.d/2)<o.w/2+pad:x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
 function part(m,o){o.id=m.seed++;m.items.push(o);return o}
 function rect(m,x,z,w,d,sty='stone'){
  for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)m.tiles[key(a,b)]=sty
@@ -294,7 +296,7 @@ function verify(m,o){
  for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++){
   if(!at(m,x,z))return '床のある場所に置けます'
   if((x>o.x&&getEdge(m,'v',x,z))||(z>o.z&&getEdge(m,'h',x,z)))return '壁や出入口をまたいでいます'
-  if(sides(x,z).some(e=>getEdge(m,...e)==='door'))return '出入口の前を空けてください'
+  if(sides(x,z).some(e=>getEdge(m,...e)==='door')&&!(o.tube!=null&&Math.abs(x+.5-o.tube)<3.1))return '出入口の前を空けてください'
  }
  if(m.items.some(a=>a.id!==o.id&&o.x<a.x+a.w&&o.x+o.w>a.x&&o.z<a.z+a.d&&o.z+o.d>a.z))return '別の設備と重なっています'
  if(m.features)for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++)if((!o.round||occupied(o,x+.5,z+.5,.5))&&featureHit(m,x+.5,z+.5,.45))return '別の設備と重なっています'
@@ -591,8 +593,9 @@ function validateProject(m){
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
  if(m.backstage!=null&&(!Array.isArray(m.backstage)||m.backstage.length>8||!m.backstage.every(b=>b&&[b.x,b.z,b.w,b.d].every(Number.isInteger)&&b.w>=2&&b.d>=2&&b.w<=200&&b.d<=200&&Number.isFinite(b.y)&&b.y>=3&&b.y<=22&&Number.isFinite(b.h)&&b.h>=2.6&&b.h<=8)))return false
  if(m.decks!=null&&(!Array.isArray(m.decks)||m.decks.length>24||!m.decks.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.w>=1&&g.d>=1&&g.w<=200&&g.d<=200&&Number.isFinite(g.h)&&g.h>=3&&g.h<=22&&(g.from==null||Number.isFinite(g.from)&&g.from>=0&&g.from<g.h-1)&&(g.stair==null||'nsew'.includes(g.stair.side)&&Number.isInteger(g.stair.len)&&g.stair.len>=2&&g.stair.len<=('ew'.includes(g.stair.side)?g.w:g.d)))))return false
- if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
+ if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=24&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
+ if(!m.items.every(o=>o.tube==null||o.kind==='tank'&&!o.rot&&o.h>=4&&Number.isFinite(o.tube)&&o.tube>o.x+3&&o.tube<o.x+o.w-3))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
  if(!m.items.every(o=>o.round==null||(o.round===1&&o.kind==='pool'&&o.w===o.d&&!o.shelf)))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)

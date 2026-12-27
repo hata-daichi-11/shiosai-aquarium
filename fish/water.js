@@ -336,7 +336,12 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
   if (!alive()) return
   const fy = floor.userData.height
   // 縁に沿って置く（まん中は泳ぐ場所として空けておく）
+  const hole = floor.userData.hole
   const edgePoint = (m) => {
+    for (let k = 0; k < 12; k++) { const p = edgePoint1(m); if (!hole || !hole(p[0])) return p }
+    return [hole ? -1e4 : 0, 0]
+  }
+  const edgePoint1 = (m) => {
     const side = R()
     let x, z
     if (side < .5) { x = rr(box.min.x + m, box.max.x - m); z = R() < .5 ? box.min.z + m + rr(0, d * .2) : box.max.z - m - rr(0, d * .2) }
@@ -393,6 +398,7 @@ async function decorate(grp, box, theme, U, floor, seed, alive) {
       const mt = new T.Matrix4(), q = new T.Quaternion(), eu = new T.Euler(), p = new T.Vector3(), sv = new T.Vector3(), col = new T.Color()
       for (let i = 0; i < n; i++) {
         const a = rr(0, TAU), r = Math.sqrt(R()) * rad, x = clampX(cx + Math.cos(a) * r), z = clampZ(cz + Math.sin(a) * r), y0 = fy(x, z)
+        if (hole && hole(x)) continue
         const h = Math.min(hgt * rr(.6, 1.1), box.max.y - .03 - y0), k = h / h0
         q.setFromEuler(eu.set(rr(-.12, .12), rr(0, TAU), rr(-.12, .12)))
         p.set(x, y0 - e.bb.min.y * k - .01, z); sv.set(k * .75, k, k * .75)
@@ -431,6 +437,20 @@ export function makeTank(o, theme, opt = {}) {
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   const floor = sandFloor(wbox, theme, U, o.id * 31 + 7)
   grp.add(v1, v2, surf, floor)
+  // 水槽の中を通るトンネル：手前のガラスから奥へ、アクリルの管。管の中は空気（水の描き方で抜く）、砂と岩も管の下には置かない
+  let tubeInfo = null
+  if (o.tube != null) {
+    const c = o.tube
+    U.uTube.value.set(1, c, TUBE_R, 1)
+    const fp = floor.geometry.attributes.position
+    for (let i = 0; i < fp.count; i++) if (Math.abs(fp.getX(i) + floor.position.x - c) < TUBE_R + .15) fp.setY(i, -floor.position.y - .4)
+    fp.needsUpdate = true; floor.geometry.computeVertexNormals()
+    const prev = floor.userData.height
+    floor.userData.hole = (x) => Math.abs(x - c) < TUBE_R + 1.2
+    floor.userData.height = (x, z) => prev(x, z)
+    grp.add(tubeShell('z', c, wbox.min.z - .3, wbox.max.z + .3, false))
+    tubeInfo = { axis: 'z', c, cy: TUBE_CY, R: TUBE_R }
+  }
   // 外洋の大水槽：澄んだ明るい青、奥と左右の青い背景、水面の上の照明
   const ocean = theme === 'whaleshark' || theme === 'kuroshio'
   if (ocean) {
@@ -442,7 +462,17 @@ export function makeTank(o, theme, opt = {}) {
     const sides = back === 'n' || back === 's' ? [back, 'e', 'w'] : [back, 'n', 's']
     for (const sd of sides) {
       const along = sd === 'n' || sd === 's', w = along ? size.x : size.z
-      const pl = new T.Mesh(new T.PlaneGeometry(w, H), mat)
+      let geo = new T.PlaneGeometry(w, H)
+      if (o.tube != null && sd === back && along) {
+        // 管が奥へ抜ける所：半円の穴
+        const sh = new T.Shape(); sh.moveTo(-w / 2, -H / 2); sh.lineTo(w / 2, -H / 2); sh.lineTo(w / 2, H / 2); sh.lineTo(-w / 2, H / 2); sh.lineTo(-w / 2, -H / 2)
+        const hx = (o.tube - mid.x) * (sd === 's' ? -1 : 1), hy = TUBE_CY - mid.y, hole = new T.Path()
+        hole.moveTo(hx - TUBE_R - .05, -H / 2); hole.lineTo(hx - TUBE_R - .05, hy); hole.absarc(hx, hy, TUBE_R + .05, Math.PI, 0, true); hole.lineTo(hx + TUBE_R + .05, -H / 2); hole.lineTo(hx - TUBE_R - .05, -H / 2)
+        sh.holes.push(hole); geo = new T.ShapeGeometry(sh, 48)
+        const p = geo.attributes.position, uv = geo.attributes.uv
+        for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + H / 2) / H)
+      }
+      const pl = new T.Mesh(geo, mat)
       const e = .3
       if (sd === 'n') { pl.position.set(mid.x, mid.y, wbox.min.z + e) }
       if (sd === 's') { pl.position.set(mid.x, mid.y, wbox.max.z - e); pl.rotation.y = Math.PI }
@@ -458,7 +488,7 @@ export function makeTank(o, theme, opt = {}) {
   let alive = true
   decorate(grp, wbox, theme, U, floor, o.id, () => alive)
   return {
-    group: grp, U, wbox,
+    group: grp, U, wbox, tube: tubeInfo,
     dispose() {
       alive = false
       // 岩や水草のスキャンの形は、ほかの水槽と共有しているので捨てない
@@ -573,6 +603,31 @@ function mergeGeos(list) {
    t：トンネルの通路（床のマス x, z, w, d）と水の高さ h。通路の両側に side m ずつ水が広がり、
    通路の上を半円のアクリルの管が通る。管の中は水がない（uTube） */
 export const TUBE_R = 2.75, TUBE_CY = .2
+// アクリルの管と継ぎ目の金具・足もとの明かり（axis の向きに a0 から a1 まで、中心 c）
+function tubeShell(axis, c, a0, a1, capped = true) {
+  const along = axis === 'x', grp = new T.Group()
+  const basis = along ? new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)) : new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0))
+  const at = new T.Matrix4().makeTranslation(along ? (a0 + a1) / 2 : c, TUBE_CY, along ? c : (a0 + a1) / 2)
+  const tg = new T.CylinderGeometry(TUBE_R, TUBE_R, a1 - a0, 96, 1, true, -Math.PI / 2, Math.PI); tg.applyMatrix4(new T.Matrix4().multiplyMatrices(at, basis))
+  const tube = new T.Mesh(tg, tubeGlass()); tube.renderOrder = 3
+  // 奥の端：半円のアクリルの板
+  const cap = new T.Mesh(new T.CircleGeometry(TUBE_R, 48, 0, Math.PI), tubeGlass()); cap.renderOrder = 3
+  if (along) { cap.rotation.y = Math.PI / 2; cap.position.set(a0, TUBE_CY, c) } else cap.position.set(c, TUBE_CY, a0)
+  const ribs = [], n = Math.max(2, Math.round((a1 - a0) / 3.2))
+  for (let i = 0; i <= n; i++) {
+    const g = new T.TorusGeometry(TUBE_R + .02, .05, 8, 64, Math.PI)
+    if (along) g.rotateY(Math.PI / 2)
+    const u = a0 + (a1 - a0) * i / n
+    g.translate(along ? u : c, TUBE_CY, along ? c : u); ribs.push(g)
+  }
+  for (const sgn of [-1, 1]) { const b = new T.BoxGeometry(along ? a1 - a0 : .14, TUBE_CY + .05, along ? .14 : a1 - a0); b.translate(along ? (a0 + a1) / 2 : c + sgn * (TUBE_R - .02), (TUBE_CY + .05) / 2, along ? c + sgn * (TUBE_R - .02) : (a0 + a1) / 2); ribs.push(b) }
+  const rib = new T.Mesh(mergeAny(ribs), new T.MeshStandardMaterial({ color: '#8b98a0', roughness: .35, metalness: .7 }))
+  const leds = []
+  for (const sgn of [-1, 1]) { const b = new T.BoxGeometry(along ? a1 - a0 : .03, .025, along ? .03 : a1 - a0); b.translate(along ? (a0 + a1) / 2 : c + sgn * (TUBE_R - .12), .03, along ? c + sgn * (TUBE_R - .12) : (a0 + a1) / 2); leds.push(b) }
+  const led = new T.Mesh(mergeAny(leds), new T.MeshBasicMaterial({ color: '#7fe9ff' }))
+  grp.add(tube, rib, led); if (capped) grp.add(cap)
+  return grp
+}
 export function makeTunnel(t, theme, side) {
   const along = t.w >= t.d, len = along ? t.w : t.d, cu = along ? t.z + t.d / 2 : t.x + t.w / 2, H = t.h, END = .35
   const a0 = (along ? t.x : t.z) + END, a1 = (along ? t.x + t.w : t.z + t.d) - END

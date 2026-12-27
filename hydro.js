@@ -186,7 +186,7 @@ function campus(){
  const X=38,Z=-100
  // 水槽は奥行き 30 m：ホールを北へ 11 m 広げ、その分も水槽にする
  L.rect(m,X,Z-11,80,67,'slate');L.rect(m,X+2,Z+18,76,36,'stone')
- const mega=add('tank',X+4,Z-10,{w:72,d:30,h:15.6,tone:2,fish:'whaleshark'})
+ const mega=add('tank',X+4,Z-10,{w:72,d:30,h:15.6,tone:2,fish:'whaleshark',tube:X+40})
  for(const x of [X+7,X+35,X+63])add('stand',x,Z+38)
  for(const x of [X+18,X+30,X+48,X+60])add('bench',x,Z+30)
  for(const [x,z] of [[X+2,Z+52],[X+77,Z+52],[X+2,Z+20],[X+77,Z+20]])add('tree',x,z)
@@ -302,7 +302,9 @@ function campus(){
    {x:38,z:-110,w:80,d:4,h:16.3,staff:1},{x:114,z:-106,w:4,d:26,h:16.3,staff:1},{x:38,z:-80,w:80,d:4,h:16.3,staff:1},
    {x:70,z:-106,w:16,d:5,h:16.3,staff:1}
   ]
-  m.backstage=[{x:38,z:-110,w:80,d:34,y:16.3,h:4.4}]
+  m.backstage=[{x:38,z:-110,w:80,d:34,y:16.3,h:4.4,open:1,plant:[38,-76,118,-52,16.08]}]
+  // 水槽の下のガラスのトンネルは、そのまま奥のシロナガスクジラ館へ抜ける
+  L.rect(m,75,-112,6,1,'stone')
   // 中庭（北と南の館のあいだ）：芝生・石畳の小道・噴水・木、北東にレストラン（大きな水槽を見ながら食事）、北西にお土産屋さん
   {
    // 床を敷き、壁と扉を付けてから天井の高さを決める（先に決めると、隣の館まで同じ高さになる）
@@ -334,7 +336,8 @@ function campus(){
   for(const k of Object.keys(sub.walls))if(sub.walls[k]==='door')delete sub.walls[k]     // 単独の施設用の入口は使わない
   raise(graft(sub,0,dz),16)
   m.galleries=[...(m.galleries||[]),...gs.map(g=>({...g,z:g.z+dz}))]
-  m.moods={...m.moods,[L.key(0,-124)]:'dark'}
+  // 空の下のプール：屋根を開け、日の光が水に差し込む（横の窓から見上げる地下の観覧室は暗いまま）
+  m.moods={...m.moods,[L.key(0,-124)]:'sun'}
   corridor(-76,-112,5,31,8,[['h',-76,-81,4],['h',-76,-112,5]])}
  for(const x of [-82,-68])add('bench',x,-67)
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
@@ -345,6 +348,8 @@ function campus(){
 export function design(kind){
  const m=build(kind);if(!m||!m.items)return m
  L.backWalls(m)
+ // 水槽の下を通り抜けるトンネル：奥の壁に出口を開ける
+ for(const o of m.items)if(o.tube!=null)for(const z of [o.z,o.z-1,o.z-2])if(m.tiles[L.key(Math.round(o.tube),z-1)])L.partition(m,'h',Math.round(o.tube)-3,z,6,'door')
  // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン
  let i=0
  for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
@@ -368,12 +373,12 @@ function build(kind){
   for(let x of [-side-1,side-1])L.partition(m,'h',x,z,2,'door')
  }
  if(kind==='bluewhale'){
-  // シロナガスクジラ館：長さ 200 m・水深 20 m の大プール。南の岸から階段で地下の観覧室へ下りると、
-  // 長さ 120 m の窓からクジラを水中で見上げられる
+  // シロナガスクジラ館：長さ 200 m・水深 24 m の大プール。南の岸から長い階段でプールの底の高さまで下りると、
+  // 底から水面まで高さ 24 m・長さ 120 m の窓で、泳ぐクジラを真横から見られる（水面の上は空）
   tiles(-110,-64,220,96);entry(32,8)
   const a=filter(3,98,24)
   basin(4,-100,-60,a,{w:200,d:60,depth:24,shelf:0,fish:'bluewhale',tone:1})
-  m.galleries=[{x:-60,z:0,w:120,d:7,depth:8,stair:{side:'e',len:12},win:'n'}]
+  m.galleries=[{x:-60,z:0,w:120,d:10,depth:24,stair:{side:'e',len:40},win:'n'}]
   fixture('bench',[[-40,12],[-20,12],[0,12],[20,12],[40,12]])
   fixture('sign',[[66,2]])
   fixture('tree',[[-104,26],[-90,26],[86,26]])

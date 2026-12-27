@@ -450,7 +450,23 @@ class Museum{
  fixture(o,n){
   let {x,z,w,d,h,kind}=o,X=x+w/2,Z=z+d/2
   const box=(dx,y,dz,width,height,depth,color,mat='stone',shape='cube',rot=0,rx=0,rz=0)=>this.put(X+dx,y,Z+dz,width,height,depth,color,mat,this.core,rot,shape,rx,rz)
-  if(kind==='tank'){
+  if(kind==='tank'&&o.tube!=null){
+   // 水槽の下を通り抜けるトンネル：台は管の両側だけ、ガラスは管の所を切り抜く（管の上の部分は残す）
+   let tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone],f=Math.min(.49,h*.28),R=2.75,c=o.tube-X,gm=this.mats.tankglass?'tankglass':'glass'
+   const segs=[[-w/2,c-R],[c+R,w/2]]
+   for(const [a,b] of segs){const ww=b-a,cx=(a+b)/2
+    box(cx,.072,0,ww-.15,.14,d-.15,0x112731,'steel');box(cx,(f+.17)/2,0,ww-.068,f-.17,d-.068,0x183346,'steel');box(cx,f+.018,0,ww-.095,.044,d-.095,rim(),'steel')
+    for(const s of [-1,1])box(cx,(h+f)/2,s*(d/2-.057),ww,h-f,.03,tint,gm)
+   }
+   function rim(){return 0xb6dce1}
+   const top=.2+R+.05
+   for(const s of [-1,1])box(c,(h+top)/2,s*(d/2-.057),2*R,h-top,.03,tint,gm)
+   for(const s of [-1,1])box(s*(w/2-.057),(h+f)/2,0,.03,h-f,d-.114,tint,gm)
+   for(let s of [-1,1])for(let k of [-1,1])box((w/2-.072)*s,(h+f)/2,(d/2-.072)*k,.056,h-f,.056,0x6d9ba7,'steel')
+   for(let s of [-1,1]){box(0,h-.03,s*(d/2-.074),w-.083,.052,.06,0xb6dce1,'steel');box(s*(w/2-.074),h-.03,0,.06,.052,d-.085,0xb6dce1,'steel')}
+   // トンネルの入口の額縁と、上の案内
+   for(const s of [-1,1]){box(c,top+.12,s*(d/2-.04),2*R+.3,.24,.12,0x1b2f3c,'steel');box(c,top+.02,s*(d/2+.03),2*R,.03,.04,0x7fe9ff,'lit')}
+  }else if(kind==='tank'){
    let tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone]
    let f=Math.min(.49,h*.28),rim=0xb6dce1
    box(0,.072,0,w-.15,.14,d-.15,0x112731,'steel')
