@@ -314,7 +314,7 @@ class Museum{
      for(let j=0;j<uv.count;j++)uv.setX(j,uv.getX(j)*w)
      g.userData.keep=true;this.shapes[shape]=g
     }
-    const shade={dark:[0x1a2430,0x241f1a,0x141c26],fantasy:[0x161a33,0x1d1a33,0x12142a]}[mood(id)]
+    const shade={dark:[0x2b3846,0x3a3229,0x25303c],fantasy:[0x262b4c,0x2e2a4a,0x1f2442]}[mood(id)]
     if(!roof)this.put(x+w/2,-.15,z+.5,w,.293,1,shade?shade[['stone','sand','slate'].indexOf(m.tiles[id])]:colors[m.tiles[id]],'tile',this.core,0,shape)
     else this.put(x+w/2,hk(id)+.04,z+.5,w,.076,1,0x202d3a,'tile',this.inner,0,shape)
    }

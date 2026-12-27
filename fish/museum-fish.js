@@ -1,5 +1,6 @@
 import { makeBubbles } from './bubbles.js'
 import { makeGalleries } from './gallery.js'
+import { makeGuides } from './guides.js'
 import { makeFeatures } from './features.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
@@ -486,6 +487,9 @@ function sync(s, m) {
   // 地下の観覧室
   const gk = JSON.stringify(m.galleries || [])
   if (s.galleryKey !== gk) { s.gallery?.dispose(); s.gallery = makeGalleries(m); if (s.gallery) s.fishRoot.add(s.gallery.group); s.galleryKey = gk }
+  // 床の案内灯
+  const uk = JSON.stringify([m.walls, m.items.map(o => [o.x, o.z, o.w, o.d, o.kind]), m.galleries, m.features, Object.keys(m.tiles).length, m.moods])
+  if (s.guideKey !== uk) { s.floorGuide?.dispose(); s.floorGuide = null; try { s.floorGuide = makeGuides(m) } catch (e) { console.warn('案内灯を作れませんでした', e) } if (s.floorGuide) s.fishRoot.add(s.floorGuide.group); s.guideKey = uk }
   // クラゲの部屋・イルカのショー会場
   const fk = JSON.stringify(m.features || [])
   if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }

@@ -486,10 +486,18 @@ export function build(s, m) {
   try { decorateRooms(s, m) } catch (e) { console.warn('部屋の飾りを作れませんでした', e) }
   try { cutPlaza(s, m) } catch (e) { console.warn('広場の床を作れませんでした', e) }
 }
-// 広場の床は館の下にも続いているので、プールの掘り込みの所だけ穴を開ける
+// 広場の床は館の下にも続いているので、プールの掘り込みと、地下の観覧室へ下りる階段の吹き抜けに穴を開ける
 function cutPlaza(s, m) {
   const pl = s.world?.plaza; if (!pl) return
-  const pools = m.items.filter(o => o.kind === 'pool'), key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';')
+  const pools = m.items.filter(o => o.kind === 'pool').map(o => ({ x: o.x, z: o.z, w: o.w, d: o.d }))
+  for (const g of m.galleries || []) {
+    const s = g.stair, e = .02
+    if (s.side === 'e') pools.push({ x: g.x + g.w - s.len + e, z: g.z + e, w: s.len - 2 * e, d: g.d - 2 * e })
+    else if (s.side === 'w') pools.push({ x: g.x + e, z: g.z + e, w: s.len - 2 * e, d: g.d - 2 * e })
+    else if (s.side === 's') pools.push({ x: g.x + e, z: g.z + g.d - s.len + e, w: g.w - 2 * e, d: s.len - 2 * e })
+    else pools.push({ x: g.x + e, z: g.z + e, w: g.w - 2 * e, d: s.len - 2 * e })
+  }
+  const key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';')
   if (pl.userData.cut === key) return
   pl.userData.cut = key
   const z0 = pl.position.z, sh = new T.Shape()

@@ -17,9 +17,24 @@ function merge(list) {
   return g
 }
 
+// 案内板「↓ 水中観覧室」
+let SIGN = null
+function signTexture() {
+  if (SIGN) return SIGN
+  const c = document.createElement('canvas'); c.width = 768; c.height = 240
+  const g = c.getContext('2d')
+  g.fillStyle = '#0b2235'; g.beginPath(); g.roundRect(0, 0, 768, 240, 28); g.fill()
+  g.strokeStyle = '#7fe6ff'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 8, 752, 224, 22); g.stroke()
+  g.fillStyle = '#ffd24a'; g.font = '700 150px -apple-system, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('↓', 40, 126)
+  g.fillStyle = '#ffffff'; g.font = '700 84px -apple-system, "Hiragino Sans", system-ui, sans-serif'; g.fillText('水中観覧室', 170, 100)
+  g.fillStyle = '#a9d8ea'; g.font = '600 40px -apple-system, "Hiragino Sans", system-ui, sans-serif'; g.fillText('B1　階段を下りて水の中を見る', 174, 180)
+  SIGN = new T.CanvasTexture(c); SIGN.colorSpace = T.SRGBColorSpace; SIGN.anisotropy = 4
+  return SIGN
+}
+const rails0 = new T.MeshStandardMaterial({ color: '#8f9aa1', roughness: .35, metalness: .7 })
 export function makeGalleries(m) {
   const grp = new T.Group(); grp.name = 'galleries'
-  const concrete = [], dark = [], steps = [], rails = [], leds = [], glass = []
+  const concrete = [], dark = [], steps = [], rails = [], leds = [], glass = [], nosing = [], band = [], railGlow = [], signs = []
   for (const g of m.galleries || []) {
     const D = g.depth, x0 = g.x, x1 = g.x + g.w, z0 = g.z, z1 = g.z + g.d, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
     const s = g.stair, alongX = s.side === 'e' || s.side === 'w'
@@ -46,10 +61,23 @@ export function makeGalleries(m) {
       if (s.side === 'e') x = x1 - t; else if (s.side === 'w') x = x0 + t; else if (s.side === 's') z = z1 - t; else z = z0 + t
       const gy = top - h / 2 + .0
       if (alongX) box(steps, run + .01, Math.max(.05, h), wid, x, gy, cz); else box(steps, wid, Math.max(.05, h), run + .01, cx, gy, z)
-      // 段鼻の明かり
-      if (alongX) box(leds, .03, .02, wid - .2, x + (s.side === 'e' ? -run / 2 : run / 2), top + .012, cz)
-      else box(leds, wid - .2, .02, .03, cx, top + .012, z + (s.side === 's' ? -run / 2 : run / 2))
+      // 段鼻の明かり（暖かい白。段の縁がはっきり見えるように）
+      if (alongX) box(nosing, .07, .02, wid - .3, x + (s.side === 'e' ? -run / 2 : run / 2) + (s.side === 'e' ? .05 : -.05), top + .012, cz)
+      else box(nosing, wid - .3, .02, .07, cx, top + .012, z + (s.side === 's' ? -run / 2 : run / 2) + (s.side === 's' ? .05 : -.05))
     }
+    // 降り口を見つけやすく：上の床の黄色い帯、両側の斜めの手すりと光、天井から下げた案内板
+    const tp = s.side === 'e' ? x1 : s.side === 'w' ? x0 : s.side === 's' ? z1 : z0, sg = (s.side === 'e' || s.side === 's') ? -1 : 1, bt = tp + sg * s.len
+    if (alongX) box(band, .16, .02, wid, tp - sg * .14, .012, cz); else box(band, wid, .02, .16, cx, .012, tp - sg * .14)
+    const slope = (list, cross, y0, th, w) => {
+      const len = Math.hypot(s.len, D), g = new T.BoxGeometry(len, th, w)
+      g.rotateZ(-Math.atan2(D, s.len))                       // +x の向きへ下る棒
+      if (alongX) { if (sg < 0) g.rotateY(Math.PI) } else g.rotateY(sg > 0 ? -Math.PI / 2 : Math.PI / 2)
+      const mid = (tp + bt) / 2
+      if (alongX) g.translate(mid, -D / 2 + y0, cross); else g.translate(cross, -D / 2 + y0, mid)
+      list.push(g)
+    }
+    for (const c of alongX ? [z0 + .16, z1 - .16] : [x0 + .16, x1 - .16]) { slope(rails, c, .92, .05, .06); slope(railGlow, c, .87, .03, .035) }
+    signs.push({ x: alongX ? tp - sg * .7 : cx, z: alongX ? cz : tp - sg * .7, ry: alongX ? -sg * Math.PI / 2 : (sg < 0 ? 0 : Math.PI) })
     // 吹き抜けのまわりの手すり（上の床に立つ人が落ちないように。入り口の辺はあける）
     const railAt = (ax, az, bx, bz) => {
       const len = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, along = Math.abs(bx - ax) > Math.abs(bz - az)
@@ -76,7 +104,17 @@ export function makeGalleries(m) {
   const add = (list, mat) => { if (!list.length) return; const mesh = new T.Mesh(merge(list), mat); mesh.receiveShadow = true; grp.add(mesh) }
   add(concrete, new T.MeshStandardMaterial({ color: '#2a333a', roughness: .92 }))
   add(dark, new T.MeshStandardMaterial({ color: '#0f1418', roughness: .35, metalness: .1 }))
-  add(steps, new T.MeshStandardMaterial({ color: '#3a4249', roughness: .8 }))
+  add(steps, new T.MeshStandardMaterial({ color: '#6b7680', roughness: .8, emissive: '#2a3540' }))
+  add(nosing, new T.MeshBasicMaterial({ color: '#ffd79a' }))
+  add(band, new T.MeshBasicMaterial({ color: '#ffc83d' }))
+  add(railGlow, new T.MeshBasicMaterial({ color: '#7fe6ff' }))
+  if (signs.length) {
+    const tex = signTexture(), mat = new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide, toneMapped: false }), geo = new T.PlaneGeometry(2.4, .75)
+    for (const p of signs) {
+      const mesh = new T.Mesh(geo, mat); mesh.position.set(p.x, 2.65, p.z); mesh.rotation.y = p.ry; grp.add(mesh)
+      for (const d of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.008, .008, 3, 4), rails0); w.position.set(p.x + (Math.abs(Math.sin(p.ry)) > .5 ? 0 : d), 4.5, p.z + (Math.abs(Math.sin(p.ry)) > .5 ? d : 0)); grp.add(w) }
+    }
+  }
   add(rails, new T.MeshStandardMaterial({ color: '#8f9aa1', roughness: .35, metalness: .7 }))
   add(leds, new T.MeshBasicMaterial({ color: '#5fd2ff' }))
   add(glass, new T.MeshStandardMaterial({ color: '#cfe6ee', roughness: .05, metalness: 0, transparent: true, opacity: .18, depthWrite: false }))

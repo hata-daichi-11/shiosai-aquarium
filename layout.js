@@ -1,7 +1,7 @@
 
 const LIM=220
 // 建物の外：広場・浜辺・海。この範囲なら床がなくても歩ける（m.outdoor===false で閉じる）
-const OUT={x:150,zmin:-235,zmax:172}
+const OUT={x:185,zmin:-235,zmax:172}
 // アクリルトンネル：m.tunnels の通路（床のマス）の両側 TUNNEL_SIDE m に水槽が広がる。水槽の上は歩けない
 const TUNNEL_SIDE=10.5,TUNNEL_H=7
 function tunnelTank(t){

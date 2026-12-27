@@ -278,6 +278,14 @@ function campus(){
   // スタジアムの客席の前にあったろ過装置も、機械室へ
   move(50,157,-50);move(49,159,-44);move(51,159,-39)
   m.features=[...(m.features||[]),{type:'plant',x,z,w,d,h:6,door:'s',at:161}]}
+ // 行き止まりを減らす：シャチ館の裏からシロナガスクジラ館へ直接。クラゲの部屋・ナイトショー会場・クジラ館からは屋外へも出られる
+ {const keep=Object.keys(m.walls).filter(k=>m.walls[k]==='door')
+  corridor(-2,-112,4,4,8,[['h',-2,-108,4],['h',-2,-112,4]])
+  L.partition(m,'h',-111,-56,3,'door')
+  L.partition(m,'v',166,-8,4,'door')
+  L.partition(m,'v',110,-128,4,'door')
+  // 正面入口（いちばん最初の出入口）は変えない
+  const w={};for(const k of keep)w[k]=m.walls[k];for(const k in m.walls)if(!(k in w))w[k]=m.walls[k];m.walls=w}
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
  corridor(-76,-59,5,41,8,[['h',-76,-18,5]])                    // ケア館 → 円形の部屋（長さ 41 m）
  corridor(-88,-81,30,22,8,[['h',-76,-59,5]])                   // 円形の部屋
