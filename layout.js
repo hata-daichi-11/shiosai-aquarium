@@ -1,0 +1,220 @@
+
+const LIM=36
+const key=(x,z)=>x+','+z
+const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
+const edge=(d,x,z)=>d+','+x+','+z
+const floorKeys=m=>Object.keys(m.tiles)
+function floorBounds(m){
+ let l=999,t=l,r=-l,b=-l
+ for(let id of floorKeys(m)){let [x,z]=id.split(',').map(Number);l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x+1);b=Math.max(b,z+1)}
+ if(l===999)return {l:-9,r:9,t:-7,b:7}
+ return {l,t,r,b}
+}
+const at=(m,x,z)=>m.tiles[key(Math.floor(x),Math.floor(z))]
+const parseEdge=id=>{let [d,x,z]=id.split(',');return {d,x:+x,z:+z}}
+const neighbors=(d,x,z)=>d==='h'?[[x,z],[x,z-1]]:[[x,z],[x-1,z]]
+function getEdge(m,d,x,z){
+ let [a,b]=neighbors(d,x,z),A=at(m,...a),B=at(m,...b)
+ if(!A&&!B)return null
+ return m.walls[edge(d,x,z)]||((!A||!B)?'auto':null)
+}
+const sides=(x,z)=>[['h',x,z],['h',x,z+1],['v',x,z],['v',x+1,z]]
+function wallMap(m){
+ let walls=new Map()
+ for(let pos of floorKeys(m))for(let [d,x,z] of sides(...pos.split(',').map(Number))){
+  let type=getEdge(m,d,x,z)
+  if(type)walls.set(edge(d,x,z),{type,d,x,z})
+ }
+ return walls
+}
+const itemNames={pool:'プール',plant:'ろ過設備',stand:'観客席',tank:'水槽',tree:'植栽',bench:'ベンチ',counter:'受付カウンター',sign:'フロアサイン'}
+const sizes={pool:[16,10,1.09],plant:[4,3,2.52],stand:[10,5,2.76],tank:[3,2,2.1],tree:[1,1,2.3],bench:[2,1,.48],counter:[4,1,1.06],sign:[1,1,1.85]}
+const newItem=(kind,x,z,o={})=>({kind,x,z,w:sizes[kind][0],d:sizes[kind][1],h:sizes[kind][2],rot:0,tone:0,...o})
+const occupied=(o,x,z,pad=0)=>x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
+function part(m,o){o.id=m.seed++;m.items.push(o);return o}
+function rect(m,x,z,w,d,sty='stone'){
+ for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)m.tiles[key(a,b)]=sty
+}
+function partition(m,d,x,z,n,style='wall'){
+ for(let i=0;i<n;i++)m.walls[edge(d,x+(d==='h'?i:0),z+(d==='v'?i:0))]=style
+}
+const isWater=o=>o?.kind==='tank'||o?.kind==='pool'
+function verify(m,o){
+ if(!o||o.w<1||o.d<1)return '寸法を確認してください'
+ if(o.h>m.ceiling-.29)return '建物の設定で天井を高くしてください'
+ for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++){
+  if(!at(m,x,z))return '床のある場所に置けます'
+  if((x>o.x&&getEdge(m,'v',x,z))||(z>o.z&&getEdge(m,'h',x,z)))return '壁や出入口をまたいでいます'
+  if(sides(x,z).some(e=>getEdge(m,...e)==='door'))return '出入口の前を空けてください'
+ }
+ if(m.items.some(a=>a.id!==o.id&&o.x<a.x+a.w&&o.x+o.w>a.x&&o.z<a.z+a.d&&o.z+o.d>a.z))return '別の設備と重なっています'
+ return ''
+}
+function blueprint(layout='gallery'){
+ let m={version:1,tiles:{},walls:{},items:[],seed:1,spawn:[0,6.87],style:'navy',ceiling:5,light:1,name:'しおさい水族館'}
+ const tank=(x,z,w,d,h,tone=0)=>part(m,newItem('tank',x,z,{w,d,h,tone}))
+ const fill=(k,p)=>p.forEach(([x,z])=>part(m,newItem(k,x,z)))
+ if(layout==='land'){m.spawn=[.5,.5];return m}
+ if(layout==='empty'){
+  rect(m,-10,-7,20,14);partition(m,'h',-1,7,2,'door');m.spawn=[.5,5.5];return m
+ }
+ if(layout==='trial'){
+  rect(m,-7,-6,15,8)
+  partition(m,'v',0,1,1,'door');partition(m,'h',0,2,1,'door')
+  partition(m,'v',2,-4,4,'door');partition(m,'h',-1,2,1,'door');partition(m,'h',1,2,1,'door')
+  tank(-2,-5,3,2,2.1);tank(3,-6,3,2,2.1);fill('sign',[[-2,0]])
+  m.spawn=[.5,.5];return m
+ }
+ if(layout==='loop'){
+  m.ceiling=6
+  rect(m,-20,-12,40,24)
+  rect(m,-8,12,16,3)
+  rect(m,-9,-12,18,6,'slate')
+  rect(m,-9,-6,18,12,'sand')
+  rect(m,-8,-3,16,6)
+  rect(m,-2,-6,4,21,'sand')
+  for(let x of [-9,9]){
+   partition(m,'v',x,-12,6,'oak')
+   partition(m,'v',x,-6,3,'door')
+   partition(m,'v',x,-3,6,'wall')
+   partition(m,'v',x,3,3,'door')
+   partition(m,'v',x,6,6,'oak')
+  }
+  partition(m,'h',-2,15,4,'door')
+  tank(-6,-11,12,4,4.6)
+  tank(-7,-2,5,4,2.75,2);tank(2,-2,5,4,2.75,1)
+  for(let side of [-1,1]){
+   let west=side<0
+   rect(m,west?-15:10,-7,5,15,'slate')
+   tank(west?-19:14,-11,5,2,2.5,1);tank(west?-12:10,-11,2,2,1.4,2)
+   for(let z of [-6,-1,4])tank(west?-19:17,z,2,3,2.15,(z+6)%3)
+   tank(west?-19:11,9,8,2,3.2,west?0:2)
+   for(let z of [-6,-2,2,6]){
+    let mini=z===-2||z===6
+    tank(west?-14:12,z,mini?1:2,mini?1:2,mini?1.15:1.73,mini?1:0)
+   }
+   tank(west?-7:4,6,3,2,1.66)
+  }
+  fill('counter',[[-7,11],[3,11]])
+  fill('bench',[[-6,3],[4,3],[-12,-1],[10,-1],[-11,7],[10,7],[-6,13],[4,13]])
+  fill('tree',[[-8,-10],[7,-10],[-8,10],[7,10],[-15,7],[14,7],[-16,-8],[15,-8],[-8,14],[7,14]])
+  fill('sign',[[-3,10],[2,10]])
+  m.spawn=[0,13.45]
+  return m
+ }
+ if(layout==='compact'){
+  rect(m,-8,-6,16,12);rect(m,-2,-6,4,12,'sand');partition(m,'h',-1,6,2,'door')
+  for(let x of [-7,3])for(let z of [-5,0])tank(x,z,4,2,2.2)
+  fill('bench',[[-5,4],[3,4]]);fill('tree',[[-7,4],[6,4]])
+  tank(-2,-5,4,2,3);m.spawn=[.5,4.5];return m
+ }
+ rect(m,-14,-9,28,16);rect(m,-10,7,20,2);rect(m,-2,-9,4,18,'sand');rect(m,-14,-1,28,3,'sand')
+ rect(m,-5,-9,10,6,'slate')
+ for(let x of [-13,7]){rect(m,x,-8,6,6,'slate');rect(m,x,2,6,4,'slate')}
+ rect(m,-6,4,12,5,'stone');partition(m,'h',-1,9,2,'door')
+ for(let x of [-6,6]){
+  partition(m,'v',x,-9,4,'oak');partition(m,'v',x,-5,2,'door');partition(m,'v',x,-3,2,'wall')
+  partition(m,'v',x,2,3,'oak')
+ }
+ partition(m,'h',-14,0,3);partition(m,'h',11,0,3)
+ tank(-4,-8,8,3,3.7)
+ tank(-13,-8,5,2,2.45,1);tank(8,-8,5,2,2.45)
+ tank(-13,-4,2,2,1.75);tank(11,-4,2,2,1.75,1)
+ tank(-4,-1,2,2,1.45,1);tank(2,-1,2,2,1.45)
+ tank(-13,2,4,2,2.1);tank(9,2,4,2,2.1,1)
+ tank(-9,5,2,2,1.6,1);tank(7,5,2,2,1.6)
+ fill('tree',[[-5,-8],[4,-8],[-13,5],[12,5],[-5,4],[4,4],[-8,-3],[7,-3],[-10,7],[9,7]])
+ fill('bench',[[-4,2],[2,2],[-10,-4],[8,-4],[-5,7],[3,7]])
+ fill('sign',[[-2,5],[1,5]])
+ return m
+}
+function pathCheck(m,start,force=false){
+ let all=new Set(floorKeys(m))
+ for(let a of m.items)for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)all.delete(key(x,z))
+ let first=null,doors=[]
+ let [sx,sz]=start||m.spawn,dist=Infinity
+ for(let p of all){let [x,z]=p.split(',').map(Number),d=(x+.5-sx)**2+(z+.5-sz)**2;if(d<dist){first=p;dist=d}}
+ for(let [id,type] of Object.entries(m.walls))if(type==='door'){
+  let {d,x,z}=parseEdge(id),arr=neighbors(d,x,z).map(a=>key(...a)).filter(k=>all.has(k))
+  if(arr.length===1)doors.push(arr[0])
+ }
+ if(!force&&doors.length)first=doors[0]
+ let reached=new Set(),q=first?[first]:[],prev={}
+ if(first)reached.add(first)
+ for(let p of q){
+  let [x,z]=p.split(',').map(Number)
+  for(let [i,j,d,u,v] of [[x-1,z,'v',x,z],[x+1,z,'v',x+1,z],[x,z-1,'h',x,z],[x,z+1,'h',x,z+1]]){
+   let k=key(i,j),b=getEdge(m,d,u,v)
+   if(!reached.has(k)&&all.has(k)&&(!b||b==='door')){reached.add(k);prev[k]=p;q.push(k)}
+  }
+ }
+ let goals=new Map()
+ for(let o of m.items)if(isWater(o)){
+  let pick=q.find(k=>{let [x,z]=k.split(',').map(Number)
+   if(x>=o.x&&x<o.x+o.w){
+    if(z===o.z-1)return !getEdge(m,'h',x,z+1)
+    if(z===o.z+o.d)return !getEdge(m,'h',x,z)
+   }
+   if(z>=o.z&&z<o.z+o.d){
+    if(x===o.x-1)return !getEdge(m,'v',x+1,z)
+    if(x===o.x+o.w)return !getEdge(m,'v',x,z)
+   }
+   return false
+  })
+  goals.set(o.id,pick)
+ }
+ return {first,doors,all,reached,prev,goals,blocked:[...goals.values()].filter(k=>!k).length}
+}
+const cellPoint=p=>p.split(',').map(n=>Number(n)+.5)
+function canWalk(m,x,z,r=.225){
+ for(let dx of [-r,r])for(let dz of [-r,r])if(!at(m,x+dx,z+dz))return false
+ for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++){
+  for(let [d,u,v] of sides(i,j)){
+   let k=getEdge(m,d,u,v)
+   if(k&&k!=='door'&&Math.abs(d==='v'?x-u:z-v)<r+.07)return false
+  }
+ }
+ return !m.items.some(a=>occupied(a,x,z,r-.03))
+}
+function viewFrom(m,o,cell){
+ let [x,z]=cellPoint(cell),cx=o.x+o.w/2,cz=o.z+o.d/2
+ let sx=x<o.x?-1:x>o.x+o.w?1:0,sz=z<o.z?-1:z>o.z+o.d?1:0
+ const freeMove=(dx,dz,distance,slide=false)=>{
+  for(let i=0;i<Math.floor(distance*10);i++){
+   const nx=x+dx*.1,nz=z+dz*.1
+   if(!canWalk(m,nx,nz))break
+   if(slide&&(sx?getEdge(m,'v',sx<0?o.x:o.x+o.w,Math.floor(nz)):getEdge(m,'h',Math.floor(nx),sz<0?o.z:o.z+o.d)))break
+   x=nx;z=nz
+  }
+ }
+ if(sx)freeMove(0,Math.sign(cz-z),Math.abs(cz-z),true)
+ if(sz)freeMove(Math.sign(cx-x),0,Math.abs(cx-x),true)
+ let along=sx?o.d:o.w
+ if(o.kind!=='pool')freeMove(sx,sz,Math.min(8,Math.max(1.1,along*.47,o.h*.63)))
+ let yaw=Math.atan2(cx-x,z-cz)
+ let pitch=Math.atan2(o.h*.55-1.62,Math.max(.85,Math.hypot(cx-x,cz-z)-.5*(sx?o.w:o.d)))
+ if(o.kind==='pool')pitch=-.29
+ return {x,z,yaw,pitch}
+}
+function validateProject(m){
+ if(!m||!m.tiles||!m.walls||m.tiles.constructor!==Object||m.walls.constructor!==Object)return false
+ if(!m||m.version!==1||typeof m.name!=='string'||!Array.isArray(m.items)||m.items.length>1000||!Number.isInteger(m.seed)||m.seed<1||!Number.isFinite(m.light)||m.light<.4||m.light>2||(!Number.isInteger(m.ceiling)||m.ceiling<4||m.ceiling>18)||!['navy','stone','oak'].includes(m.style)||!Array.isArray(m.spawn)||m.spawn.length!==2||!m.spawn.every(Number.isFinite))return false
+ if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
+ if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
+ if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
+ if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
+ if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
+ if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=56&&o.d>=1&&o.d<=56&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<m.ceiling))return false
+ return m.items.every(o=>{
+  if(o.kind==='plant'&&(![0,1,2,3].includes(o.level)||![0,1,2,3].includes(o.rot)||![0,50,75,100,120].includes(o.speed)||!Number.isFinite(o.dirt)||o.dirt<0||o.dirt>100))return false
+  if(o.kind==='pool'&&(!Number.isFinite(o.depth)||o.depth<1||o.depth>18||!Number.isFinite(o.shelf)||o.shelf<0||o.shelf>40||o.w<4||o.d<4||![0,1,2,3,4].includes(o.profile)))return false
+  if(o.filter!=null&&(!Number.isInteger(o.filter)||!m.items.some(p=>p.id===o.filter&&p.kind==='plant')))return false
+  if(o.via!=null&&(!Array.isArray(o.via)||o.via.length!==2||!o.via.every(n=>Number.isInteger(n)&&Math.abs(n)<=LIM)))return false
+  if(o.cycle!=null&&![1,2,4].includes(o.cycle))return false
+  if(o.bore!=null&&![0,1,2,3,4].includes(o.bore))return false
+  if(o.quality!=null&&(!Number.isFinite(o.quality)||o.quality<0||o.quality>100))return false
+  return !verify(m,o)
+ })
+}
+
+export {LIM,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

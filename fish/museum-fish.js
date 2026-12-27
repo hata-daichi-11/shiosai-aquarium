@@ -1,0 +1,461 @@
+// しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
+// 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
+import * as T from '../three.js'
+import { Museum } from '../build.js'
+import { GLTFLoader } from './lib/GLTFLoader.js'
+import { makeTank, waterPatch, clearGlass, TIME } from './water.js'
+
+const TAU = Math.PI * 2
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+const MODELS = new URL('../tank/models/', import.meta.url)
+
+/* ============ 泳ぎ方の型 ============
+   stride：尾を1回振るごとに進む距離（体長の何倍か）  rmin：いちばん小さく曲がれる半径（体長の何倍か）
+   piv：その場で向きを変える速さ  env：頭(0)から尾(1)への振れ幅の分布  wave：体にのる波の数  amp：尾の振れ幅 */
+const LOCO = {
+  sub:   { stride: .6,  rmin: .22, piv: 1.3, env: [.22, -.62, 1.4], wave: 6,   amp: .075, bank: .1 },  // コイ・金魚：体の後ろ半分をくねらせる
+  car:   { stride: .68, rmin: .3,  piv: 1,   env: [.2, -.82, 1.62], wave: 6.3, amp: .07,  bank: .1 },  // イワシ・ブリ：後ろ3分の1を中心に
+  thun:  { stride: .85, rmin: 1,   piv: .25, env: [.12, -.5, 1.38], wave: 5,   amp: .06,  bank: .16 }, // マグロ・カツオ：尾だけを振る
+  shark: { stride: .55, rmin: .8,  piv: .15, env: [.3, -.6, 1.3],   wave: 5.4, amp: .085, bank: .2 },  // サメ：ゆっくり大きく
+  ang:   { stride: .42, rmin: .12, piv: 1,   env: [.45, .15, .4],   wave: 10,  amp: .09,  bank: .05 }, // ウナギ：体全体を波打たせる
+  pec:   { stride: .6,  rmin: .15, piv: 2.2, env: [.2, -.6, 1.4],   wave: 5.5, amp: .06,  bank: .06 }, // チョウチョウウオ・フグ：胸びれで進む
+  ray:   { stride: 1.1, rmin: .9,  piv: .3,  env: null, wave: 0, amp: 0, bank: .45 }                   // エイ：翼を羽ばたく
+}
+
+/* ============ 生き物（すべて実物の3Dスキャン、CC0） ============
+   L：体長(m)  v：ふだんの速さ(m/s)  b：暮らし方  lo：泳ぎ方  flip：モデルの頭と尾が逆  pre：向きが整えてあるモデル */
+const SP = {
+  sardine:   { name: 'マイワシ', L: .18, v: .55, b: 'school', lo: 'car', pre: 1 },
+  fusilier:  { name: 'ニセタカサゴ', L: .26, v: .6, b: 'school', lo: 'car', pre: 1 },
+  katsuo:    { name: 'カツオ', L: .6, v: 1.3, b: 'school', lo: 'thun', pre: 1 },
+  buri:      { name: 'ブリ', L: .9, v: 1.1, b: 'school', lo: 'car', pre: 1 },
+  yellowfin: { name: 'キハダ', L: 1.3, v: 1.5, b: 'cruise', lo: 'thun', pre: 1 },
+  maguro:    { name: 'クロマグロ', L: 2, v: 1.8, b: 'cruise', lo: 'thun', pre: 1, flip: 1 },
+  blueshark: { name: 'ヨシキリザメ', L: 2.4, v: 1.1, b: 'cruise', lo: 'shark', pre: 1 },
+  hammer:    { name: 'シロシュモクザメ', L: 2.6, v: 1.1, b: 'cruise', lo: 'shark', pre: 1 },
+  nekozame:  { name: 'ネコザメ', L: 1, v: .35, b: 'bottom', lo: 'shark', pre: 1 },
+  tobiei:    { name: 'トビエイ', L: 1.3, v: .8, b: 'cruise', lo: 'ray', pre: 1, flip: 1, ray: .09 },
+  akaei:     { name: 'アカエイ', L: 1.1, v: .3, b: 'bottom', lo: 'ray', pre: 1, flip: 1, ray: .06 },
+  kinchaku:  { name: 'キンチャクダイ', L: .24, v: .16, b: 'solo', lo: 'pec', pre: 1, ampK: .55 },
+  lionfish:  { name: 'ミノカサゴ', L: .26, v: .1, b: 'solo', lo: 'pec', pre: 1, ampK: .45 },
+  parrot:    { name: 'ナンヨウブダイ', L: .42, v: .3, b: 'solo', lo: 'pec', pre: 1, ampK: .6 },
+  hatatate:  { name: 'ハタタテダイ', L: .18, v: .14, b: 'solo', lo: 'pec', pre: 1, ampK: .55 },
+  fugu:      { name: 'シマキンチャクフグ', L: .09, v: .07, b: 'solo', lo: 'pec', pre: 1, ampK: .5 },
+  akahata:   { name: 'アカハタ', L: .3, v: .16, b: 'bottom', lo: 'sub', pre: 1 },
+  matsukasa: { name: 'マツカサウオ', L: .15, v: .08, b: 'solo', lo: 'pec', pre: 1, ampK: .4 },
+  koi:       { name: 'コイ', L: .7, v: .3, b: 'solo', lo: 'sub', pre: 1 },
+  funa:      { name: 'フナ', L: .16, v: .2, b: 'solo', lo: 'sub', pre: 1 },
+  mugitsuku: { name: 'ムギツク', L: .13, v: .2, b: 'solo', lo: 'car', pre: 1 },
+  oikawa:    { name: 'オイカワ', L: .13, v: .26, b: 'school', lo: 'car', pre: 1 },
+  kawamutsu: { name: 'カワムツ', L: .14, v: .24, b: 'school', lo: 'car', pre: 1 },
+  tabira:    { name: 'タビラ', L: .07, v: .13, b: 'school', lo: 'car', pre: 1, flip: 1 },
+  unagi:     { name: 'ニホンウナギ', L: .75, v: .25, b: 'solo', lo: 'ang', pre: 1 },
+  wakin:     { name: '和金', L: .14, v: .15, b: 'solo', lo: 'sub', pre: 1, file: 'kingyo', tint: [1.75, .8, .42] },
+  medaka:    { name: 'メダカ', L: .035, v: .07, b: 'school', lo: 'car', pre: 1 },
+  paradise:  { name: 'タイワンキンギョ', L: .09, v: .09, b: 'solo', lo: 'pec', pre: 1, flip: 1 },
+  barramundi:{ name: 'バラマンディ', L: .8, v: .4, b: 'solo', lo: 'sub', file: '../barramundi' }
+}
+
+/* ============ 展示テーマ（水槽ごとに選べる） ============
+   ref：この数を入れるときの水量の目安(m³)。水槽の水量に合わせて数を増減する */
+const THEMES = {
+  kuroshio: { name: '黒潮の回遊魚', ref: 150, fish: { sardine: 260, fusilier: 50, katsuo: 24, buri: 10, yellowfin: 6, maguro: 3, blueshark: 2, hammer: 2, tobiei: 2, akaei: 2, nekozame: 2 } },
+  reef:     { name: '岩礁の魚', ref: 12, fish: { fusilier: 14, hatatate: 4, kinchaku: 3, fugu: 3, lionfish: 2, parrot: 2, akahata: 2, matsukasa: 2 } },
+  river:    { name: '川と湖の魚', ref: 12, fish: { tabira: 26, oikawa: 18, kawamutsu: 12, funa: 5, mugitsuku: 5, koi: 3, unagi: 1 } },
+  pond:     { name: '金魚とメダカ', ref: 3, fish: { medaka: 24, wakin: 8, mugitsuku: 3, paradise: 2 } },
+  monster:  { name: '大型淡水魚', ref: 20, fish: { barramundi: 3, koi: 3, funa: 8, unagi: 2 } },
+  none:     { name: '魚を入れない', ref: 1, fish: {} }
+}
+// おまかせ：大きさとガラスの色から決める
+function autoTheme(o) {
+  const big = o.w >= 8 || o.d >= 8 || (o.h >= 4 && Math.max(o.w, o.d) >= 5)
+  if (big) return 'kuroshio'
+  if (o.w * o.d <= 4 || o.h < 1.8) return 'pond'
+  return o.tone === 1 ? 'river' : o.tone === 3 ? 'monster' : 'reef'
+}
+const themeOf = o => THEMES[o.fish] ? o.fish : autoTheme(o)
+
+/* ============ 水槽の中の、泳げる範囲 ============ */
+function waterBox(o) {
+  const f = Math.min(.49, o.h * .28)
+  return {
+    min: new T.Vector3(o.x + .1, f + .14, o.z + .1),
+    max: new T.Vector3(o.x + o.w - .1, o.h - .22, o.z + o.d - .1)
+  }
+}
+// その生き物が無理なく泳げる大きさか
+function fits(sp, box) {
+  const w = box.max.x - box.min.x, d = box.max.z - box.min.z, h = box.max.y - box.min.y
+  const short = Math.min(w, d), long = Math.max(w, d)
+  if (sp.b === 'cruise') return short >= sp.L * 1.5 && long >= sp.L * 4 && h >= sp.L * .7
+  if (sp.b === 'school') return short >= sp.L * 5 && h >= sp.L * 3
+  return short >= sp.L * 2.2 && h >= sp.L * (sp.ray ? .6 : 1.2)
+}
+function plan(o) {
+  const th = THEMES[themeOf(o)], box = waterBox(o)
+  const vol = (box.max.x - box.min.x) * (box.max.y - box.min.y) * (box.max.z - box.min.z)
+  const k = clamp(vol / th.ref, .3, 3)
+  const out = []
+  for (const [key, n0] of Object.entries(th.fish)) {
+    const sp = SP[key]; if (!fits(sp, box)) continue
+    // 大きな魚は、水槽が大きくても増やしすぎない（狭く見えないように）
+    let n = Math.round(n0 * (sp.L >= 1 ? Math.min(k, 1.3) : k)); if (n0 > 0 && n < 1) n = 1
+    if (sp.b === 'school' && n < 6) n = Math.min(6, Math.round(n0 * .5) || 1)
+    if (n > 0) out.push([key, Math.min(n, 400)])
+  }
+  return out
+}
+
+/* ============ 3D モデル ============ */
+const loader = new GLTFLoader()
+const cache = {}
+async function fetchModel(key) {
+  const base = new URL((SP[key].file || key) + '.glb', MODELS).href
+  let buf
+  try { const r = await fetch(base); if (!r.ok) throw 0; buf = await r.arrayBuffer() }
+  catch {
+    // .glb を返せない場所（一部のプレビュー）向け：Base64 にした同じファイル
+    const r = await fetch(base + '.json'); if (!r.ok) throw new Error('HTTP ' + r.status)
+    const s = atob(await r.json()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i)
+    buf = u.buffer
+  }
+  return new Promise((res, rej) => loader.parse(buf, '', res, rej))
+}
+// 体の長さを1、頭を +X、背を +Y にそろえる。aU＝頭0〜尾1（エイは体の中心0〜翼の先1）
+function normalize(root, sp) {
+  root.updateMatrixWorld(true)
+  const parts = []
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry?.attributes.position) return
+    const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld)
+    if (sp.ray) g.applyMatrix4(new T.Matrix4().makeRotationX(Math.PI / 2))
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
+    g.morphAttributes = {}
+    parts.push({ g, mat: Array.isArray(o.material) ? o.material[0] : o.material })
+  })
+  if (!parts.length) throw new Error('no mesh')
+  const box = new T.Box3(); parts.forEach(p => { p.g.computeBoundingBox(); box.union(p.g.boundingBox) })
+  const size = box.getSize(new T.Vector3()).toArray(), c = box.getCenter(new T.Vector3())
+  let ax = [0, 1, 2].sort((a, b) => size[b] - size[a])
+  if (ax[1] !== 1 && ax[2] === 1 && size[1] > size[ax[1]] * .8) ax = [ax[0], 1, ax[1]]
+  if (sp.pre) ax = [0, 1, 2]
+  const L = size[ax[0]]
+  const build = sx => {
+    const e = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; e[0][ax[0]] = sx / L; e[1][ax[1]] = 1 / L
+    const det = (a, b, d) => a[0] * (b[1] * d[2] - b[2] * d[1]) - a[1] * (b[0] * d[2] - b[2] * d[0]) + a[2] * (b[0] * d[1] - b[1] * d[0])
+    e[2][ax[2]] = 1 / L; if (det(e[0], e[1], e[2]) < 0) e[2][ax[2]] = -1 / L
+    return new T.Matrix4().set(...e[0], 0, ...e[1], 0, ...e[2], 0, 0, 0, 0, 1).multiply(new T.Matrix4().makeTranslation(-c.x, -c.y, -c.z))
+  }
+  // 頭の向きを推定：両端の幅を比べる（幅の広い側が頭）
+  const M0 = build(1), v = new T.Vector3(); let wh = 0, nh = 0, wt = 0, nt = 0
+  for (const p of parts) {
+    const a = p.g.attributes.position
+    for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(M0); if (v.x > .35) { wh += Math.abs(v.z); nh++ } else if (v.x < -.35) { wt += Math.abs(v.z); nt++ } }
+  }
+  const autoFlip = nh && nt && wh / nh < wt / nt
+  const M = build(autoFlip !== !!sp.flip ? -1 : 1)
+  for (const p of parts) {
+    p.g.applyMatrix4(M); if (!p.g.attributes.normal) p.g.computeVertexNormals()
+    const a = p.g.attributes.position, u = new Float32Array(a.count)
+    let zm = 1e-4; if (sp.ray) for (let i = 0; i < a.count; i++) zm = Math.max(zm, Math.abs(a.getZ(i)))
+    for (let i = 0; i < a.count; i++) u[i] = sp.ray ? clamp(Math.abs(a.getZ(i)) / zm, 0, 1) : clamp(.5 - a.getX(i), 0, 1)
+    p.g.setAttribute('aU', new T.BufferAttribute(u, 1))
+  }
+  return parts
+}
+// 頂点を動かして泳がせる材質：尾の波、曲がるときのしなり、エイの羽ばたき
+function swimMaterial(src, sp, U) {
+  const lo = LOCO[sp.lo]
+  const m = src && src.isMeshStandardMaterial ? src.clone() : new T.MeshStandardMaterial({ map: src?.map || null, color: src?.color || 0xbbbbbb, roughness: .55 })
+  m.side = T.DoubleSide
+  if (sp.tint) m.color.setRGB(...sp.tint)
+  // 館内の照明は上からなので、腹側が暗くなりすぎないよう少しだけ自分の色で光らせる
+  if (m.map) { m.emissiveMap = m.map; m.emissive = new T.Color(sp.tint ? .12 : .16, sp.tint ? .1 : .16, sp.tint ? .08 : .17) }
+  const env = lo.env || [0, 0, 0]
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uAmp = { value: sp.ray || lo.amp * (sp.ampK ?? 1) }
+    sh.uniforms.uWave = { value: lo.wave }
+    sh.uniforms.uEnv = { value: new T.Vector3(...env) }
+    sh.vertexShader = 'attribute float aU; attribute vec3 aSw; uniform float uAmp, uWave; uniform vec3 uEnv;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ph = aSw.x;
+        ${sp.ray ? `
+        float fl = sin(ph - aU * 1.6);
+        transformed.y += fl * uAmp * (.5 + .5 * aSw.z) * pow(aU, 1.6);` : `
+        float env = uAmp * aSw.z * max(uEnv.x + uEnv.y * aU + uEnv.z * aU * aU, 0.0);
+        float xc = aU - .5;
+        transformed.z += sin(ph - aU * uWave) * env + aSw.y * xc * xc * .5;`}`)
+  }
+  m.customProgramCacheKey = () => 'shiosai-fish-' + (sp.ray ? 'ray' : 'body')
+  // 水槽の水：通ってきた水の色、水面から落ちる光の網目
+  return U ? waterPatch(m, U) : m
+}
+function assets(key) {
+  return cache[key] ||= fetchModel(key).then(g => {
+    const sp = SP[key]
+    return normalize(g.scene, sp)
+  })
+}
+
+/* ============ 群れ（水槽ひとつの、ひと種類） ============ */
+const ST_GO = 0, ST_HOVER = 1, ST_REST = 2
+class School {
+  constructor(key, n, box, root, U) {
+    this.U = U
+    const sp = this.sp = SP[key]; this.key = key; this.n = n; this.box = box
+    this.lo = LOCO[sp.lo]
+    this.mat = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(0, 0, 0, 'YZX'); this.v = new T.Vector3(); this.sc = new T.Vector3()
+    const L = sp.L
+    this.p = new Float32Array(n * 3); this.th = new Float32Array(n); this.ps = new Float32Array(n)
+    this.s = new Float32Array(n); this.w = new Float32Array(n); this.ph = new Float32Array(n)
+    this.goal = new Float32Array(n * 3); this.tm = new Float32Array(n); this.st = new Uint8Array(n)
+    this.kick = new Float32Array(n); this.cr = new Float32Array(n)
+    this.sw = new Float32Array(n * 3)
+    // 体の大きさ・速さの個体差
+    this.size = new Float32Array(n)
+    // 群れ全体の行き先
+    this.G = new T.Vector3(); this.Gt = 0
+    const lo = this.lim(L)
+    for (let i = 0; i < n; i++) {
+      this.size[i] = L * (.88 + Math.random() * .24)
+      this.cr[i] = sp.v * (.85 + Math.random() * .3)
+      this.p[i * 3] = lo.min.x + Math.random() * (lo.max.x - lo.min.x)
+      this.p[i * 3 + 1] = sp.b === 'bottom' ? lo.min.y : lo.min.y + (.25 + .55 * Math.random()) * (lo.max.y - lo.min.y)
+      this.p[i * 3 + 2] = lo.min.z + Math.random() * (lo.max.z - lo.min.z)
+      this.th[i] = Math.random() * TAU; this.s[i] = this.cr[i] * .7; this.ph[i] = Math.random() * TAU
+      this.tm[i] = Math.random() * 3
+      this.pick(i)
+    }
+    if (sp.b === 'school') {
+      // 群れははじめ、ひとかたまりで置く
+      const c = new T.Vector3(); this.schoolGoal(c); const r = Math.cbrt(n) * L * 1.2
+      for (let i = 0; i < n; i++) {
+        this.p[i * 3] = clamp(c.x + (Math.random() - .5) * r * 2, lo.min.x, lo.max.x)
+        this.p[i * 3 + 1] = clamp(c.y + (Math.random() - .5) * r, lo.min.y, lo.max.y)
+        this.p[i * 3 + 2] = clamp(c.z + (Math.random() - .5) * r * 2, lo.min.z, lo.max.z)
+        this.th[i] = 0
+      }
+      this.schoolGoal(this.G)
+    }
+    this.meshes = []; this.root = root
+    this.dead = false
+    assets(key).then(parts => { if (!this.dead) this.attach(parts) }).catch(e => console.warn('魚のモデルを読み込めませんでした:', key, e))
+  }
+  // 体の大きさのぶん、壁から離した範囲
+  lim(L) {
+    const m = Math.max(.05, L * .55), b = this.box
+    const r = { min: b.min.clone().addScalar(m), max: b.max.clone().addScalar(-m) }
+    r.min.y = b.min.y + Math.max(.04, L * (this.sp.ray ? .08 : .25)); r.max.y = Math.max(r.min.y + .01, b.max.y - L * .3)
+    for (const a of ['x', 'z']) if (r.min[a] > r.max[a]) r.min[a] = r.max[a] = (b.min[a] + b.max[a]) / 2
+    return r
+  }
+  rndIn(out, zone = [.15, .9]) {
+    const r = this.lim(this.sp.L)
+    out.set(r.min.x + Math.random() * (r.max.x - r.min.x), r.min.y + (zone[0] + Math.random() * (zone[1] - zone[0])) * (r.max.y - r.min.y), r.min.z + Math.random() * (r.max.z - r.min.z))
+    return out
+  }
+  schoolGoal(out) { return this.rndIn(out, [.25, .8]) }
+  // ひとりで泳ぐ魚の、次の行き先と過ごし方
+  pick(i) {
+    const sp = this.sp, g = this.v
+    if (sp.b === 'cruise') {
+      // 回遊魚：水槽の遠い側へ大きく
+      const r = this.lim(sp.L), px = this.p[i * 3], pz = this.p[i * 3 + 2]
+      for (let k = 0; k < 6; k++) { this.rndIn(g, [.2, .85]); if (Math.hypot(g.x - px, g.z - pz) > .45 * Math.hypot(r.max.x - r.min.x, r.max.z - r.min.z)) break }
+      this.st[i] = ST_GO; this.tm[i] = 6 + Math.random() * 10
+    } else if (sp.b === 'bottom') {
+      this.rndIn(g, [0, .12]); const rest = Math.random() < .45
+      this.st[i] = rest ? ST_REST : ST_GO; this.tm[i] = rest ? 4 + Math.random() * 8 : 5 + Math.random() * 6
+    } else {
+      const hover = sp.b === 'solo' && Math.random() < .4
+      this.rndIn(g, [.1, .9])
+      if (hover) g.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2])
+      this.st[i] = hover ? ST_HOVER : ST_GO; this.tm[i] = hover ? 2 + Math.random() * 5 : 4 + Math.random() * 6
+    }
+    this.goal[i * 3] = g.x; this.goal[i * 3 + 1] = g.y; this.goal[i * 3 + 2] = g.z
+  }
+  attach(parts) {
+    const n = this.n
+    this.im = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.im.setUsage(T.DynamicDrawUsage)
+    this.swA = new T.InstancedBufferAttribute(this.sw, 3); this.swA.setUsage(T.DynamicDrawUsage)
+    for (const { g, mat } of parts) {
+      const m = swimMaterial(mat, this.sp, this.U)
+      const geo = new T.BufferGeometry()
+      for (const k in g.attributes) geo.setAttribute(k, g.attributes[k])
+      if (g.index) geo.setIndex(g.index)
+      geo.setAttribute('aSw', this.swA)
+      const mesh = new T.InstancedMesh(geo, m, n)
+      mesh.instanceMatrix = this.im; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false
+      this.root.add(mesh); this.meshes.push(mesh)
+    }
+    this.write()
+  }
+  step(dt, t) {
+    const sp = this.sp, lo = this.lo, n = this.n, P = this.p, school = sp.b === 'school'
+    const r = this.lim(sp.L), D = new T.Vector3(), G = this.G
+    if (school) {
+      // 群れの行き先：着いたら次へ。ときどき、その場で渦を巻く
+      let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += P[i * 3]; cy += P[i * 3 + 1]; cz += P[i * 3 + 2] }
+      cx /= n; cy /= n; cz /= n
+      this.Gt -= dt
+      if (this.Gt < 0 || Math.hypot(G.x - cx, G.y - cy, G.z - cz) < sp.L * 4) { this.schoolGoal(G); this.Gt = 6 + Math.random() * 8 }
+      this.cx = cx; this.cy = cy; this.cz = cz
+    }
+    const K = Math.min(n - 1, 14), stride = Math.max(1, Math.floor((n - 1) / Math.max(K, 1)))
+    for (let i = 0; i < n; i++) {
+      const i3 = i * 3, L = this.size[i], cr = this.cr[i]
+      let px = P[i3], py = P[i3 + 1], pz = P[i3 + 2]
+      const th = this.th[i], ps = this.ps[i], cp = Math.cos(ps)
+      const fx = Math.cos(th) * cp, fy = Math.sin(ps), fz = -Math.sin(th) * cp
+      let want = cr
+      D.set(0, 0, 0)
+      if (school) {
+        // 仲間：近すぎれば離れ、向きと速さをそろえ、群れの中心へ寄る。真後ろの仲間は見えない
+        let ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, cnt = 0, vs = 0
+        const R = L * 4, Rs = L * 1.1
+        for (let k = 1; k <= K; k++) {
+          const j = (i + k * stride + (t * 7 | 0)) % n; if (j === i) continue
+          const dx = P[j * 3] - px, dy = P[j * 3 + 1] - py, dz = P[j * 3 + 2] - pz, d = Math.hypot(dx, dy, dz)
+          if (d > R || d < 1e-5) continue
+          if ((dx * fx + dy * fy + dz * fz) / d < -.75) continue
+          const cj = Math.cos(this.ps[j])
+          ax += Math.cos(this.th[j]) * cj; ay += Math.sin(this.ps[j]); az += -Math.sin(this.th[j]) * cj; vs += this.s[j]; cnt++
+          if (d < Rs) { const k2 = (Rs - d) / Rs / d; sx -= dx * k2; sy -= dy * k2; sz -= dz * k2 }
+        }
+        if (cnt) {
+          D.x += ax / cnt * 1.1; D.y += ay / cnt * .6; D.z += az / cnt * 1.1
+          want = clamp(vs / cnt, cr * .6, cr * 1.3) * .4 + cr * .6
+        }
+        D.x += sx * 2.2; D.y += sy * 2.2; D.z += sz * 2.2
+        const tx = (G.x - px) * .7 + (this.cx - px) * .5, ty = (G.y - py) * .7 + (this.cy - py) * .5, tz = (G.z - pz) * .7 + (this.cz - pz) * .5
+        const tl = Math.hypot(tx, ty, tz) || 1; D.x += tx / tl * .8; D.y += ty / tl * .5; D.z += tz / tl * .8
+        // 小さな魚は「尾を振って加速し、すっと滑る」を繰り返す
+        if (L < .3) { this.kick[i] -= dt; if (this.kick[i] < 0) this.kick[i] = .5 + Math.random() * 1.2; want *= .8 + .45 * Math.exp(-((1.7 - this.kick[i]) % 1.7) * 3) }
+      } else {
+        this.tm[i] -= dt
+        const gx = this.goal[i3] - px, gy = this.goal[i3 + 1] - py, gz = this.goal[i3 + 2] - pz, gd = Math.hypot(gx, gy, gz)
+        if (this.tm[i] < 0 || (this.st[i] === ST_GO && gd < L * 1.2)) this.pick(i)
+        const st = this.st[i]
+        if (st === ST_GO) { D.set(gx / (gd || 1), gy / (gd || 1), gz / (gd || 1)); if (gd < L * 4) want *= .55 + .45 * gd / (L * 4) }
+        else {
+          // 漂う・底で休む：少しだけ向きを変えながら、ほとんど止まっている
+          want = st === ST_REST ? 0 : cr * .06
+          D.set(fx + Math.sin(t * .3 + i) * .4, -fy * .5, fz + Math.cos(t * .27 + i * 2) * .4)
+          if (gd > L * 1.3) { D.set(gx / gd, gy / gd, gz / gd); want = cr * .3 }
+        }
+        if (sp.b === 'bottom') D.y -= .3
+      }
+      // ガラスや水面・底：少し先を見て、ぶつかる前に向きを変える
+      const s0 = Math.max(this.s[i], cr * .3)
+      const la = s0 * 1.2 + Math.min(s0 / (s0 / (lo.rmin * L) + lo.piv), 3) * 1.3 + L * .3
+      const lx = px + fx * la, ly = py + fy * la * .6, lz = pz + fz * la
+      let urg = 0
+      const push = (v, a, b) => v < a ? (a - v) / la : v > b ? (b - v) / la : 0
+      const ux = push(lx, r.min.x, r.max.x), uy = push(ly, r.min.y, r.max.y), uz = push(lz, r.min.z, r.max.z)
+      urg = Math.hypot(ux, uz)
+      D.x += ux * 4; D.y += uy * 3; D.z += uz * 4
+      // 向きを決める（頭の向きに進む。体ごと弧を描いて曲がる）
+      const dl = Math.hypot(D.x, D.z)
+      let e = dl > 1e-4 ? wrap(Math.atan2(-D.z, D.x) - th) : 0
+      if (Math.abs(e) > 2.3) {
+        // ほぼ真後ろへ向き直すときは、水槽の広い側へ回る
+        // 左へ曲がる向き（th が増える向き）＝ (-sinθ, -cosθ)
+        const side = -Math.sin(th) * ((r.min.x + r.max.x) / 2 - px) - Math.cos(th) * ((r.min.z + r.max.z) / 2 - pz)
+        e = Math.abs(e) * (side >= 0 ? 1 : -1)
+      }
+      const sNow = this.s[i]
+      const wmax = sNow / (lo.rmin * L) + lo.piv * (L < .5 ? 1 : .6)
+      const tau = L > 1 ? .6 : .3
+      const wt = clamp(e * 2.2, -wmax, wmax)
+      this.w[i] += (wt - this.w[i]) * Math.min(1, dt / tau)
+      this.th[i] = wrap(th + this.w[i] * dt)
+      const maxP = sp.ray || sp.b === 'bottom' ? .25 : sp.L > 1 ? .3 : .5
+      const pt = clamp(Math.atan2(D.y, Math.max(dl, 1e-3)), -maxP, maxP)
+      this.ps[i] += (pt - this.ps[i]) * Math.min(1, dt * 1.6)
+      // 速さ：急に曲がるときやガラスの近くでは落とす
+      want *= 1 - .45 * Math.min(Math.abs(e) / Math.PI, 1)
+      if (urg > .3) want *= 1 - .35 * Math.min(urg - .3, 1)
+      this.s[i] += (want - sNow) * Math.min(1, dt * (want > sNow ? 1.4 : .9))
+      const s = this.s[i], c2 = Math.cos(this.ps[i])
+      px += Math.cos(this.th[i]) * c2 * s * dt; py += Math.sin(this.ps[i]) * s * dt; pz += -Math.sin(this.th[i]) * c2 * s * dt
+      P[i3] = clamp(px, r.min.x, r.max.x); P[i3 + 1] = clamp(py, r.min.y, r.max.y); P[i3 + 2] = clamp(pz, r.min.z, r.max.z)
+      // 尾の振り：1回振るごとに stride×体長 進む。止まっていても胸びれ・尾を小さく動かす
+      const hz = Math.max(s / (lo.stride * L), sp.ray ? .25 : .9 / Math.sqrt(L * 4 + .2))
+      this.ph[i] = (this.ph[i] + TAU * hz * dt) % (TAU * 100)
+      this.sw[i3] = this.ph[i]
+      this.sw[i3 + 1] = clamp(this.w[i] / Math.max(s, cr * .35) * L, -1.4, 1.4)
+      this.sw[i3 + 2] = clamp(.3 + .7 * s / cr, .25, 1.25)
+    }
+    this.write()
+  }
+  write() {
+    if (!this.im) return
+    const a = this.im.array, P = this.p
+    for (let i = 0; i < this.n; i++) {
+      const roll = -this.w[i] * this.lo.bank * clamp(this.s[i] / this.cr[i], 0, 1.3)
+      this.e.set(roll, this.th[i], this.ps[i])
+      this.q.setFromEuler(this.e)
+      this.v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); const L = this.size[i]; this.sc.set(L, L, L)
+      this.mat.compose(this.v, this.q, this.sc); this.mat.toArray(a, i * 16)
+    }
+    this.im.needsUpdate = true; this.swA.needsUpdate = true
+  }
+  dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.geometry.dispose(); m.material.dispose() } this.meshes = [] }
+}
+
+/* ============ 館内への組み込み ============ */
+function tankKey(o) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o)].join(',') }
+function sync(s, m) {
+  if (s.renderer?.soft) return
+  if (!s.fish) { s.fish = new Map(); s.fishRoot = new T.Group(); s.fishRoot.name = 'fish'; s.scene.add(s.fishRoot) }
+  const seen = new Set()
+  for (const o of m.items) {
+    if (o.kind !== 'tank') continue
+    seen.add(o.id)
+    const key = tankKey(o), old = s.fish.get(o.id)
+    if (old && old.key === key) continue
+    if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
+    const theme = themeOf(o), tank = makeTank(o, theme), box = waterBox(o)
+    s.fishRoot.add(tank.group)
+    s.fish.set(o.id, { key, box, tank, schools: plan(o).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
+  }
+  for (const [id, f] of s.fish) if (!seen.has(id)) { f.schools.forEach(x => x.dispose()); f.tank.dispose(); s.fish.delete(id) }
+  // 魚のいない水槽も、水面や光は動き続ける
+  s.hasFish = s.fish.size > 0
+}
+let last = 0
+function step(s) {
+  if (!s.fish) return
+  const now = performance.now() * .001, dt = clamp(now - (last || now), 0, .05); last = now
+  TIME.value = now
+  if (dt <= 0) return
+  for (const f of s.fish.values()) for (const x of f.schools) x.step(dt, now)
+}
+const rebuild = Museum.prototype.rebuild
+Museum.prototype.rebuild = function (m) {
+  // 館内の色付きガラスの代わりに澄んだガラスを使い、水面は水槽ごとに描く
+  if (!this.renderer?.soft) { this.mats.tankglass ||= clearGlass(); this.waterTanks = true }
+  rebuild.call(this, m)
+  if (this.mats.tankglass) this.core.traverse(x => { if (x.material === this.mats.tankglass) x.renderOrder = 4 })
+  try { sync(this, m) } catch (e) { console.warn('魚を入れられませんでした', e) }
+}
+const draw = Museum.prototype.draw
+Museum.prototype.draw = function (walk, p) {
+  try { step(this) } catch (e) { console.warn(e) }
+  return draw.call(this, walk, p)
+}
+
+// 館内の設計画面から使う：テーマの一覧と、その水槽にいる魚の説明
+globalThis.shiosaiFish = {
+  themes: Object.entries(THEMES).map(([k, t]) => [k, t.name]),
+  current: o => themeOf(o),
+  isAuto: o => !THEMES[o.fish],
+  autoName: o => THEMES[autoTheme(o)].name,
+  // 3D水槽ページで、いちばん近い水槽を開く
+  tankPage: o => new URL('../tank/index.html#' + ({ kuroshio: 'kuroshio', reef: 'reef', river: 'lake', pond: 'goldfish', monster: 'monster' }[themeOf(o)] || 'planted'), import.meta.url).href,
+  describe: o => {
+    const p = plan(o)
+    return p.length ? p.map(([k, n]) => `${SP[k].name} ${n}`).join('、') : '（この大きさに合う魚がいません）'
+  }
+}

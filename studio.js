@@ -1,0 +1,734 @@
+import * as H from './hydro.js'
+import * as W from './waterpanel.js'
+import {seatView} from './marine.js'
+import * as L from './layout.js'
+import { $, $$,icon,button,ib,esc,toolset } from './ui.js'
+import { Museum } from './build.js'
+
+const viewport=$('#viewport'),box=$('#inspector'),app=$('#app'),mini=$('#mini'),modal=$('#modal')
+const slot='shiosai.studio.layout.1',clone=structuredClone
+let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
+let m=H.design('arena'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
+let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newItem('tank',0,0),decor='bench',moving=null
+let walking=false,player=null,showRoute=false,drag=null,pinch=null,points=new Map(),cursor=null,shifted=0,joystick=[0,0],mapTransform=null,strafe=0,touch=false,autopilot=[],putAt=null
+const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10]]
+const surfaces=[['stone','白御影石','#ccd4dc'],['sand','砂岩','#e2dbc4'],['slate','青灰石','#657c91']]
+const tint=['#43cddd','#44daba','#78b5f9','#c9e4e7']
+const byId=id=>m.items.find(o=>o.id===id)
+const item=()=>byId(focusId)
+let aim=null
+const editTarget=()=>focusId?item():planned
+const counts=()=>H.basins(m).length
+const info=s=>`<p>${s}</p>`
+const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
+const row=(...list)=>`<div class="row">${list.join('')}</div>`
+function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
+try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d))m=d}catch{}
+function save(){
+ try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
+ catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}
+}
+function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
+function entrancePose(route=check){
+ if(!route.first)return null
+ let [x,z]=L.cellPoint(route.first),a=Math.floor(x),b=Math.floor(z),yaw=0
+ if(L.getEdge(m,'h',a,b)==='door')yaw=Math.PI
+ else if(L.getEdge(m,'v',a,b)==='door')yaw=Math.PI/2
+ else if(L.getEdge(m,'v',a+1,b)==='door')yaw=-Math.PI/2
+ return {x,z,pitch:0,yaw}
+}
+function recalc(home=false){
+ let old=check
+ check=L.pathCheck(m)
+ if(!home&&old&&check.doors.length&&check.doors[0]!==old.doors[0])player=entrancePose()
+ if(!player||(!player.seated&&!L.canWalk(m,player.x,player.z))){
+  const cell=L.key(...m.spawn.map(Math.floor))
+  if(check.reached.has(cell)&&L.canWalk(m,...m.spawn))player={x:m.spawn[0],z:m.spawn[1],pitch:0,yaw:0}
+  else player=entrancePose()
+ }
+ scene.rebuild(m);scene.route(check,showRoute)
+ if(home)scene.fit(m)
+ if(focusId&&!item())focusId=null
+ save();refresh();dirty=true
+}
+function change(mutator,home=false){
+ let d=clone(m),reason=mutator(d)
+ if(typeof reason==='string'&&reason){note(reason,true);return false}
+ if(JSON.stringify(d)===JSON.stringify(m))return false
+ if(!L.validateProject(d)){note('寸法または配置を確認してください',true);return false}
+ undo.push(m);if(undo.length>70)undo.shift();redo=[];m=d
+ if(home)player=null
+ recalc(home);return true
+}
+function revise(which){
+ let a=which?redo:undo,b=which?undo:redo
+ if(!a.length)return
+ let prev=m;cancel();running=false;b.push(m);m=a.pop();recalc(m.wing!==prev.wing||m.name!==prev.name||L.floorKeys(m).length!==L.floorKeys(prev).length)
+}
+function titleWidth(o){
+ return o.id?H.name(m,o):L.itemNames[o.kind]
+}
+function dimension(o,k,n,min,max,unit='m',step=1){
+ return `<div class="dimension"><span>${n}</span>${ib('delta:'+k+':-'+step,'minus',n+'を減らす','',o[k]<=min)}<b>${o[k]} ${unit}</b>${ib('delta:'+k+':'+step,'plus',n+'を増やす','',o[k]>=max-.01)}</div>`
+}
+function tankPanel(o){
+ let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
+ return choices+dimension(o,'w','幅',1,56)+dimension(o,'d','奥行き',1,56)+dimension(o,'h','高さ',.8,m.ceiling-.3,'m',.1)+`
+ <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.themes].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
+}
+function inspector(){
+ let h=''
+ if(tool==='plant'&&!moving){
+  h=head('ろ過機を設置','plant')+W.machineMenu(planned)+row(button('turn','90° 回転','rotation'),button('tech:0','配管へ','pipe','primary'))
+ }else if(tool==='tech'&&!moving){
+  h=head(item()?H.name(m,item()):'水処理・配管','pipe')+W.operation(m,scene.net,focusId,linkStep,running)
+ }else if(tool==='pool'&&!moving){
+  h=head('プールを設置','pool')+W.poolTools(planned,dimension)+row(button('turn','90° 回転','rotation'),button('done','完了','check','primary'))
+ }else if(tool==='tank'&&!moving){
+  h=head('水槽を設置','tank')+tankPanel(planned)+row(button('turn','90° 回転','rotation'),button('done','完了','check','primary'))+info('床をクリックして連続で置けます。水槽は空の状態です。')
+ }else if(moving){
+  h=head('移動先を選ぶ','move')+info('空いている床をクリックします。')+row(button('turn','回転','rotation'),button('cancel','中止'))
+ }else if(tool==='bench'){
+  h=head('設備を置く','bench')+`<div class="grid">${['bench','tree','counter','sign','stand'].map(k=>button('decor:'+k,L.itemNames[k],k,k===decor?'on':'')).join('')}</div>`+row(button('turn','90° 回転','rotation'),button('done','完了','check','primary'))+info('床をクリックして配置します。')
+ }else if(tool==='floor'){
+  h=head('床を敷く','floor')+`<div class="grid">${surfaces.map(([k,n,col])=>button('surface:'+k,n,'',floor===k?'on':'')).join('')}</div>`+info('1マスは1 mです。対角の2点をドラッグして範囲を決めます。外壁と天井は自動で付きます。既存の床に重ねると床材を変更できます。')+button('done','完了','check','primary')
+ }else if(tool==='wall'||tool==='door'){
+  h=head(tool==='wall'?'間仕切り壁':'出入口',tool)
+  h+=tool==='wall'?row(button('wall:wall','パネル壁','',wall==='wall'?'on':''),button('wall:oak','木の格子','',wall==='oak'?'on':''))+info('床の境界に沿ってドラッグします。壁の途中は「出入口」で開けられます。'):info('壁の上をクリック、またはドラッグで開口します。外壁に設けると来館者の入口になります。')
+  h+=button('done','完了','check','primary')
+ }else if(tool==='erase'){
+  h=head('消去','erase')+info('水槽や設備をクリックして撤去します。壁は床との境界を選択し、床は中央から範囲をドラッグします。外壁は床の形に沿って再生成されます。')+button('done','完了','check','primary')
+ }else if(item()){
+  let o=item()
+  h=head(titleWidth(o),o.kind)+(o.kind==='tank'?tankPanel(o):o.kind==='pool'?W.poolTools(o,dimension):info(`幅 ${o.w} m　奥行き ${o.d} m`))
+  if(L.isWater(o))h+=W.linkSummary(m,scene.net.links.get(o.id))+info(check.goals.get(o.id)?'通路から観覧できます':'観覧できる通路がありません')
+  if(o.kind==='stand')h+=button('sit','観客席から眺める','stand','inlineBtn primary')
+  h+=row(button('move','移動','move'),button('turn','回転','rotation'))+row(button('copy','複製','copy'),button('delete','撤去','erase','danger'))
+  if(L.isWater(o))h+=button('visit',o.kind==='pool'?'プールサイドに立つ':'この水槽の前に立つ','walk','primary',!check.goals.get(o.id))
+ }else if(panel==='room'){
+  h=head('建物の設定','settings')+`<label>施設名<input id="name" type="text" maxlength="14" value="${esc(m.name)}"></label>`+dimension(m,'ceiling','天井高',4,18)+`<div class="label">外壁の内装</div>`+row(...[['navy','紺'],['stone','石'],['oak','木']].map(([k,n])=>button('style:'+k,n,'',m.style===k?'on':'')))+`<label>照明　<output>${Math.round(m.light*100)}%</output><input id="lighting" type="range" min="50" max="150" value="${m.light*100}"></label>`+button('done','完了','check','primary')
+ }else if(panel==='paths'){
+  let n=check.goals.size
+  h=head('動線を確認','path')+`<b>観覧可能　${n-check.blocked} / ${n} 基</b>`+info(check.doors.length?'外壁の最初の出入口を起点に調べました。':'外壁に入口がないため、開始位置を起点に調べました。')+info('濃い緑は各水槽・プールへの最短経路、薄緑は歩ける床、赤はつながっていない床です。')+
+  [...check.goals].filter(([id,k])=>!k).map(([id])=>button('find:'+id,titleWidth(byId(id))+' を確認','pin')).join('')+button('done','確認を終える','check','primary')
+ }else if(tool==='pin')h=head('ここから歩く','pin')+info('床の上をクリックすると、その場所から一人称視点に切り替わります。')
+ const track=tool+'-'+focusId+'-'+panel+'-'+!!moving+'-'+linkStep
+ if(box.dataset.track!==track){box.scrollTop=0;box.dataset.track=track}
+ box.hidden=!h;box.innerHTML=h
+ $('#readout').hidden=!!h
+ let shift=h&&innerWidth>670?Math.min(288,innerWidth*.27):0
+ if(shift!==shifted){scene.shift((shift-shifted)*.44,innerWidth<=670?0:0);shifted=shift}
+ if(innerWidth<=670){
+  let up=h?Math.min(180,box.offsetHeight)*.42:0
+  scene.shift(0,up-(box._up||0));box._up=up
+ }
+}
+function fieldPanel(){
+ const b=$('#service'),node=scene.net.nodes.get(serviceId)
+ b.hidden=!(node&&walking)
+ if(b.hidden){b.innerHTML='';return}
+ let a=node.a
+ b.innerHTML=head('ろ過機 '+H.serial(m,a),'plant','leave')+
+ '<div class="readline">'+(node.out?'運転中':a.speed?'待機中':'停止中')+'<span>'+H.fmt(node.out)+' m³/h</span></div>'+
+ info('ポンプ出力 '+a.speed+' %　ろ材の汚れ '+H.fmt(a.dirt)+' %')+
+ row(button('fieldPower',a.speed?'停止':'再開','',a.speed?'danger':'primary'),button('fieldClean','逆洗','','',a.dirt<=0))+
+ button('fieldEdit','水処理パネルへ','pipe','inlineBtn')
+}
+function refresh(){
+ scene.showPipes=walking?seePipes:tool==='tech'||tool==='plant'
+ $('#brandTitle').textContent=m.name
+ $('[data-do=editor]').classList.toggle('active',!walking)
+ $('[data-do=walk]').classList.toggle('active',walking)
+ $('#topActions').innerHTML=(!walking?ib('undo','undo','元に戻す','',''+undo.length==='0')+ib('redo','redo','やり直す','',!redo.length)+'<div class="split"></div>':'')+
+ `<button class="autosave" data-do="save" aria-label="保存">${icon(pristine?'check':'save',18)}<span>${pristine?'保存済み':'保存'}</span></button>`+ib('help','help','操作ガイド')+ib('menu','menu','メニュー')
+ $('#stats').innerHTML=`<div class="stat">${icon('floor',19)}<b>${L.floorKeys(m).length} <em>m²</em></b></div><div class="split"></div>
+ <div class="stat">${icon('tank',20)}<b>${counts()} <em>基</em></b></div><div class="split"></div>
+ <button class="stat ${showRoute?'on':''} ${!check.doors.length||check.blocked?'bad':'good'}" data-do="route" title="入口からの動線を表示">${icon('path',19)}${!check.doors.length?'入口なし':check.blocked?check.blocked+' 基に未接続':'動線良好'}</button>${scene.net.nodes.size?'<div class="split"></div><button class="stat '+(scene.net.ok===counts()?'good':'bad')+'" data-do="tech:0" title="水処理と配管">'+icon('pipe',18)+(running?'運転 ':'循環 ')+scene.net.running+'/'+counts()+'</button>':''}`
+ $('#readout').innerHTML='<button class="glass quickhall" data-do="menu">'+icon('hall',18)+'大型施設</button>'+ib('pin','pin','指定した位置から歩く','glass')+ib('room','settings','建物の設定','glass')
+ $('#dock').innerHTML=toolset.map(([k,n],i)=>`${i===1||i===8?'<div class="split"></div>':''}<button data-do="tool:${k}" class="${tool===k||tool==='plant'&&k==='tech'?'active':''}" title="${n}　${i+1}">${icon(k,24)}${n}</button>`).join('')
+ $('#viewOps').innerHTML=`<div class="glass stack">${ib('zin','plus','拡大')}${ib('zout','minus','縮小')}</div><div class="glass">${ib('grid','plan','真上と立体を切替')}${ib('spin','rotation','視点を90°回転')}${ib('home','target','全体を表示')}</div>`
+ $('#tip').textContent=m.items.length===0&&!L.floorKeys(m).length?'「床」を選び、ドラッグで建物を作りましょう':tool==='tech'?(linkStep?'対象を選択して配管　 Esc で終了':'水槽・プール・ろ過機を選択　 Esc で終了'):moving?'床をクリックして移動　 R で回転':focusId?'ドラッグで移動　 R で回転　 Delete で撤去':({
+  pool:'床に配置　 R で回転　 上陸場の向きも変更',plant:'空き床に設置　 R で回転',select:'ドラッグで移動　 右ドラッグで回転　 ホイールで拡大',tank:'床に配置　 R で回転　 Esc で完了',bench:'床に配置　 R で回転',wall:'マスの境界に沿ってドラッグ',floor:'ドラッグで床を作成　 1 マス ＝ 1 m',door:'壁をなぞって開口',erase:'対象をクリック　 床は中央からドラッグ',pin:'床を選択して一人称へ'
+ })[tool]
+ if(!walking)inspector()
+ viewport.style.cursor=walking?'grab':tool==='select'&&!moving?'grab':'crosshair'
+ $('#walkUI').hidden=!walking;app.classList.toggle('walking',walking)
+ $('#steps').textContent=innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
+ if(player?.seated)$('#steps').textContent='観客席　 ドラッグで見回す　 移動で通路に戻る'
+ $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
+ fieldPanel();paintSelection();dirty=true
+}
+function cancel(){
+ linkStep='';showRoute=false;scene.route(check,false);focusId=null;moving=null;tool='select';panel='';drag=null;cursor=null;refresh()
+}
+function toolChange(k){
+ if(walking)mode(false)
+ cancel()
+ if(k==='tank'&&planned.kind!=='tank')planned=L.newItem('tank',0,0)
+ if(k==='pool'&&planned.kind!=='pool')planned=H.pool(L.floorKeys(m).length<600?0:1)
+ if(k==='plant'&&planned.kind!=='plant')planned=H.plant(1)
+ if(k==='bench')planned=L.newItem(decor,0,0)
+ tool=k;refresh()
+}
+function mutateItem(fn){
+ if(moving){fn(moving);refresh();return}
+ if(!item()){fn(planned);refresh();return}
+ change(d=>{let o=d.items.find(v=>v.id===focusId);fn(o);return L.verify(d,o)})
+}
+function selectItem(id){
+ if(byId(id)?.kind==='plant'){inspectTech(id);return}
+ cancel();focusId=id;refresh()
+}
+function rotate(o){
+ ;[o.w,o.d]=[o.d,o.w];o.rot=(o.rot+1)%4
+}
+function deleteItem(id){
+ if(!id)return
+ change(d=>{d.items=d.items.filter(o=>o.id!==id);for(let o of d.items)if(o.filter===id)H.detach(o)})
+ cancel()
+}
+function cursorPoint(x,y){
+ if(!walking&&(tool==='door'||tool==='erase')){
+  let p=scene.wallHit(x,y)
+  if(p&&!(tool==='erase'&&scene.pick(x,y)))return p
+ }
+ return scene.locate(x,y)
+}
+function nearest(d,e){
+ let t=d??e,x=Math.floor(t.x),z=Math.floor(t.z)
+ const a=Math.round(t.x),b=Math.round(t.z)
+ let distX=Math.abs(a-t.x),distZ=Math.abs(b-t.z)
+ return distX<distZ?{d:'v',x:a,z,dist:distX}:{d:'h',x,z:b,dist:distZ}
+}
+function areaRect(a,b){
+ let x=Math.floor(Math.min(a.x,b.x)),z=Math.floor(Math.min(a.z,b.z))
+ return {x,z,w:1+Math.floor(Math.max(a.x,b.x))-x,d:1+Math.floor(Math.max(a.z,b.z))-z,h:.045}
+}
+function edgeList(a,b){
+ let e=nearest(a),dx=Math.abs(b.x-a.x),dz=Math.abs(b.z-a.z),list=[]
+ if(!a.wall&&Math.max(dx,dz)>.48)e.d=dx>=dz?'h':'v'
+ let across=e.d==='h',b1=Math.floor(across?a.x:a.z),b2=Math.floor(across?b.x:b.z)
+ for(let t=Math.min(b1,b2);t<=Math.max(b1,b2);t++){
+  if(Math.abs(t)>L.LIM)continue
+  let x=across?t:Math.round(a.x),z=across?Math.round(a.z):t
+  let n=L.neighbors(e.d,x,z).map(p=>L.at(m,...p))
+  if(tool==='door'&&!L.getEdge(m,e.d,x,z))continue
+  if(n.every(Boolean)||(n.some(Boolean)&&(tool!=='wall'||L.getEdge(m,e.d,x,z)==='door')))list.push(L.edge(e.d,x,z))
+ }
+ return list
+}
+function candidate(pt){
+ if(!pt)return null
+ if(drag?.item){
+  let q=drag.item
+  return {...q,x:q.x+Math.round(pt.x-drag.at.x),z:q.z+Math.round(pt.z-drag.at.z)}
+ }
+ let o=moving||planned
+ return {...o,x:Math.floor(pt.x)-Math.floor(o.w/2),z:Math.floor(pt.z)-Math.floor(o.d/2)}
+}
+function paintSelection(){
+ if(!scene||walking)return
+ dirty=true;scene.eraseGuide()
+ if(item()&&!moving&&!drag?.item)scene.highlight(item(),0x00ffda,.14)
+ let p=cursor
+ if(!p||panel)return
+ if(tool==='tech'&&linkStep==='via')scene.highlight(areaRect(p,p),0xffbd62,.65)
+ let a=drag?.at||p
+ if(moving||['tank','pool','plant','bench'].includes(tool)||drag?.item){
+  let o=candidate(p);scene.highlight(o,L.verify(m,o)?0xff6548:0x50ffe0,.48);return
+ }
+ if(['wall','door'].includes(tool)||tool==='erase'&&nearest(a).dist<.18){
+  for(let k of edgeList(a,p)){
+   let {x,z,d}=L.parseEdge(k),h=d==='h'
+   scene.highlight({x:x-(h?0:.095),z:z-(h?.095:0),w:h?1:.19,d:h?.19:1,h:tool==='door'?1.52:1.5},tool==='erase'?0xff7652:0x67ffcf,.56)
+  }
+ }else if(tool==='erase'||tool==='floor'||tool==='pin')scene.highlight(areaRect(a,p),tool==='erase'?0xff5650:0x50ffe0,.49)
+}
+function applyAt(a,p,id,wasDragged){
+ if(moving||['tank','pool','plant','bench'].includes(tool)||drag?.item){
+  let o=candidate(p),reason=L.verify(m,o)
+  if(reason){note(reason,true);return}
+  let changed=change(d=>{
+   if(o.id)Object.assign(d.items.find(q=>q.id===o.id),o)
+   else partCopy(d,o)
+  })
+  if(changed&&moving)cancel()
+  return
+ }
+ if(tool==='tech'){if(!wasDragged)pickCircuit(id,p);return}
+ if(tool==='select'){if(!wasDragged)selectItem(id);return}
+ if(tool==='pin'){
+  if(!L.canWalk(m,p.x,p.z)){note('壁や水槽から少し離れた通路を選んでください',true);return}
+  player={x:p.x,z:p.z,yaw:scene.bearing*-1,pitch:0};mode(true);return
+ }
+ if(tool==='erase'&&id&&!wasDragged){deleteItem(id);return}
+ if(['wall','door'].includes(tool)||tool==='erase'&&nearest(a).dist<.18){
+  let arr=edgeList(a,p)
+  if(!arr.length){note(tool==='door'?'出入口を設ける壁を選んでください':'床の境界を選んでください',true);return}
+  change(d=>{
+   for(let k of arr){
+    if(tool==='erase')delete d.walls[k];else d.walls[k]=tool==='door'?'door':wall
+   }
+   for(let o of d.items){let reason=L.verify(d,o);if(reason)return reason}
+  })
+  return
+ }
+ let q=areaRect(a,p)
+ if(Math.max(Math.abs(q.x),Math.abs(q.z),Math.abs(q.x+q.w),Math.abs(q.z+q.d))>L.LIM){note('敷地の上限は72 × 72 mです',true);return}
+ change(d=>{
+  if(tool==='floor')L.rect(d,q.x,q.z,q.w,q.d,floor)
+  else if(tool==='erase'){
+   for(let x=q.x;x<q.x+q.w;x++)for(let z=q.z;z<q.z+q.d;z++)delete d.tiles[L.key(x,z)]
+   for(let o of d.items)if(L.verify(d,o))return '先に水槽や設備を移動してください'
+   for(let k of Object.keys(d.walls)){
+    let {d:axis,x,z}=L.parseEdge(k)
+    if(L.neighbors(axis,x,z).some(p=>L.at(m,...p)&&!L.at(d,...p)))delete d.walls[k]
+   }
+  }
+ })
+}
+function partCopy(d,o){let v=clone(o);delete v.id;L.part(d,v)}
+
+
+function mode(v){
+ if(v&&!player){note('歩ける床を作ってから一人称に切り替えます',true);toolChange('floor');return}
+ if(walking===v)return
+ if(!v){returnToDeck();serviceId=null;approachId=null}
+ cancel();walking=v;app.classList.remove('hiddenUI');keys={};autopilot=[];joystick=[0,0];drag=null;points.clear()
+ scene.resize();refresh();scene.renderer.shadowMap.needsUpdate=true
+}
+function showMenu(page='menu'){
+ drag=null;keys={};modal.hidden=false;let text=head('設計プロジェクト','cube','close')
+ if(page==='help'){
+  text=head('操作ガイド','help','close')+`
+  <h3>建物を作る</h3><p>メニューから「更地」を開き、「床」で四角くドラッグして敷地に床を敷きます。重ねると変形した建物も作れます。外周の壁と天井は自動で付きます。</p>
+  <h3>展示室を区切る</h3><p>「壁」でマスの境界をなぞり、「出入口」で壁を開けます。外壁の出入口は館内の開始地点、室内の出入口は通り抜け用です。俯瞰では壁の上部と天井を省略します。</p>
+  <h3>海獣用プール・観客席</h3><p>「プール」から大きさ、水深、上陸場を選びます。「設備」で観客席を置き、一人称で右下の階段を押すと席から見渡せます。天井高は建物の設定で18 mまで変えられます。</p>
+  <h3>水処理・配管</h3><p>「水処理」でろ過機を設置し、「配管へ」から自動配管、または「配管する」で水槽とろ過機を順に選びます。橙は取水、緑は戻り、灰色は停止中の管です。配管は床下にあり、壁を横切れます。プールの掘り込みは避けます。</p>
+  <p>一巡の目安は水量を流量で割った時間です。目標を下回る流量のときは、管径を広げるか別のろ過機に分けます。時間を進めてろ材が汚れたら逆洗します。数値はゲーム用の仮定です。</p>
+  <h3>水槽と設備</h3><p>大きさを選んで床をクリック。設置後も「選択」でドラッグして動かせます。水槽の高さは台座込みです。R で回転、Delete で撤去、Ctrl ＋ Z で戻します。</p>
+  <h3>機械室を見学する</h3><p>「水処理」でろ過機を選び「ろ過機の前に立つ」を押します。一人称でオレンジ色の機械を地図上で選ぶと、自動で歩いて点検に向かいます。</p>
+  <h3>実際に歩いて確認</h3><p>俯瞰では右ドラッグで回転し、左ドラッグで平行移動します。ピンで開始位置を選べます。一人称では WASD または左下のパッドで移動、ドラッグで視線を動かします。地図の床を押すと、そこまで自動で歩きます。</p>
+  <p>V で視点の切替、H で操作表示の切替、Esc で戻ります。設計はこのブラウザに自動保存されます。</p>`
+ }else if(page==='replace'){
+  text=head('この間取りで始めますか','home','close')+info('現在の設計は「直前の設計を開く」に残ります。2つ以上の設計を残すときは先に書き出してください。')+row(button('export','書き出す','download'),button('replace','開く','check','primary'))
+ }else{
+  if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
+  text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
+  text+=`<div class="label">間取りを選択</div><div class="grid">${[['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
+  row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
+ }
+ $('#dialog').innerHTML=text
+}
+function inspectTech(id=0,cmd=''){
+ if(tool!=='tech'){cancel();tool='tech'}
+ focusId=id||null;linkStep=cmd;cursor=null;drag=null;box.scrollTop=0;refresh()
+}
+function pickCircuit(id,p){
+ let o=byId(id),a=item()
+ if(linkStep==='via'){
+  let x=Math.floor(p.x),z=Math.floor(p.z)
+  if(!L.at(m,x,z)||m.items.some(g=>g.kind==='pool'&&L.occupied(g,x+.5,z+.5))){note('プールの外にある床を指定してください',true);return}
+  const saved=change(d=>{
+   const q=d.items.find(u=>u.id===a.id);q.via=[x,z]
+   if(!H.report(d).links.get(q.id)?.path)return 'この位置から配管を通せません'
+  })
+  if(saved)inspectTech(a.id)
+  return
+ }
+ if(!o||(!L.isWater(o)&&o.kind!=='plant')){
+  if(linkStep)note('水槽、プール、ろ過機から選んでください',true)
+  else if(item())inspectTech()
+  return
+ }
+ if(!linkStep||!a){inspectTech(id,linkStep?'pair':'');return}
+ if((a.kind==='plant')===(o.kind==='plant')){
+  note(a.kind==='plant'?'水槽かプールを選んでください':'ろ過機を選んでください',true);return
+ }
+ let plant=a.kind==='plant'?a:o,other=plant===a?o:a
+ let changed=change(d=>{
+  let target=d.items.find(k=>k.id===other.id)
+  target.filter=plant.id;delete target.via
+  if(!H.report(d).links.get(other.id)?.path)return '配管が届きません。床をつないでください'
+ })
+ if(changed||other.filter===plant.id){
+  note(H.serial(m,other)+' と '+H.serial(m,plant)+' を接続しました')
+  inspectTech(other.id)
+ }
+}
+function returnToDeck(){
+ if(!player?.seated)return
+ player=lastDeck||entrancePose()
+ lastDeck=null;dirty=true
+}
+function takeSeat(o){
+ if(!o)return
+ if(!player?.seated)lastDeck=player
+ serviceId=null;approachId=null;player=seatView(o);autopilot=[];mode(true);refresh()
+}
+function storageBackup(){
+ try{let data=JSON.parse(localStorage.getItem(slot+'.backup'));return L.validateProject(data)?data:null}catch{return null}
+}
+function switchPlan(v){
+ running=false
+ modal.hidden=true;mode(false);cancel()
+ if(JSON.stringify(m)!==JSON.stringify(v))try{localStorage.setItem(slot+'.backup',JSON.stringify(m))}catch{}
+ change(d=>{
+  for(let key in d)delete d[key]
+  Object.assign(d,clone(v))
+ },true)
+ scene.bearing=.42;scene.lift=.86;scene.fit(m)
+ if(!L.floorKeys(m).length)toolChange('floor')
+ refresh()
+}
+function stepPlant(n){
+ if(m.items.some(o=>o.kind==='plant'))change(d=>{H.simulate(d,n)})
+ else note('先にろ過機を設置してください',true)
+}
+function circuitLabels(){
+ let tags=$('#labels')
+ if(walking||!scene.showPipes){tags.replaceChildren();return}
+ let nodes=[]
+ let rect=viewport.getBoundingClientRect()
+ for(let o of m.items){
+  if(!L.isWater(o)&&o.kind!=='plant')continue
+  let pt=scene.screen.set(o.x+o.w/2,o.h+.06,o.z+o.d/2).project(scene.camera)
+  if(Math.abs(pt.x)>1||Math.abs(pt.y)>1)continue
+  let link=scene.net.links.get(o.id),a=link?link.state==='正常':scene.net.nodes.get(o.id).out>0
+  let tag=document.createElement('div')
+  tag.textContent=H.serial(m,o)
+  tag.className=(o.kind==='plant'?'pump':'')+(a?'':' idle')+(focusId===o.id?' selected':'')
+  tag.style.left=((pt.x+1)*rect.width*.5)+'px';tag.style.top=(rect.top+(1-pt.y)*rect.height*.5)+'px'
+  nodes.push(tag)
+ }
+ tags.replaceChildren(...nodes)
+}
+
+function act(name){
+ let [cmd,k,arg]=name.split(':')
+ switch(cmd){
+  case 'menu':case 'help':showMenu(cmd);return
+  case 'close':modal.hidden=true;return
+  case 'new':putAt=H.design(k);showMenu('replace');return
+  case 'replace':switchPlan(putAt);return
+  case 'onsite':{
+   const o=byId(+k),p=H.servicePoint(m,check,o)
+   if(!p){note('ろ過機の周りに通路を確保してください',true);return}
+   player=L.viewFrom(m,o,p);serviceId=o.id;seePipes=true;mode(true);return
+  }
+  case 'fieldEdit':{let id=serviceId;mode(false);inspectTech(id);return}
+  case 'fieldPower':case 'fieldClean':{
+   if(!serviceId)return
+   change(d=>{let a=d.items.find(o=>o.id===serviceId);if(cmd==='fieldClean')a.dirt=0;else a.speed=a.speed?0:100})
+   return
+  }
+  case 'leave':serviceId=null;fieldPanel();return
+  case 'tech':inspectTech(+k);return
+  case 'units':toolChange('plant');return
+  case 'level':planned=H.plant(+k);break
+  case 'pool':planned=H.pool(+k);break
+  case 'pick':inspectTech(focusId,focusId?'pair':'both');return
+  case 'auto':{
+   let prior=scene.net.connected
+   change(d=>H.connectAll(d))
+   note((scene.net.connected-prior)+' 基を接続しました。残り '+(counts()-scene.net.connected)+' 基')
+   return
+  }
+  case 'cycle':case 'bore':case 'speed':mutateItem(o=>{o[cmd]=+k});return
+  case 'clean':mutateItem(o=>{o.dirt=0});note('逆洗完了。ろ材の汚れを取り除きました');return
+  case 'via':inspectTech(focusId,'via');return
+  case 'direct':mutateItem(o=>{delete o.via});return
+  case 'detach':mutateItem(o=>H.detach(o));return
+  case 'edit':selectItem(+k);return
+  case 'advance':stepPlant(+k);return
+  case 'run':
+   if(!scene.net.nodes.size){note('先にろ過機を設置してください',true);return}
+   running=!running;lastHour=performance.now();break
+  case 'sit':takeSeat(item());return
+  case 'stands':{
+   let seats=m.items.filter(o=>o.kind==='stand')
+   if(!seats.length)return
+   if(player?.seated){returnToDeck();refresh()}else takeSeat(seats.sort((a,b)=>Math.hypot(a.x+a.w/2-player.x,a.z+a.d/2-player.z)-Math.hypot(b.x+b.w/2-player.x,b.z+b.d/2-player.z))[0])
+   return
+  }
+  case 'overlay':seePipes=!seePipes;break
+  case 'backup':putAt=storageBackup();if(putAt)showMenu('replace');return
+  case 'save':save();if(pristine)note('このブラウザに保存しました');return
+  case 'export':{
+   const url=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)],{type:'application/json'}));download(url,'shiosai-floor.json');setTimeout(()=>URL.revokeObjectURL(url),1000);return
+  }
+  case 'import':$('#import').click();return
+  case 'snap':scene.renderer.quick=false;scene.draw(walking,player);download(viewport.toDataURL('image/png'),'shiosai-'+(walking?'walk':'plan')+'.png');modal.hidden=true;return
+  case 'fullscreen':{let p=document.fullscreenElement?document.exitFullscreen?.():app.requestFullscreen?.();if(!p)note('全画面に対応していない環境です',true);else p.catch(()=>note('ブラウザで全画面が許可されていません',true));modal.hidden=true;return}
+  case 'hide':app.classList.toggle('hiddenUI');scene.resize();dirty=true;return
+  case 'undo':case 'redo':revise(cmd==='redo');return
+  case 'editor':mode(false);return
+  case 'walk':mode(true);return
+  case 'cancel':case 'done':cancel();return
+  case 'pin':toolChange('pin');return
+  case 'room':cancel();panel='room';break
+  case 'route':{
+   let active=showRoute;cancel()
+   if(active)return
+   showRoute=true;scene.route(check,true);panel='paths';break
+  }
+  case 'find':selectItem(+k);scene.focus.set(item().x+item().w/2,0,item().z+item().d/2);break
+  case 'tool':toolChange(k);return
+  case 'surface':floor=k;break
+  case 'wall':wall=k;break
+  case 'decor':decor=k;planned=L.newItem(k,0,0);break
+  case 'turn':mutateItem(rotate);return
+  case 'tone':mutateItem(o=>o.tone=+k);return
+  case 'fish':mutateItem(o=>{if(k==='auto')delete o.fish;else o.fish=k});return
+  case 'delta':
+   if(k==='ceiling'){
+    change(d=>{if(d.items.some(o=>o.h>d.ceiling+Number(arg)-.3))return '高い水槽があるため天井を下げられません';d.ceiling+=Number(arg)})
+   }else mutateItem(o=>o[k]=Math.round((o[k]+Number(arg))*10)/10)
+   return
+  case 'preset':{
+   let [,w,d,h]=tankOptions[+k];planned=L.newItem('tank',0,0,{w,d,h:Math.min(h,m.ceiling-.3),tone:planned.tone});break
+  }
+  case 'style':change(d=>{d.style=k});return
+  case 'delete':deleteItem(focusId);return
+  case 'copy':case 'move':moving=clone(item());if(cmd==='copy'){delete moving.id;H.detach(moving);if(moving.kind==='plant')moving.dirt=0}break
+  case 'visit':{
+   let o=item(),p=check.goals.get(o.id);if(!p)return
+   player=L.viewFrom(m,o,p);mode(true);return
+  }
+  case 'entrance':{
+   player=entrancePose();autopilot=[];lastDeck=null;serviceId=null;approachId=null;refresh();return
+  }
+  case 'home':scene.bearing=.42;scene.lift=.86;scene.fit(m,shifted);break
+  case 'grid':scene.lift=scene.lift>1.56?.86:1.5707;scene.bearing=scene.lift>1.56?0:.42;scene.fit(m,shifted);break
+  case 'spin':scene.bearing+=Math.PI/2;scene.fit(m,shifted);break
+  case 'zin':case 'zout':scene.span=L.clamp(scene.span*(cmd==='zin'?.82:1.22),4,185);break
+ }
+ refresh()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]')
+ if(b&&!b.disabled)act(b.dataset.do)
+ else if(e.target===modal)modal.hidden=true
+})
+$('#import').onchange=async e=>{
+ let f=e.target.files[0];e.target.value=''
+ if(!f)return
+ try{
+  if(f.size>900000)throw Error()
+  let v=JSON.parse(await f.text());if(!L.validateProject(v))throw Error()
+  putAt=v;showMenu('replace')
+ }catch{note('この設計図は読み込めません。書き出した JSON を選んでください',true)}
+}
+box.addEventListener('change',e=>{
+ if(e.target.id==='name')change(d=>{d.name=e.target.value.trim()||'しおさい水族館'})
+ if(e.target.id==='lighting')change(d=>{d.light=Number(e.target.value)/100})
+})
+box.addEventListener('input',e=>{
+ if(e.target.id==='lighting'){$('#inspector output').textContent=e.target.value+'%';scene.model={...m,light:Number(e.target.value)/100};dirty=true}
+})
+function pinchMetrics(){
+ let [[x1,y1],[x2,y2]]=[...points.values()]
+ return [Math.hypot(x2-x1,y2-y1),Math.atan2(y2-y1,x2-x1),(x1+x2)*.5,(y1+y2)*.5]
+}
+viewport.oncontextmenu=e=>e.preventDefault()
+viewport.onpointerdown=e=>{
+ e.preventDefault();viewport.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])
+ if(points.size>=2){drag=null;pinch=pinchMetrics();return}
+ if(walking&&app.classList.contains('hiddenUI')){act('hide');return}
+ let x=e.clientX,y=e.clientY,p=cursorPoint(x,y),id=!walking&&!p?.wall&&['select','erase','tech'].includes(tool)?scene.pick(x,y):null
+ touch=e.pointerType==='touch'
+ let a={x,y,lastX:x,lastY:y,at:p,id,moved:false,btn:e.button,which:e.pointerId}
+ if(!walking&&e.button===0&&tool==='select'&&!moving&&id&&!panel)a.item=clone(byId(id))
+ drag=a;cursor=p
+ if(walking){autopilot=[];return}
+ paintSelection()
+}
+viewport.onpointermove=e=>{
+ let x=e.clientX,y=e.clientY
+ if(points.has(e.pointerId))points.set(e.pointerId,[x,y])
+ if(points.size>=2&&pinch){
+  if(walking)return
+  let a=pinchMetrics();scene.span=L.clamp(scene.span*pinch[0]/Math.max(2,a[0]),4,185)
+  scene.bearing-=a[1]-pinch[1];scene.shift(pinch[2]-a[2],pinch[3]-a[3]);pinch=a;dirty=true;return
+ }
+ if(!drag){
+  if(!walking&&(tool!=='select'||moving)&&(tool!=='tech'||linkStep==='via'||moving)){let c=cursorPoint(x,y);if(c!==cursor){cursor=c;paintSelection()}}
+  return
+ }
+ if(e.pointerId!==drag.which)return
+ let dx=x-drag.lastX,dy=y-drag.lastY
+ drag.lastX=x;drag.lastY=y
+ if(Math.hypot(x-drag.x,y-drag.y)>(touch?8:4))drag.moved=true
+ if(walking){
+  player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038,-1.38,1.38)
+ }else if(drag.btn===2){
+  scene.bearing-=dx*.007;scene.lift=L.clamp(scene.lift+dy*.006,.24,1.5707)
+ }else if(drag.btn===1||(!drag.item&&!moving&&['select','tech'].includes(tool))){
+  if(drag.moved)scene.shift(-dx,-dy)
+ }else{
+  cursor=cursorPoint(x,y)
+  paintSelection()
+ }
+ dirty=true
+}
+viewport.onpointerup=e=>{
+ points.delete(e.pointerId)
+ if(pinch){if(points.size===0)pinch=null;return}
+ let a=drag;if(!a||a.which!==e.pointerId)return
+ if(!walking&&a.btn===0){
+  let p=cursorPoint(e.clientX,e.clientY)
+  if(a.item&&!a.moved)selectItem(a.id)
+  else if(a.at&&p)applyAt(a.at,p,a.id,a.moved)
+ }
+ drag=null;cursor=null;paintSelection()
+}
+viewport.onpointercancel=()=>{drag=null;cursor=null;pinch=null;points.clear();paintSelection()}
+viewport.onpointerleave=()=>{if(!drag&&cursor){cursor=null;paintSelection()}}
+viewport.onwheel=e=>{
+ e.preventDefault()
+ if(walking){
+  scene.eye.fov=L.clamp(scene.eye.fov+e.deltaY*.043,42,90);scene.eye.updateProjectionMatrix()
+ }else{
+  let q=scene.locate(e.clientX,e.clientY);scene.span=L.clamp(scene.span*Math.exp(e.deltaY*.0012),4,185)
+  scene.setupCamera(false,player);let p=scene.locate(e.clientX,e.clientY)
+  if(q&&p){scene.focus.x+=q.x-p.x;scene.focus.z+=q.z-p.z}
+ }
+ dirty=true
+}
+let pad=$('#touchPad')
+function stick(e){
+ let r=pad.getBoundingClientRect(),a=(e.clientX-r.x-r.width/2)/32,b=(e.clientY-r.y-r.height/2)/32,n=Math.max(1,Math.hypot(a,b))
+ joystick=[a/n,b/n];pad.firstElementChild.style.transform=`translate(${32*a/n}px,${32*b/n}px)`
+}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);autopilot=[];stick(e)}
+pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))stick(e)}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{joystick=[0,0];pad.firstElementChild.style.transform=''}
+function radar(){
+ let c=mini.getContext('2d'),w=mini.width=424,h=mini.height=272
+ let {l,r,t,b}=L.floorBounds(m),s=Math.min((w-12)/(r-l),(h-12)/(b-t)),dx=w*.5-(l+r)*.5*s,dz=h*.5-(t+b)*.5*s
+ mapTransform={s,dx,dz}
+ c.setTransform(s,0,0,s,dx,dz)
+ c.fillStyle='#496276'
+ for(let id of L.floorKeys(m))c.fillRect(...id.split(',').map(Number),1.025,1.025)
+ for(let o of L.wallMap(m).values()){
+  c.fillStyle=o.type==='door'?'#95ecd5':'#fafefe'
+  if(o.d==='h')c.fillRect(o.x,o.z-.072,1,.144);else c.fillRect(o.x-.072,o.z,.144,1)
+ }
+ for(let o of m.items){c.fillStyle=L.isWater(o)?'#38c6dc':o.kind==='plant'?'#fd9040':o.kind==='stand'?'#256390':o.kind==='tree'?'#5aab83':'#c19560';c.fillRect(o.x+.04,o.z+.04,o.w-.08,o.d-.08)}
+ c.fillStyle='#7effe2';for(let [x,z] of autopilot)c.fillRect(x-.095,z-.095,.19,.19)
+ c.translate(player.x,player.z);c.rotate(player.yaw)
+ c.beginPath();c.moveTo(0,0);c.arc(0,0,3,-Math.PI*.72,-Math.PI*.28);c.closePath();c.fillStyle='#fff7bf5e';c.fill()
+ c.fillStyle='#fff896';c.strokeStyle='#163046';c.lineWidth=.075
+ let k=Math.max(.8,12/s);c.beginPath();c.moveTo(0,-k);c.lineTo(k*.62,k*.67);c.lineTo(0,k*.42);c.lineTo(-k*.62,k*.67);c.closePath();c.fill();c.stroke()
+ $('#direction').textContent=['北','北東','東','南東','南','南西','西','北西'][(Math.round(player.yaw/(Math.PI/4))%8+8)%8]
+}
+mini.onclick=e=>{
+ if(player.seated){returnToDeck();refresh()}
+ let b=mini.getBoundingClientRect(),{s,dx,dz}=mapTransform
+ let x=Math.floor(((e.clientX-b.x)*mini.width/b.width-dx)/s),z=Math.floor(((e.clientY-b.y)*mini.height/b.height-dz)/s)
+ let n=L.pathCheck(m,[player.x,player.z],true),goal=L.key(x,z),tank=m.items.find(o=>L.occupied(o,x+.5,z+.5))
+ if(tank?.kind==='stand'){takeSeat(tank);return}
+ if(tank?.kind==='plant')goal=H.servicePoint(m,n,tank)
+ if(L.isWater(tank))goal=n.goals.get(tank.id)
+ if(!n.reached.has(goal)){note('そこまでつながった通路がありません',true);return}
+ autopilot=[]
+ aim=null;serviceId=null;fieldPanel()
+ approachId=tank?.kind==='plant'?tank.id:null
+ if(L.isWater(tank)||approachId){
+  const at=L.viewFrom(m,tank,goal)
+  const next=L.key(Math.floor(at.x),Math.floor(at.z))
+  if(n.reached.has(next)){goal=next;aim=at}
+ }
+ while(goal){autopilot.unshift(L.cellPoint(goal));goal=n.prev[goal]}
+ dirty=true
+}
+window.onkeydown=e=>{
+ if(e.target.matches('input,select,textarea')){if(e.key==='Escape')e.target.blur();return}
+ if(e.key==='Escape'){if(!modal.hidden)modal.hidden=true;else if(app.classList.contains('hiddenUI'))act('hide');else if(walking)mode(false);else cancel();return}
+ if(!modal.hidden)return
+ if(e.code==='KeyV'&&!e.repeat)mode(!walking)
+ if(e.code==='KeyH'&&walking&&!e.repeat)act('hide')
+ if(e.code==='KeyS'&&(e.metaKey||e.ctrlKey)){e.preventDefault();act('save');return}
+ if(!walking&&!e.repeat){
+  if((e.metaKey||e.ctrlKey)&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();revise(e.shiftKey||e.code==='KeyY');return}
+  if(e.code==='KeyR'&&(item()||moving||['tank','pool','plant','bench'].includes(tool)))act('turn')
+  if(e.key==='Delete'&&focusId)deleteItem(focusId)
+  if(+e.key>=1&&+e.key<=9)toolChange(toolset[Number(e.key)-1][0])
+ }
+ if(e.code.startsWith('Arrow'))e.preventDefault()
+ keys[e.code]=true
+ if(walking)autopilot=[]
+}
+window.onkeyup=e=>keys[e.code]=false
+window.onblur=()=>{keys={};joystick=[0,0];points.clear();drag=null;pinch=null}
+function tick(t){
+ requestAnimationFrame(tick)
+ let dt=L.clamp((t-when)/1000,0,.085);when=t
+ let axis=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),side=axis('KeyD','KeyA')+joystick[0],ahead=axis('KeyW','KeyS')-joystick[1],yaw=axis('ArrowRight','ArrowLeft'),pitch=axis('ArrowUp','ArrowDown')
+ if(!modal.hidden)return
+ if(running&&!drag&&t-lastHour>8000){lastHour=t;stepPlant(1)}
+ if(walking&&(side||ahead)&&serviceId){serviceId=null;fieldPanel()}
+ if(walking&&(side||ahead)&&player.seated){returnToDeck();refresh()}
+ if(walking&&(side||ahead||yaw||pitch||autopilot.length)){
+  let p=player
+  p.yaw+=yaw*dt*1.74;p.pitch=L.clamp(p.pitch+pitch*dt*1.28,-1.38,1.38)
+  let speed=(keys.ShiftLeft||keys.ShiftRight?5.4:2.78)*dt/Math.max(1,Math.hypot(side,ahead)),co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+  let dx=(co*side+si*ahead)*speed,dz=(si*side-co*ahead)*speed
+  if(autopilot.length){
+   let [x,z]=autopilot[0],dist=Math.hypot(x-p.x,z-p.z)
+   if(dist<.075){
+    if(autopilot.length===1&&aim){
+     let diff=Math.atan2(Math.sin(aim.yaw-p.yaw),Math.cos(aim.yaw-p.yaw))
+     p.yaw+=diff*Math.min(1,dt*8)
+     p.pitch+=(aim.pitch-p.pitch)*Math.min(1,dt*8)
+     if(Math.abs(diff)<.025&&Math.abs(aim.pitch-p.pitch)<.025){aim=null;autopilot.shift();if(approachId){serviceId=approachId;approachId=null;fieldPanel()}}
+    }else autopilot.shift()
+   }
+   else{
+    let a=Math.atan2(x-p.x,p.z-z)-p.yaw;p.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7)
+    dx=(x-p.x)*Math.min(1,dt*3/dist);dz=(z-p.z)*Math.min(1,dt*3/dist)
+   }
+  }
+  let n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.08)
+  for(let j=0;j<n;j++){
+   if(L.canWalk(m,p.x+dx/n,p.z))p.x+=dx/n
+   if(L.canWalk(m,p.x,p.z+dz/n))p.z+=dz/n
+  }
+  strafe+=Math.hypot(dx,dz)*3.88;if(!p.seated)p.eye=1.62+Math.sin(strafe)*.012;dirty=true
+ }else if(!walking&&(side||ahead||yaw||pitch)){
+  scene.shift((side+yaw)*dt*392,-(ahead+pitch)*dt*392);dirty=true
+ }
+ const quick=!!(side||ahead||yaw||pitch||autopilot.length||drag?.moved||pinch)
+ if(scene.renderer.soft&&scene.renderer.quick!==quick){scene.renderer.quick=quick;dirty=true}
+ if(!scene.renderer.soft&&scene.hasWater&&walking&&t-lastFrame>40)dirty=true
+ // 水槽の魚：泳ぐあいだは描き直し続ける（俯瞰はおよそ毎秒30回）
+ if(!scene.renderer.soft&&scene.hasFish&&t-lastFrame>(walking?14:30))dirty=true
+ if(dirty){
+  lastFrame=t;dirty=false;scene.draw(walking,player);circuitLabels()
+  if(walking)radar()
+  else {
+   let angle=-scene.bearing*180/Math.PI
+   $('#dial').style.transform=`rotate(${angle}deg)`
+   let scale=scene.width/scene.span,dist=scale>50?1:scale>25?2:5
+   $('.scale').innerHTML=`<b style="width:${scale*dist}px"></b>${dist} m`
+  }
+ }
+}
+function initialize(){
+ try{
+  scene=new Museum(viewport)
+  scene.resize()
+  $$('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon,19)))
+  $('#north').innerHTML=`<button class="glass compass" data-do="home" aria-label="向きを戻す"><svg id="dial" viewBox="0 0 60 60" width="60" height="60"><circle cx="30" cy="30" r="28.5" stroke="#8fa7ba50" fill="none"/><text x="30" y="12" text-anchor="middle" fill="#cfe6ef">N</text><path fill="#6ef0da" d="M30 15L23 34L30 30L37 34Z"/><path fill="#c0d6df" d="M30 49L23 34L30 30L37 34Z"/></svg></button><div class="scale"></div>`
+  recalc(true)
+  scene.draw(false,player);circuitLabels();dirty=false
+  $('#loader').hidden=true
+  window.onresize=()=>{scene.resize();if(!walking)scene.fit(m,shifted);refresh()}
+  requestAnimationFrame(tick)
+ }catch(e){
+  console.error(e)
+  $('#loader small').textContent='3D の読み込みに失敗しました。WebGL を有効にして再読み込みしてください。'
+  $('#loader').insertAdjacentHTML('beforeend','<button class="btn" onclick="location.reload()">再読み込み</button>')
+ }
+}
+initialize()

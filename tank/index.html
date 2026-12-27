@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>幻想の水槽</title>
+<meta name="claude:search" content="部屋に置かれた3Dの水槽を、まわりから眺められる WebGL の水族館。水草レイアウト、大型魚、サンゴ礁、金魚、湖の大型水槽、クラゲとイワシとカジメの森の円柱水槽、黒潮の大水槽から選び、水槽の大きさや魚の種類と数を変えられる。実物の魚をスキャンした3Dモデルが、体をしならせて泳ぐ。アクアリウム、水族館シミュレーター。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090c;--band:#0d1117;--card:#121821;--ink:#eef3f7;--mut:#9aa9b7;--acc:#ffd36b;--line:#243140}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.stage{position:relative;height:clamp(440px,78vh,900px);background:#050608;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.over{position:absolute;left:clamp(16px,3vw,36px);top:clamp(14px,3vw,28px);pointer-events:none;text-shadow:0 2px 16px rgba(0,0,0,.7)}
+.over small{display:block;font-size:13px;letter-spacing:.12em;color:var(--acc)}
+h1{margin:2px 0 0;font-size:clamp(28px,4.4vw,46px);line-height:1.1;font-weight:700}
+.over p{margin:6px 0 0;font-size:15px;color:#cdd8e2}
+.load{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mut)}
+.hint{position:absolute;right:14px;bottom:12px;margin:0;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#d4dde6;font-size:13px;pointer-events:none;max-width:calc(100% - 28px)}
+.toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:rgba(255,211,107,.92);color:#1b1404;font-weight:700;pointer-events:none}
+nav{display:flex;gap:8px;overflow-x:auto;padding:14px 20px 6px;max-width:1280px;margin:0 auto}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:8px 16px;cursor:pointer;flex:none}
+button:hover{border-color:#5f87ad}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+nav button[aria-selected=true],button[aria-pressed=true]{background:var(--acc);color:#1b1404;border-color:var(--acc);font-weight:700}
+#note{max-width:1280px;margin:0 auto;padding:4px 20px 14px;color:var(--mut)}
+.panels{max-width:1280px;margin:0 auto;padding:0 20px 36px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
+@media (max-width:900px){.panels{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--band);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:20px;margin:0 0 4px}
+.card .sub{margin:0 0 12px;color:var(--mut);font-size:14px}
+#fishList{list-style:none;margin:0;padding:0}
+#fishList li{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+#fishList canvas{width:120px;height:56px;background:radial-gradient(#1c2a38,#0b1118);border-radius:8px}
+.fi b{display:block}.fi span{font-size:13px;color:var(--mut)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;padding:0;font-size:20px}
+.step input{width:120px;accent-color:var(--acc)}
+.step output{min-width:4.6em;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:620px){#fishList li{grid-template-columns:96px minmax(0,1fr)}#fishList canvas{width:96px;height:45px}.step{grid-column:1/-1}.step input{flex:1}}
+.mdl{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.mdl summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.mrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}.mrow select{min-height:44px;margin-left:6px;background:#141b22;color:inherit;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit}
+.file{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid var(--acc)}
+.tagcode{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:11px;border:1px solid currentColor;opacity:.6;vertical-align:2px}
+.sizerow{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}.sizerow>span{font-size:14px;opacity:.75}.sizerow .chips{margin:4px 0 10px}
+.tag3d{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:11px;background:var(--acc);color:#111;vertical-align:2px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.foot p{margin:0;color:var(--mut)}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--mut)}
+.row input[type=range]{flex:1;accent-color:var(--acc)}
+.row output{color:var(--ink);min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chips button{min-height:40px;padding:6px 14px}
+.toggles{display:flex;flex-wrap:wrap;gap:4px 20px}
+.toggles label{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--mut)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+h3{font-size:15px;margin:16px 0 4px;color:var(--ink)}
+main{background:var(--band);border-top:1px solid var(--line)}
+section{max-width:1280px;margin:0 auto;padding:40px 20px}
+section h2{font-size:clamp(22px,3vw,30px);margin:0 0 16px}
+.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 40px}
+.list li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.list b{color:var(--acc)}
+.codehead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.codehead p{margin:0;color:var(--mut);max-width:70ch}
+pre{margin:0;max-height:560px;overflow:auto;background:#000;border:1px solid var(--line);border-radius:10px;padding:16px;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#d3e2ef}
+</style>
+<script type="importmap">
+{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}
+</script>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="gl" aria-label="部屋に置かれた3Dの水槽。ドラッグで回り込んで眺められる"></canvas>
+  <div class="over"><small>幻想の水槽</small><h1 id="tname">水草レイアウト水槽</h1><p id="sub"></p></div>
+  <p class="load" id="load">水槽に水を張っています…</p>
+  <p class="toast" id="toast" hidden></p>
+  <p class="hint">ドラッグで回り込む ・ ホイールやピンチで寄る ・ クリックでエサ ・ カーソルを近づけると魚がよける</p>
+</div>
+<nav id="tabs" role="tablist" aria-label="水槽のテンプレート">
+  <button role="tab" data-s="planted">水草レイアウト</button>
+  <button role="tab" data-s="monster">大型魚</button>
+  <button role="tab" data-s="reef">サンゴ礁</button>
+  <button role="tab" data-s="goldfish">金魚の和水槽</button>
+  <button role="tab" data-s="lake">湖の大型水槽</button>
+  <button role="tab" data-s="jelly">クラゲの円柱</button>
+  <button role="tab" data-s="sardine">イワシの円柱大水槽</button>
+  <button role="tab" data-s="kelp">カジメの森</button>
+  <button role="tab" data-s="kuroshio">黒潮の大水槽</button>
+</nav>
+<p id="note"></p>
+<div class="sizerow"><span id="szLabel">水槽の大きさ</span><div class="chips" id="sizes" role="group" aria-labelledby="szLabel"></div></div>
+<div class="panels">
+  <div class="card">
+    <h2>生き物の種類と数</h2>
+    <p class="sub">この水槽で飼える生き物です。0 にするとその種類はいなくなります。</p>
+    <ul id="fishList"></ul>
+    <div class="foot"><p id="total"></p><button id="reset" type="button">おすすめの組み合わせに戻す</button></div>
+    <details class="mdl" id="modelBox">
+      <summary>自分の3Dモデル（.glb）で差し替える</summary>
+      <p class="sub">魚の3Dモデルを選ぶと、その種類の魚がモデルの姿で泳ぎます。向きと大きさは自動でそろえ、泳ぐ動きはこちらで付けます。ファイルはこの端末の中だけで使い、どこにも送りません。</p>
+      <div class="mrow">
+        <label>差し替える魚 <select id="modelSp"></select></label>
+        <label class="file">ファイルを選ぶ<input type="file" id="modelFile" accept=".glb,model/gltf-binary"></label>
+      </div>
+      <div class="mrow">
+        <button type="button" id="flipX">前後を反転</button>
+        <button type="button" id="flipY">上下を反転</button>
+        <button type="button" id="modelReset">元の形に戻す</button>
+      </div>
+      <p class="sub" id="modelInfo" aria-live="polite"></p>
+    </details>
+  </div>
+  <div class="card">
+    <h2>水と光</h2>
+    <label class="row" for="clarity">水の透明度 <input type="range" id="clarity" min="0" max="100"><output id="clarityV"></output></label>
+    <label class="row" for="light">照明の明るさ <input type="range" id="light" min="0" max="100"><output id="lightV"></output></label>
+    <h3 id="lmLabel">照明の色</h3>
+    <div class="chips" id="lightMode" role="group" aria-labelledby="lmLabel"></div>
+    <div class="toggles">
+      <label id="bubWrap"><input type="checkbox" id="bubbles"> 気泡</label>
+      <label><input type="checkbox" id="vol"> 光の筋</label>
+      <label><input type="checkbox" id="scan"> 実物スキャンの岩・サンゴ・水草</label>
+      <label><input type="checkbox" id="gear"> ろ過・配管</label>
+      <label><input type="checkbox" id="sound"> 水の音</label>
+      <label><input type="checkbox" id="dof"> ピントのぼけ</label>
+      <label><input type="checkbox" id="auto"> ゆっくり回る</label>
+      <label><input type="checkbox" id="hq"> 高画質（影と陰影つき）</label>
+    </div>
+    <h3 id="vwLabel">視点</h3>
+    <div class="chips" role="group" aria-labelledby="vwLabel">
+      <button type="button" data-view="front">正面</button>
+      <button type="button" data-view="angle">斜めから</button>
+      <button type="button" data-view="top">上から</button>
+      <button type="button" data-view="near">ガラスに寄る</button>
+      <button type="button" id="pause">一時停止</button>
+    </div>
+  </div>
+</div>
+<main>
+  <section>
+    <h2>本物らしく見せるしくみ</h2>
+    <ul class="list">
+      <li><b>ガラス</b><span>色はほぼ付けず、部屋の明かりだけを映す。板の断面と角は厚みの分だけ緑に見え、角には黒いシリコンの目地がある。</span></li>
+      <li><b>水の吸収</b><span>視線が水の中を通った距離を一点ずつ計算し、赤、緑、青の順に光を吸収させる。大水槽ほど奥が青く霞み、小さな水槽は澄んで見える。</span></li>
+      <li><b>実物の3Dスキャン</b><span>マイワシ、ニセタカサゴ、キハダ、クロマグロ、カツオ、ブリ、ヨシキリザメ、シロシュモクザメ、ネコザメ、トビエイ、アカエイ、キンチャクダイ、ミノカサゴ、ナンヨウブダイ、マツカサウオ、フナ、メダカ、ムギツク、タイワンキンギョ、コイ、ニホンウナギ、和金、ハタタテダイ、シマキンチャクフグ、アカハタ、タビラ、オイカワ、カワムツの28種は、実物の魚を3Dスキャンしたモデル（作者：ffishAsia-and-floraZia さん、Sketchfab、すべて CC0 パブリックドメイン）。数十万〜百万面あったスキャンを、群れで泳がせられる軽さ（1,200〜16,000面）まで減らし、元のモデルを左右から撮った画像を貼り直した。平たいエイは上下から撮って貼り、体の中心から翼の先へ羽ばたかせる。和金は野生に近いフナ色の金魚のスキャンを、模様と鱗はそのままに朱色に寄せている。スキャンは表示画面で確実に読み込めるよう、Base64 の JSON にして同梱している。ネオンテトラ、エンゼルフィッシュ、ディスカス、琉金、コリドラス、クマノミ、ナンヨウハギ、キイロハギ、トゲチョウチョウウオ、デバスズメダイ、シロワニ、ジンベエザメ、マンタは CC0 のスキャンが見つからず、コードで作った形。一覧に「コードで作った形」と表示し、ジンベエザメとマンタ以外は最初は0匹にしている。</span></li>
+      <li><b>本物の3Dモデル</b><span>大型魚の水槽のバラマンディは、写真から作られた3Dモデル（Barramundi Fish ・ Microsoft ・ CC0、glTF Sample Assets）。どのモデルも向きと大きさを自動でそろえ、頭から尾へ波打つ動きを頂点ごとに加えて泳がせる。ほかの魚も、手持ちの .glb ファイルで差し替えられる。</span></li>
+      <li><b>実物スキャンの岩・サンゴ・水草</b><span>岩は溶岩石・スコリア・斑れい岩（DigitalAtlasOfAncientLife、CC0）、サンゴはトゲサンゴ・ハナヤサイサンゴ・キクメイシ類・ノウサンゴ・アザミハナガタサンゴ・サンゴモドキ類（Smithsonian、CC0）、水草はオオカナダモとデンジソウ（ffishAsia-and-floraZia、CC0）。ここまでは Sketchfab で CC0 と確かめたもの。流木は Poly Haven の Dead Quiver Branch 01・02（Greg Zaal・Jenelle van Heerden、CC0）で、枯れたアロエの枝のスキャンを流木の色にして使い、枝先にシダを付け直した。数十万面のスキャンを数千〜1万数千面まで軽くし、6方向から撮った色と細かな凹凸（法線）を貼り直した。サンゴは白い骨格標本なので、生きたサンゴの色を掛けている。読み込みが終わるまでは、コードで作った形が表示される。</span></li>
+      <li><b>光の筋と水の光</b><span>水面の揺らぎで集まった光を照明の向きに沿って水中へ伸ばし、画面の奥行きを使って視線が水を通る区間で明るさを積分している。魚や岩の手前の水にも光が差すので、筋が物の前を横切る。照明の方向を向くほど明るく（前方散乱）、深いほど青く暗くなる。浮遊物は筋の中に入るときらめく。水底の網目模様は深いほど色がずれてにじみ、筋の当たるところほど明るい。水槽を抜けた光は、まわりの床や壁にもゆらゆら映る。</span></li>
+      <li><b>水槽の設備</b><span>水草水槽と大型魚水槽は外部式フィルターのガラス製吸水・排水パイプ、金魚水槽は掛け式フィルターの落水とエアストーン、サンゴ礁はオーバーフローの筒とリターン口と水流ポンプ、大水槽は奥の吐出口と床の吸水格子。吐出口からは細かい泡が噴き出して浮き上がり、そのまわりの水面は波紋と泡で乱れる。「水の音」はポンプの低い音・水の流れ・泡のはじける音を、その場で合成している。</span></li>
+      <li><b>カメラ</b><span>4倍のマルチサンプリングで輪郭のギザギザを消し、見回しの中心にピントを合わせて手前と奥をぼかす。高画質では物が接するところに陰をつける。</span></li>
+      <li><b>水面</b><span>上からは部屋を映す波打つ鏡、ガラス越しに見上げると全反射で銀色に光る膜になる。ガラスとの境目には細いメニスカスの線。</span></li>
+      <li><b>光</b><span>水槽の上のライトが、底床・岩・魚の背中にコースティクス（光の網目）を落とす。ガラス面から出た光が部屋の床を照らす。</span></li>
+      <li><b>魚の体</b><span>種類ごとに体の輪郭・ひれ・模様・鱗を描き分け、透けるひれと虹色の光沢を付ける。泳ぐと体が頭から尾へ波打ち、曲がる方へしなる。</span></li>
+      <li><b>泳ぎ方</b><span>尾を1回振るごとに体長の6〜8割ほど進むように、尾を振る速さを泳ぐ速さに合わせている。体のしならせ方は泳ぎ方の型ごとに変えた：ウナギは体全体を波打たせ、マグロは尾だけを振り、コイやイワシは体の後ろ半分をくねらせ、チョウチョウウオやフグはふだん胸びれで進んで尾はほとんど振らない。曲がるときは体全体が通り道の弧に沿ってしなり、ゆっくり曲がり始めてゆっくり戻る。大きな魚ほど大回りで、向きを大きく変えるときは水槽の広い側へ回る。単独の魚は「目的地へ向かう・止まって漂う・頭を下げて底をつつく・正面のガラスに寄ってこちらを向く・仲間について行く」を切り替え、群れは行き先を決めて移動したり、その場で渦を巻いたりする。カーソルには、動かしたときだけ驚く。</span></li>
+      <li><b>水槽の大きさ</b><span>家庭用の水槽と円柱水槽は、水槽ごとに3〜4段階の大きさを選べる（黒潮の大水槽は固定）。魚は実物の大きさのままで、岩・流木・水草のレイアウトは水槽に合わせて同じ比率で大きくなる。新しく、幅3.6mの「湖の大型水槽」と、直径3.6m・高さ4.2mの「カジメの森の円柱水槽」を加えた。</span></li>
+    </ul>
+  </section>
+  <section>
+    <div class="codehead">
+      <p>このページのコード全文です。4つのファイル（HTML、全体の制御、水槽と部屋、生き物の図鑑）を続けて載せています。</p>
+      <button id="copy" type="button">コードをコピー</button>
+    </div>
+    <pre><code id="src">読み込み中…</code></pre>
+  </section>
+</main>
+<script type="module" src="main.js"></script>
+<script>
+{
+  // 読み込みが止まったときに、理由を画面に出す
+  const L = document.getElementById('load');
+  const say = t => { if (L && !L.hidden) L.textContent = t; };
+  addEventListener('error', e => { if (!window.__aq) say('水槽の読み込みに失敗しました（' + (e.message || '不明なエラー') + '）。ページを再読み込みしてください。'); });
+  addEventListener('unhandledrejection', e => { if (!window.__aq) say('水槽の読み込みに失敗しました（' + ((e.reason && e.reason.message) || '不明なエラー') + '）。ページを再読み込みしてください。'); });
+  setTimeout(() => say('まだ読み込み中です。通信が遅いか、この端末では重すぎる可能性があります。'), 25000);
+  document.getElementById('gl').addEventListener('webglcontextlost', () => { const p = document.getElementById('load'); if (p) { p.hidden = false; p.textContent = '描画が止まりました（端末のメモリ不足の可能性）。ページを再読み込みし、「高画質」をオフにしてください。'; } });
+}
+</script>
+<script>setTimeout(()=>{if(!window.__aq){const l=document.getElementById('load');l.hidden=false;l.textContent='3Dの部品を読み込めませんでした。ページを再読み込みしてください。'}},20000)</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+import * as L from './layout.js'
+export const profiles=[
+ ['多目的',12,8,3,0,'プール'],
+ ['イルカ',30,18,6,0,'イルカプール'],
+ ['アシカ・アザラシ',16,10,3,30,'上陸場付きプール'],
+ ['隔離・ケア',9,6,2,10,'ケアプール'],
+ ['大型鯨類',48,28,12,0,'大回遊プール']
+]
+export const units=[
+ ['小型ろ過機',2,2,1.79,80],
+ ['標準ろ過機',4,3,2.55,650],
+ ['大型プラント',7,4,3.38,3600],
+ ['大水量プラント',9,5,3.66,12500]
+]
+export const bores=[['自動',0],['100 mm',95],['250 mm',750],['600 mm',4100],['900 mm',15000]]
+export const fmt=n=>Math.round(n).toLocaleString('ja-JP')
+export const dec=n=>Number(n.toFixed(1)).toLocaleString('ja-JP')
+export const pool=(n,x=0,z=0)=>{
+ let [,w,d,depth,shelf]=profiles[n]
+ return L.newItem('pool',x,z,{w,d,depth,shelf,profile:n,tone:[0,0,1,3,2][n],quality:98})
+}
+export const plant=(level,x=0,z=0)=>{
+ let [,w,d,h]=units[level]
+ return L.newItem('plant',x,z,{w,d,h,level,dirt:0,speed:100})
+}
+export function volume(o){
+ if(o.kind==='pool')return o.w*o.d*o.depth*(1-o.shelf/100)
+ const base=Math.min(.49,o.h*.28)
+ return Math.max(.05,(o.w-.14)*(o.d-.14)*(o.h-base-.15))
+}
+export const demand=o=>volume(o)/(o.cycle||2)
+export const center=o=>[Math.floor(o.x+o.w*.5),Math.floor(o.z+o.d*.5)]
+export const qFor=o=>o.quality??98
+const num=(m,o)=>String(m.items.filter(k=>k.kind===o.kind).findIndex(k=>k.id===o.id)+1).padStart(2,'0')
+export function name(m,o){
+ if(!o)return '未接続'
+ const k=o.kind
+ return (k==='plant'?'ろ過機 ':k==='tank'?'水槽 ':k==='pool'?profiles[o.profile][5]+' ':L.itemNames[k])+num(m,o)
+}
+export const serial=(m,o)=>(o.kind==='plant'?'F':o.kind==='pool'?'P':'T')+num(m,o)
+export const manifold=m=>m.items.filter(o=>o.kind==='plant')
+export const basins=m=>m.items.filter(L.isWater)
+const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
+// Pipes run within the service floor, may cross partitions and never cross a pool pit.
+function borePath(m,pits,start,end,target){
+ const first=L.key(...start),goal=L.key(...end)
+ if(!m.tiles[first]||!m.tiles[goal]||pits.has(first))return null
+ const entries=new Map([[first,null]]),q=[start]
+ for(let p of q){
+  let id=L.key(...p)
+  if(target?.kind==='pool'?pits.get(id)===target.id:id===goal){
+   let out=[]
+   while(p){out.push([p[0]+.5,p[1]+.5]);p=entries.get(L.key(...p))}
+   return out.reverse()
+  }
+  for(let [dx,dz] of dirs){
+   let x=p[0]+dx,z=p[1]+dz,key=L.key(x,z)
+   if(entries.has(key)||!m.tiles[key]||pits.has(key)&&pits.get(key)!==target?.id)continue
+   entries.set(key,p);q.push([x,z])
+  }
+ }
+ return null
+}
+function pitsFor(m){
+ const pits=new Map()
+ for(let o of m.items)if(o.kind==='pool')for(let i=o.x;i<o.x+o.w;i++)for(let j=o.z;j<o.z+o.d;j++)pits.set(L.key(i,j),o.id)
+ return pits
+}
+function route(m,pits,a,o){
+ let start=center(a),end=center(o)
+ if(o.via){
+  let from=borePath(m,pits,start,o.via),to=from&&borePath(m,pits,o.via,end,o)
+  return to?[...from.slice(0,-1),...to]:null
+ }
+ return borePath(m,pits,start,end,o)
+}
+export function detach(o){delete o.filter;delete o.via}
+export function connectAll(m){
+ let plants=manifold(m),pits=pitsFor(m),used=new Map(plants.map(a=>[a.id,0]))
+ if(!plants.length)return '先にろ過機を置いてください'
+ for(let o of basins(m))if(used.has(o.filter))used.set(o.filter,used.get(o.filter)+demand(o))
+ for(let o of basins(m).filter(o=>!o.filter).sort((a,b)=>volume(b)-volume(a))){
+  let best=null,score=Infinity
+  for(let a of plants){
+   const next=(used.get(a.id)+demand(o))/units[a.level][4]
+   if(next>1&&score<1000)continue
+   const path=route(m,pits,a,o)
+   if(!path)continue
+   let cost=path.length+Math.max(0,next-1)*1300+next*5+(a.speed?0:900)
+   if(cost<score){best=a;score=cost}
+  }
+  if(best){o.filter=best.id;used.set(best.id,used.get(best.id)+demand(o))}
+ }
+}
+export function report(m){
+ const nodes=new Map(),links=new Map(),pits=pitsFor(m)
+ let water=0,flow=0,energy=0,running=0,ok=0,connected=0,meters=0
+ for(let a of manifold(m)){
+  let rated=units[a.level][4],capacity=rated*(a.speed/100)*(1-.0065*a.dirt)
+  nodes.set(a.id,{a,rated,capacity,need:0,out:0,links:[],power:0})
+ }
+ for(let o of basins(m)){
+  let node=nodes.get(o.filter),path=node&&route(m,pits,node.a,o),need=demand(o)
+  let length=path?path.length+1:0
+  let bore=o.bore||bores.findIndex(b=>b[1]>need*1.1)
+  if(bore<1)bore=4
+  let limit=bores[bore][1]/(1+length*.0028)
+  let link={o,path,node,bore,length,limit,need,rate:0,hours:0,ratio:0}
+  if(node){
+   node.links.push(link)
+   if(path){node.need+=need;connected++;meters+=length*2}
+  }
+  water+=volume(o);links.set(o.id,link)
+ }
+ for(let node of nodes.values()){
+  const active=node.links.filter(l=>l.path),spare=node.capacity
+  let remain=spare,share=node.need
+  for(let l of active.sort((a,b)=>a.limit/a.need-b.limit/b.need)){
+   l.rate=Math.min(l.limit,remain*l.need/Math.max(.001,share),l.need*1.5)
+   remain=Math.max(0,remain-l.rate);share-=l.need
+   l.ratio=l.rate/l.need;l.hours=l.rate>0?volume(l.o)/l.rate:0
+   node.out+=l.rate
+  }
+  let a=node.a
+  node.power=node.out?(.2+node.out*.043*(1+a.dirt*.004)*(a.speed/100)**.7):0
+  energy+=node.power;flow+=node.out
+ }
+ for(let l of links.values()){
+  if(l.rate>0)running++
+  l.state=!l.node?'未接続':!l.path?'配管が途切れています':!l.rate?'ポンプ停止中':l.ratio<.999?l.limit<l.need?'管径不足':'処理能力不足':qFor(l.o)<75?'透明度低下':'正常'
+  if(l.state==='正常')ok++
+ }
+ return {nodes,links,water,flow,energy,running,connected,ok,meters}
+}
+export function simulate(m,hours){
+ let net=report(m)
+ m.hours=m.hours||0;m.kwh=m.kwh||0
+ for(let i=0;i<hours;i++){
+  if(i)net=report(m)
+  for(let l of net.links.values()){
+   let q=qFor(l.o),rate=l.ratio
+   l.o.quality=L.clamp(q+((98-q)*Math.min(rate,1.4)*.15)-(1-Math.min(1,rate))*3,5,100)
+  }
+  for(let node of net.nodes.values())if(node.out>0)node.a.dirt=L.clamp(node.a.dirt+.55+1.1*node.out/node.rated,0,100)
+  m.hours++;m.kwh+=net.energy
+ }
+}
+export function design(kind){
+ if(!['arena','abyss','rescue','atrium'].includes(kind))return L.blueprint(kind)
+ const m=L.blueprint('land'),put=o=>L.part(m,o)
+ m.wing=kind;m.ceiling=kind==='rescue'?10:kind==='abyss'?18:14
+ const add=(k,x,z,o={})=>put(L.newItem(k,x,z,o))
+ const tiles=(...p)=>L.rect(m,...p)
+ const fixture=(type,list)=>list.forEach(([x,z])=>add(type,x,z))
+ const filter=(n,x,z)=>put(plant(n,x,z)).id
+ const basin=(n,x,z,id,options={})=>put({...pool(n,x,z),filter:id,...options})
+ const tank=(x,z,w,d,h,id,tone=0)=>add('tank',x,z,{w,d,h,filter:id,tone})
+ const stand=(x,z)=>add('stand',x,z)
+ const entry=(z,span)=>{L.partition(m,'h',-span/2,z,span,'door');m.spawn=[0,z-2.5]}
+ const equipment=(w,z,side)=>{
+  L.partition(m,'h',-w,z,w*2,'wall')
+  for(let x of [-side-1,side-1])L.partition(m,'h',x,z,2,'door')
+ }
+ if(kind==='atrium'){
+  tiles(-32,-25,64,50);entry(25,6);return m
+ }
+ if(kind==='arena'){
+  tiles(-30,-23,60,44);tiles(-20,21,40,3)
+  tiles(-30,-23,60,8,'slate');tiles(-19,-13,38,23,'sand')
+  tiles(-30,10,60,10,'slate');tiles(-5,10,10,14,'stone')
+  entry(24,4);equipment(30,-15,21)
+  let left=filter(1,-25,-22),main=filter(2,-4,-22),right=filter(1,20,-22)
+  basin(1,-16,-11,main,{w:32,d:19,depth:7})
+  basin(2,-28,-10,left,{w:8,d:14,rot:1})
+  basin(3,20,-10,right,{w:8,d:11,rot:3})
+  tank(21,4,6,3,2.6,right);tank(-27,6,6,2,2.4,left,1)
+  for(let x of [-26,-14,4,16])stand(x,12)
+  fixture('sign',[[-4,18],[3,18]])
+  fixture('tree',[[-18,9],[17,9],[-29,18],[28,18],[-19,22],[18,22],[-18,-12],[17,-12]])
+  fixture('counter',[[-15,20],[11,20]])
+  fixture('bench',[[-10,21],[8,21],[-25,9],[23,9]])
+  m.spawn=[0,14]
+ }
+ if(kind==='rescue'){
+  tiles(-23,-18,46,36)
+  tiles(-23,-18,46,8,'slate')
+  tiles(-22,-9,44,14,'sand');tiles(-3,-9,6,27)
+  entry(18,4);equipment(23,-10,17)
+  let a=filter(1,-18,-16),b=filter(1,12,-16),c=filter(1,-2,-16)
+  basin(2,-20,-7,a,{w:16,d:10,shelf:30})
+  basin(2,4,-7,b,{w:16,d:10,shelf:40,tone:0})
+  basin(3,-20,7,c,{w:10,d:8})
+  basin(3,10,7,c,{w:10,d:8})
+  for(let x of [-8,8]){
+   L.partition(m,'v',x,5,13,'oak')
+   L.partition(m,'v',x,8,3,'door')
+  }
+  fixture('sign',[[2,9],[-3,9]])
+  fixture('bench',[[-6,12],[4,12],[-13,4],[11,4]])
+  fixture('tree',[[-21,5],[20,5],[-7,15],[6,15]])
+ }
+ if(kind==='abyss'){
+  tiles(-34,-31,68,62);tiles(-34,-31,68,9,'slate');tiles(-29,-20,58,36,'sand')
+  tiles(-34,17,68,11,'slate');tiles(-4,16,8,15);entry(31,6)
+  equipment(34,-22,28)
+  const a=filter(3,-5,-29),b=filter(2,-27,-29),c=filter(2,20,-29)
+  basin(4,-24,-16,a)
+  tank(-32,-15,5,24,8,b);tank(27,-15,5,24,8,c,2)
+  tank(-19,21,12,5,5,b,1);tank(7,21,12,5,5,c)
+  stand(-31,20);stand(21,20)
+  fixture('sign',[[-4,24],[3,24]])
+  fixture('tree',[[-25,14],[24,14],[-26,-19],[25,-19],[-6,27],[5,27]])
+  fixture('bench',[[-10,17],[8,17],[-19,17],[17,17]])
+  m.spawn=[0,18]
+ }
+ return m
+}
+
+
+export function servicePoint(m,check,o){
+ if(!o||o.kind!=='plant')return null
+ const sides=[
+  [0,1,o.w], [1,0,o.d],[0,-1,o.w],[-1,0,o.d]
+ ]
+ for(const delta of [0,1,3,2]){
+  const [nx,nz,span]=sides[(o.rot+delta)%4]
+  for(let i=0;i<span;i++){
+   const p=Math.floor(span/2)+(i%2?-1:1)*Math.ceil(i/2)
+   const x=o.x+(nx>0?o.w:nx<0?-1:p)
+   const z=o.z+(nz>0?o.d:nz<0?-1:p)
+   let cell=L.key(x,z)
+   if(check.reached.has(cell)&&!L.getEdge(m,nx?'v':'h',x+(nx<0?1:0),z+(nz<0?1:0)))return cell
+  }
+ }
+ return null
+}
