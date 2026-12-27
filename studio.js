@@ -47,7 +47,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus15')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus16')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +60,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus15','1')}catch{}
+ try{localStorage.setItem(slot+'.campus16','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -776,6 +776,9 @@ function radar(){
  c.beginPath();c.moveTo(0,0);c.arc(0,0,3,-Math.PI*.72,-Math.PI*.28);c.closePath();c.fillStyle='#fff7bf5e';c.fill()
  c.fillStyle='#fff896';c.strokeStyle='#163046';c.lineWidth=.075
  let k=Math.max(.8,12/s);c.beginPath();c.moveTo(0,-k);c.lineTo(k*.62,k*.67);c.lineTo(0,k*.42);c.lineTo(-k*.62,k*.67);c.closePath();c.fill();c.stroke()
+ {const b=player.base||0,i=Math.floor(player.x),j=Math.floor(player.z),inside=L.at(m,i,j)
+  const f=b<-1?'地下 B1':b>12?'飼育員通路':b>3?'2F':inside?'1F':'屋外'
+  const el=$('#radar span');if(el&&el.textContent!==f)el.textContent=f}
  $('#direction').textContent=['北','北東','東','南東','南','南西','西','北西'][(Math.round(player.yaw/(Math.PI/4))%8+8)%8]
 }
 mini.onclick=e=>{

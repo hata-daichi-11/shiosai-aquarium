@@ -3,6 +3,7 @@ import { makeGalleries } from './gallery.js'
 import { makeGuides } from './guides.js'
 import { makePanels } from './panels.js'
 import { makeFeatures } from './features.js'
+import { makeDecks } from './decks.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
 import * as World from './world.js'
@@ -501,6 +502,9 @@ function sync(s, m) {
   // クラゲの部屋・イルカのショー会場
   const fk = JSON.stringify(m.features || [])
   if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }
+  // 上の階の床と階段
+  const dk = JSON.stringify(m.decks || [])
+  if (s.deckKey !== dk) { s.decks?.dispose(); s.decks = makeDecks(m); if (s.decks) s.fishRoot.add(s.decks.group); s.deckKey = dk }
   const seen = new Set()
   for (const o of m.items) {
     if (o.kind === 'pool') { seen.add(o.id); syncPool(s, o); continue }

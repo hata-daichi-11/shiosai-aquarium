@@ -458,8 +458,39 @@ function stairT(g,x,z){
  return t
 }
 const lateral=(g,x,z,e=0)=>g.stair.side==='e'||g.stair.side==='w'?z>g.z+e&&z<g.z+g.d-e:x>g.x+e&&x<g.x+g.w-e
+/* ---------- 上の階の床（m.decks） ----------
+ g={x,z,w,d,h,from,stair:{side,len},staff}
+ 床の高さ h の板。stair があれば、その辺の端から len m が階段で、from（ふつうは 0）から h まで上がる。
+ 下の階からは、床が頭より高い所なら下をくぐれる。上の階にいるときは、上の階の床の上だけを歩ける（下の壁や水槽には当たらない） */
+// 今の高さ base に近い、上の階の床の高さ（なければ null）
+function deckLevel(m,x,z,base){
+ let best=null
+ for(const g of m.decks||[]){
+  if(!inRect(g,x,z))continue
+  const f=g.from||0,t=g.stair?stairT(g,x,z):2
+  const y=t<=1?f+(g.h-f)*Math.max(0,t):g.h
+  if(Math.abs(y-base)<1.3&&(best==null||Math.abs(y-base)<Math.abs(best-base)))best=y
+ }
+ return best
+}
+// 下の階を歩くとき、階段の横や裏には入れない（上り口からだけ）
+function deckBlocks(m,x,z,r,base){
+ for(const g of m.decks||[]){
+  if(!g.stair||(g.from||0)>base+2.4||!inRect(g,x,z,r+.3))continue
+  const f=g.from||0,corners=[[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r]]
+  for(const [a,b] of corners){
+   if(!inRect(g,a,b))continue
+   const t=stairT(g,a,b)
+   if(t>1){if(g.h<base+2.4)return true;continue}
+   if(!lateral(g,a,b,.02)||f+(g.h-f)*Math.max(0,t)>base+1.2)return true
+  }
+ }
+ return false
+}
+const onDeck=(m,base)=>base>1&&!!m.decks?.length
 // 床の高さ：base は今いる高さ（地下にいるか、上の床にいるか）
 function levelAt(m,x,z,base=0){
+ if(m.decks){const y=deckLevel(m,x,z,base);if(y!=null)return y}
  for(const g of m.galleries||[]){
   if(!inRect(g,x,z))continue
   const t=stairT(g,x,z)
@@ -506,6 +537,12 @@ function poolWindow(m,o){
  return null
 }
 function canWalk(m,x,z,r=.225,base=0){
+ // 上の階：四隅がすべて、今の高さに近い床の上にあること
+ if(onDeck(m,base)){
+  for(const [a,b] of [[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r],[x,z]]){const y=deckLevel(m,a,b,base);if(y==null||Math.abs(y-base)>.9)return false}
+  return true
+ }
+ if(m.decks&&deckBlocks(m,x,z,r,base))return false
  if(m.features&&featureHit(m,x,z,r))return false
  if(m.galleries&&galleryBlocks(m,x,z,r,base))return false
  // 地下にいるときは、上の床の壁や物には当たらない（観覧室の中は空いている）
@@ -545,6 +582,7 @@ function validateProject(m){
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak','glass'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
+ if(m.decks!=null&&(!Array.isArray(m.decks)||m.decks.length>24||!m.decks.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.w>=1&&g.d>=1&&g.w<=200&&g.d<=200&&Number.isFinite(g.h)&&g.h>=3&&g.h<=22&&(g.from==null||Number.isFinite(g.from)&&g.from>=0&&g.from<g.h-1)&&(g.stair==null||'nsew'.includes(g.stair.side)&&Number.isInteger(g.stair.len)&&g.stair.len>=2&&g.stair.len<=('ew'.includes(g.stair.side)?g.w:g.d)))))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
@@ -569,4 +607,4 @@ function validateProject(m){
  })
 }
 
-export {gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
