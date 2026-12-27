@@ -31,9 +31,9 @@ const info=s=>`<p>${s}</p>`
 const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
 const row=(...list)=>`<div class="row">${list.join('')}</div>`
 function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
-try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus7'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
+try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus8'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
 // 廊下でつないだ全館を一度だけ開く。それまでの設計は「直前の設計を開く」で戻せる
-try{localStorage.setItem(slot+'.campus7','1')}catch{}
+try{localStorage.setItem(slot+'.campus8','1')}catch{}
 function save(){
  try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
  catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}

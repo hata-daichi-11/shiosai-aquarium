@@ -5,6 +5,7 @@
 import * as T from '../three.js'
 import * as L from '../layout.js'
 import { TIME } from './water.js'
+import { plantRoom, yardRoom } from './backyard.js'
 
 const TAU = Math.PI * 2
 const lite = () => !!globalThis.shiosaiLite
@@ -373,7 +374,7 @@ export function makeFeatures(m) {
   const parts = []
   for (const f of m.features) {
     const g = new T.Group(); g.name = f.type
-    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
     parts.push({ g, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }

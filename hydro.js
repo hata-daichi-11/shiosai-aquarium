@@ -260,6 +260,23 @@ function campus(){
   corridor(110,-7,12,4,6,[['v',110,-7,4],['v',122,-7,4]])
   basin(1,128,-26,{w:32,d:18,depth:6,shelf:0,fish:'dolphin',show:1})
   m.features=[...(m.features||[]),{type:'show',x,z,w:44,d:44,h:14,ring:[144,-17,9],curtain:[129,159,-25.4],seat:[124,-2,164,13]}]}
+ // 客に見せない裏側：海獣ケア館の西に飼育員のバックヤード、ショー会場の舞台裏の奥に機械室
+ const move=(id,x,z)=>{const o=m.items.find(o=>o.id===id);if(o){o.x=x;o.z=z}}
+ {const x=-124,z=-20,w=28,d=32,cells=[]
+  L.rect(m,x,z,w,d,'slate');for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)cells.push(L.key(a,b))
+  L.partition(m,'v',-96,z,d,'wall');L.partition(m,'v',-96,-14,4,'door')
+  raise(cells,5)
+  // 海獣ケア館のろ過装置は、バックヤードの北の壁へ（トンネルの入口の前を空ける）
+  for(const [id,X] of [[32,-111],[33,-106],[34,-101]])move(id,X,-19)
+  basin(2,-122,0,{w:12,d:10,depth:3,shelf:30,fish:'seal'})                       // 体調を見るための予備プール
+  m.features=[...(m.features||[]),{type:'yard',x,z,w,d,h:5,door:'e',at:-14}]}
+ {const x=130,z=-54,w=36,d=24,cells=[]
+  L.rect(m,x,z,w,d,'slate');for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)cells.push(L.key(a,b))
+  L.partition(m,'h',x,-30,w,'wall');L.partition(m,'h',161,-30,4,'door')
+  raise(cells,6)
+  // スタジアムの客席の前にあったろ過装置も、機械室へ
+  move(50,157,-50);move(49,159,-44);move(51,159,-39)
+  m.features=[...(m.features||[]),{type:'plant',x,z,w,d,h:6,door:'s',at:161}]}
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
  corridor(-76,-59,5,41,8,[['h',-76,-18,5]])                    // ケア館 → 円形の部屋（長さ 41 m）
  corridor(-88,-81,30,22,8,[['h',-76,-59,5]])                   // 円形の部屋

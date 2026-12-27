@@ -141,6 +141,23 @@ function featureSolids(f){
    out.push({c:1,x,z,r:1,h:3.6,k:'wall'})
   }
  }
+ const x0=f.x,z0=f.z,x1=f.x+f.w,z1=f.z+f.d,B=(a,b,c,d,k,h)=>out.push({c:0,x0:a,z0:b,x1:c,z1:d,k,h})
+ // 機械室：北の壁にろ過槽、西の壁にポンプ、まん中に受水槽、その東に泡で汚れを取る塔、北東に制御盤
+ if(f.type==='plant'){
+  B(x0+1,z0+.6,x0+15,z0+3.2,'filters',3.4)
+  for(let j=0;j<4;j++){const z=z0+6+j*3.2;B(x0+.6,z-.7,x0+3.2,z+.7,'pump',1.4)}
+  B(x0+8,z0+9,x0+16,z0+15,'pit',1.1)
+  out.push({c:1,x:x0+19,z:z0+10,r:.8,h:4.6,k:'skim'},{c:1,x:x0+19,z:z0+14,r:.8,h:4.6,k:'skim'})
+  B(x0+21,z0+.4,x0+27,z0+1.2,'panel',2.2)
+ }
+ // 飼育員のバックヤード：調理台（流し）、作業台、冷凍庫、棚、ロッカー
+ if(f.type==='yard'){
+  B(x0+.4,z0+1,x0+1.3,z0+10,'counter',.95)
+  B(x0+4,z0+4,x0+8,z0+5.4,'table',.9)
+  B(x0+.4,z0+11,x0+4,z0+15,'freezer',2.6)
+  B(x0+6,z0+.4,x0+12,z0+1,'shelf',2)
+  B(x1-1,z1-7,x1-.4,z1-1,'lockers',2)
+ }
  if(f.type==='show'&&f.seat){
   const [x0,z0,x1,z1]=f.seat
   out.push({c:0,x0,z0,x1,z1,k:'seats'})
@@ -417,7 +434,7 @@ function validateProject(m){
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show'].includes(f.type)&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4)))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show','plant','yard'].includes(f.type)&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4)))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
