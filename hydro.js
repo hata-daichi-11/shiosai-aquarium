@@ -291,9 +291,9 @@ function build(kind){
  if(kind==='bluewhale'){
   // シロナガスクジラ館：長さ 200 m・水深 20 m の大プール。南の岸から階段で地下の観覧室へ下りると、
   // 長さ 120 m の窓からクジラを水中で見上げられる
-  tiles(-110,-46,220,78);entry(32,8)
+  tiles(-110,-64,220,96);entry(32,8)
   const a=filter(3,98,24)
-  basin(4,-100,-42,a,{w:200,d:42,depth:20,shelf:0,fish:'bluewhale',tone:1})
+  basin(4,-100,-60,a,{w:200,d:60,depth:24,shelf:0,fish:'bluewhale',tone:1})
   m.galleries=[{x:-60,z:0,w:120,d:7,depth:8,stair:{side:'e',len:12},win:'n'}]
   fixture('bench',[[-40,12],[-20,12],[0,12],[20,12],[40,12]])
   fixture('sign',[[66,2]])

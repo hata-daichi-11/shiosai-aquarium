@@ -152,7 +152,7 @@ export const ANIMALS = {
   },
   // シロナガスクジラ：地球最大の動物（全長 25 m 前後）。細長い体、小さな背びれが尾の近く、のどの畝、まだらな青灰色
   bluewhale: {
-    name: 'シロナガスクジラ', L: 24, v: 3.2, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: 9, piv: .05,
+    name: 'シロナガスクジラ', L: 36, v: 3.6, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: 14, piv: .05, dmax: 11,
     breath: [40, 90], wet: .45,
     top: [[0, .006], [.03, .03], [.1, .052], [.22, .066], [.4, .074], [.6, .066], [.78, .042], [.9, .02], [1, .008]],
     bot: [[0, .006], [.03, .03], [.1, .06], [.25, .07], [.45, .066], [.66, .046], [.85, .02], [1, .008]],
@@ -432,7 +432,7 @@ export class Pod {
   // 体の大きさのぶん、壁・底・水面から離した範囲
   lim(L) {
     const b = this.box, m = Math.min(L * .55, (Math.min(b.max.x - b.min.x, b.max.z - b.min.z)) * .45)
-    return { x0: b.min.x + m, x1: b.max.x - m, z0: b.min.z + m, z1: b.max.z - m, y0: b.min.y + L * .16, y1: SURF - L * .09 }
+    return { x0: b.min.x + m, x1: b.max.x - m, z0: b.min.z + m, z1: b.max.z - m, y0: Math.max(b.min.y + L * .16, this.d.dmax ? SURF - this.d.dmax : -1e9), y1: SURF - L * .09 }
   }
   depthY(i, k) { const r = this.lim(this.size[i]); return r.y0 + (r.y1 - r.y0) * k }
   // 水槽の縁に沿った大きな輪（プールの動物はプールの壁沿いをめぐる）
