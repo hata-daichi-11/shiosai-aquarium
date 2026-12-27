@@ -534,7 +534,7 @@ export class Pod {
           // イルカ・シャチは、ときどき水面から跳ぶ
           const ahead = this.room(px, pz, this.th[i], r)
           const h = d.leap ? rnd(...d.leapH) : 0, sp = Math.max(this.s[i], cr * 1.5)
-          if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5); this.splash?.(px, pz, L * .5)
+          if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * (this.pool.show ? 4 : 1) * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5); this.splash?.(px, pz, L * .5)
             this.st[i] = LEAP; continue
           }
           if (this.vy[i] > 1.6) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, rnd(.2, .6)) }

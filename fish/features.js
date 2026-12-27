@@ -1,0 +1,393 @@
+// 特別な部屋の設備：m.features の1つ1つを組み立てる
+//  ・クラゲの部屋：黒い柱を囲む円柱水槽。下から色の変わる光で照らされたクラゲが漂い、宙には光の玉が浮かぶ
+//  ・イルカのナイトショー：プールの上の光の輪、色の付いた水のカーテン、動くスポットライト、階段席
+// 動きはすべてシェーダーの中で時間から決める（毎フレームの計算は、見えているかの判定だけ）
+import * as T from '../three.js'
+import * as L from '../layout.js'
+import { TIME } from './water.js'
+
+const TAU = Math.PI * 2
+const lite = () => !!globalThis.shiosaiLite
+// 決まった並びの乱数（部屋を作り直しても同じ配置）
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+
+const HUE = `vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }`
+// 水槽の光の色：青・水色・紫・桃色のあいだを、ゆっくり移る
+const TANKCOL = `vec3 tankCol(float h, float t){ float k = h + .07 * sin(t * .045 + h * 40.0); return mix(hue(k), vec3(1.0), .22); }`
+
+// いくつもの形を1つにまとめる（属性は同じ名前のものだけ）
+function merge(list, extra = []) {
+  const names = ['position', 'normal', 'uv', ...extra]
+  const out = {}; for (const n of names) out[n] = []
+  const I = []
+  for (const g of list) {
+    const base = out.position.length / 3
+    for (const n of names) { const a = g.attributes[n]; if (a) out[n].push(...a.array) }
+    if (g.index) for (const k of g.index.array) I.push(base + k)
+    else for (let k = 0; k < g.attributes.position.count; k++) I.push(base + k)
+    g.dispose()
+  }
+  const g = new T.BufferGeometry()
+  const size = { position: 3, normal: 3, uv: 2 }
+  for (const n of names) if (out[n].length) g.setAttribute(n, new T.Float32BufferAttribute(out[n], size[n] || (out[n].length / (out.position.length / 3))))
+  g.setIndex(I)
+  return g
+}
+// 形の全頂点に同じ値の属性を付ける
+function tag(g, name, vals) {
+  const n = g.attributes.position.count, a = new Float32Array(n * vals.length)
+  for (let i = 0; i < n; i++) a.set(vals, i * vals.length)
+  g.setAttribute(name, new T.BufferAttribute(a, vals.length)); return g
+}
+
+const darkMetal = () => new T.MeshStandardMaterial({ color: 0x0b1117, roughness: .32, metalness: .65 })
+const additive = { transparent: true, depthWrite: false, blending: T.AdditiveBlending }
+
+/* ================= クラゲの部屋 ================= */
+// 円柱水槽の水：下から照らされた、厚みのある光の柱
+const COL_V = `attribute vec4 aT; varying vec3 vN, vV; varying vec4 vT; varying float vY;
+  void main(){ vT = aT; vY = uv.y; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz);
+    gl_Position = projectionMatrix * viewMatrix * w; }`
+const COL_F = `uniform float uTime; varying vec3 vN, vV; varying vec4 vT; varying float vY; ${HUE} ${TANKCOL}
+  void main(){
+    vec3 c = tankCol(vT.x, uTime);
+    float face = abs(dot(vN, vV));
+    float glow = mix(1.0, .28, pow(vY, .7)) + smoothstep(.93, 1.0, vY) * .5;
+    float core = pow(face, 1.6);
+    vec3 col = c * (.05 + .62 * glow * core) + c * .1 * (1.0 - face);
+    gl_FragColor = vec4(col, .86);
+  }`
+// ガラスのふちの光
+const GLASS_F = `varying vec3 vN, vV; varying vec4 vT; varying float vY;
+  void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(vec3(.55, .75, .95) * (f * .45 + .02), 1.0); }`
+// 台座とふたの、光る帯
+const RING_F = `uniform float uTime; varying vec3 vN, vV; varying vec4 vT; varying float vY; ${HUE} ${TANKCOL}
+  void main(){ gl_FragColor = vec4(tankCol(vT.x, uTime) * 1.15, 1.0); }`
+// 床に落ちる、水槽の光だまり
+const POOL_V = `attribute vec4 aT; varying vec4 vT; varying vec2 vP; void main(){ vT = aT; vP = position.xz; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`
+const POOL_F = `uniform float uTime; varying vec4 vT; varying vec2 vP; ${HUE} ${TANKCOL}
+  void main(){ float r = length(vP - vT.zw) / vT.y; float a = exp(-r * r * 3.2) * .32; gl_FragColor = vec4(tankCol(vT.x, uTime) * a, 1.0); }`
+
+// クラゲ：傘と触手。位置は時間から決め、水槽の中をゆっくり漂う
+const JELLY_POS = `attribute vec4 iA, iB; uniform float uTime;
+  vec3 jellyPos(){
+    float ph = iB.z, s = iB.y, R = max(0.0, iA.z - s * 1.4), t = uTime;
+    vec3 p;
+    p.x = iA.x + R * .8 * sin(t * .07 + ph * 3.1) * cos(t * .031 + ph);
+    p.z = iA.y + R * .8 * cos(t * .06 + ph * 2.3) * sin(t * .027 + ph * 1.3 + 1.0);
+    p.y = iA.w + s * 1.5 + max(0.0, iB.x - s * 3.4) * (.5 + .5 * sin(t * .043 + ph * 1.7));
+    return p;
+  }
+  float jellySpeed(){ return 1.2 + .7 * fract(iB.z * 7.31); }`
+const BELL_V = `${JELLY_POS} varying vec3 vN, vV, vL; varying float vH;
+  void main(){
+    float s = iB.y, p = sin(uTime * jellySpeed() + iB.z);
+    vec3 q = position; float k = clamp(1.0 - (q.y + .19) / 1.19, 0.0, 1.0);
+    q.xz *= 1.0 - .16 * p * (.35 + k);
+    q.xz *= 1.0 + .12 * k * k * (1.0 - p);
+    q.y *= .62 + .08 * p;
+    vL = position; vH = iB.w;
+    float a = .16 * sin(uTime * .2 + iB.z * 5.0), b = .16 * cos(uTime * .17 + iB.z * 3.0);
+    mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, cos(a), sin(a), 0.0, -sin(a), cos(a)), rz = mat3(cos(b), sin(b), 0.0, -sin(b), cos(b), 0.0, 0.0, 0.0, 1.0);
+    vec3 w = jellyPos() + rx * rz * q * s;
+    vN = rx * rz * normal; vV = normalize(cameraPosition - w);
+    gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  }`
+const BELL_F = `uniform float uTime; varying vec3 vN, vV, vL; varying float vH; ${HUE} ${TANKCOL}
+  void main(){
+    vec3 c = tankCol(vH, uTime);
+    float fr = pow(1.0 - abs(dot(normalize(vN), vV)), 2.0);
+    float rim = smoothstep(.1, -.19, vL.y);
+    vec2 q = vL.xz; float g = 0.0;
+    for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + .785; vec2 cc = vec2(cos(a), sin(a)) * .3; float d = length(q - cc); g += smoothstep(.16, .11, d) * smoothstep(.04, .09, d); }
+    g *= smoothstep(.5, .8, vL.y);
+    float an = atan(q.y, q.x);
+    float can = pow(abs(sin(an * 8.0)), 30.0) * smoothstep(.95, .2, vL.y) * .35;
+    vec3 col = c * (.06 + fr * .95 + rim * .75 + can) + vec3(1.0, .6, .8) * g * .45;
+    gl_FragColor = vec4(col * .85, 1.0);
+  }`
+const TENT_V = `${JELLY_POS} attribute float aA, aT, aK; varying float vA; varying float vH;
+  void main(){
+    float s = iB.y, len = .55 + .6 * fract(iB.z * 13.7), p = sin(uTime * jellySpeed() + iB.z);
+    float rr = aK > .5 ? .14 * (1.0 - aT * .4) : .98 * (1.0 - .16 * p * 1.35) * (1.0 - aT * .25);
+    float L = aK > .5 ? len * .55 : len;
+    vec3 q = vec3(cos(aA) * rr, -.12 - aT * L, sin(aA) * rr);
+    float sw = aT * aT;
+    q.x += sin(uTime * .8 + aT * 5.0 + aA * 3.0 + iB.z) * .35 * sw + sin(aT * 14.0 + uTime * 2.0) * .05 * aK;
+    q.z += cos(uTime * .6 + aT * 4.0 + aA * 2.0 + iB.z) * .35 * sw;
+    vA = (1.0 - aT) * (aK > .5 ? 1.0 : .5); vH = iB.w;
+    gl_Position = projectionMatrix * viewMatrix * vec4(jellyPos() + q * s, 1.0);
+  }`
+const TENT_F = `uniform float uTime; varying float vA; varying float vH; ${HUE} ${TANKCOL}
+  void main(){ gl_FragColor = vec4(tankCol(vH, uTime) * vA * .42, 1.0); }`
+// 水の中の、細かい浮遊物
+const SNOW_V = `attribute vec4 aP, aQ; uniform float uTime, uPx; varying float vH, vA;
+  void main(){
+    float sd = aQ.y, H = aQ.x;
+    float y = aP.w + mod(sd * H + uTime * (.03 + .04 * fract(sd * 5.1)), H);
+    float r = aP.z * sqrt(fract(sd * 3.7)), a = sd * 40.0 + uTime * .02;
+    vec4 mv = viewMatrix * vec4(aP.x + cos(a) * r, y, aP.y + sin(a) * r, 1.0);
+    vH = aQ.z; vA = smoothstep(0.0, .25, y - aP.w) * smoothstep(H, H - .25, y - aP.w);
+    gl_PointSize = clamp(uPx * .012 / -mv.z, 1.0, 4.0);
+    gl_Position = projectionMatrix * mv;
+  }`
+const SNOW_F = `uniform float uTime; varying float vH, vA; ${HUE} ${TANKCOL}
+  void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .1, length(d)); gl_FragColor = vec4(tankCol(vH, uTime) * a * vA * .5, 1.0); }`
+// 宙に浮かぶ光の玉：芯と、まわりのにじみ
+const ORB_V = `attribute vec4 iP, iH; uniform float uTime; varying vec3 vN, vV; varying float vH;
+  void main(){ vec3 c = iP.xyz + vec3(0.0, .07 * sin(uTime * .5 + iH.y), 0.0); vec3 w = c + position * iP.w;
+    vN = normal; vV = normalize(cameraPosition - w); vH = iH.x; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`
+const ORB_F = `varying vec3 vN, vV; varying float vH; ${HUE}
+  void main(){ float f = abs(dot(normalize(vN), vV)); vec3 c = mix(hue(vH), vec3(1.0), .55); gl_FragColor = vec4(c * (.75 + .6 * f), 1.0); }`
+const HALO_V = `attribute vec4 iP, iH; uniform float uTime, uPx; varying float vH;
+  void main(){ vec4 mv = viewMatrix * vec4(iP.xyz + vec3(0.0, .07 * sin(uTime * .5 + iH.y), 0.0), 1.0); vH = iH.x;
+    gl_PointSize = min(uPx * iP.w * 5.0 / -mv.z, 260.0); gl_Position = projectionMatrix * mv; }`
+const HALO_F = `varying float vH; ${HUE}
+  void main(){ float r = length(gl_PointCoord - .5) * 2.0; float a = exp(-r * r * 5.0) * .55; gl_FragColor = vec4(mix(hue(vH), vec3(1.0), .25) * a, 1.0); }`
+
+const PALETTE = [.5, .54, .6, .68, .76, .86]
+
+function jellyRoom(f, grp, U) {
+  const solids = L.featureSolids(f), rand = rng(f.x * 31 + f.z * 7 + 3)
+  const cols = [], glass = [], metal = [], rings = [], pools = []
+  const jI = [], jB = [], snowP = [], snowQ = []
+  const per = { ring: lite() ? 4 : 6, wall: lite() ? 5 : 8 }, snowN = lite() ? 16 : 34
+  let k = 0
+  for (const s of solids) {
+    if (s.k === 'pillar') {
+      const g = new T.CylinderGeometry(s.r, s.r, s.h, 48, 1, true); g.translate(s.x, s.h / 2, s.z); metal.push(g)
+      // 柱の足もとと天井ぎわの細い光
+      for (const y of [.06, s.h - .1]) { const r = new T.CylinderGeometry(s.r + .02, s.r + .02, .05, 48, 1, true); r.translate(s.x, y, s.z); rings.push(tag(r, 'aT', [.58, 0, 0, 0])) }
+      continue
+    }
+    const h0 = s.k === 'wall' ? .55 : .62, H = s.h - h0 - .22, hu = PALETTE[k % PALETTE.length] + (rand() - .5) * .04; k++
+    // 台座・ふた（黒い金属）と、その光る帯
+    const base = new T.CylinderGeometry(s.r + .16, s.r + .2, h0, 40); base.translate(s.x, h0 / 2, s.z); metal.push(base)
+    const lid = new T.CylinderGeometry(s.r + .16, s.r + .12, .22, 40); lid.translate(s.x, h0 + H + .11, s.z); metal.push(lid)
+    for (const y of [h0 - .02, h0 + H + .01]) { const r = new T.CylinderGeometry(s.r + .17, s.r + .17, .035, 40, 1, true); r.translate(s.x, y, s.z); rings.push(tag(r, 'aT', [hu, 0, 0, 0])) }
+    // 水の柱とガラス
+    const w = new T.CylinderGeometry(s.r, s.r, H, 40, 1, true); w.translate(s.x, h0 + H / 2, s.z); cols.push(tag(w, 'aT', [hu, 0, 0, 0]))
+    const gl = new T.CylinderGeometry(s.r + .015, s.r + .015, H, 40, 1, true); gl.translate(s.x, h0 + H / 2, s.z); glass.push(tag(gl, 'aT', [hu, 0, 0, 0]))
+    // 床の光だまり
+    const pd = new T.CircleGeometry(s.r * 3.2, 32); pd.rotateX(-Math.PI / 2); pd.translate(s.x, .018, s.z)
+    pools.push(tag(pd, 'aT', [hu, s.r * 3.2, s.x, s.z]))
+    // クラゲ
+    const n = per[s.k] || 5
+    for (let i = 0; i < n; i++) {
+      const size = (s.k === 'wall' ? .17 : .14) * (.7 + rand() * .5)
+      jI.push(s.x, s.z, s.r, h0); jB.push(H, size, rand() * TAU * 3, hu)
+    }
+    for (let i = 0; i < snowN; i++) { snowP.push(s.x, s.z, s.r * .92, h0); snowQ.push(H, rand() * 100, hu, 0) }
+  }
+  const uTime = TIME, uPx = U.uPx
+  const sh = (v, f, o = {}) => new T.ShaderMaterial({ uniforms: { uTime, uPx }, vertexShader: v, fragmentShader: f, ...o })
+  // 床：光を映す、黒い石
+  const floor = new T.Mesh(new T.PlaneGeometry(f.w - .1, f.d - .1), new T.MeshStandardMaterial({ color: 0x05080c, roughness: .16, metalness: .55 }))
+  floor.rotation.x = -Math.PI / 2; floor.position.set(f.x + f.w / 2, .012, f.z + f.d / 2); floor.receiveShadow = true
+  grp.add(floor)
+  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; m.frustumCulled = false; grp.add(m); return m }
+  add(merge(metal), darkMetal())
+  add(merge(rings, ['aT']), sh(COL_V, RING_F))
+  add(merge(pools, ['aT']), sh(POOL_V, POOL_F, additive), 1)
+  add(merge(cols, ['aT']), sh(COL_V, COL_F, { transparent: true, depthWrite: false }), 3)
+  // クラゲ（傘と触手、すべての水槽で2回の描画）
+  const bellSrc = new T.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI * .56)
+  const bell = new T.InstancedBufferGeometry(); bell.index = bellSrc.index
+  bell.setAttribute('position', bellSrc.attributes.position); bell.setAttribute('normal', bellSrc.attributes.normal)
+  bell.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(jI), 4)); bell.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(jB), 4))
+  bell.instanceCount = jI.length / 4
+  add(bell, sh(BELL_V, BELL_F, { ...additive, side: T.DoubleSide }), 4)
+  const A = [], Tt = [], Kk = []
+  const strand = (a, kk) => { for (let s = 0; s < 18; s++) { A.push(a, a); Tt.push(s / 18, (s + 1) / 18); Kk.push(kk, kk) } }
+  for (let i = 0; i < 40; i++) strand(i / 40 * TAU, 0)
+  for (let arm = 0; arm < 4; arm++) for (let s = 0; s < 6; s++) strand(arm / 4 * TAU + .4 + s * .05, 1)
+  const tent = new T.InstancedBufferGeometry()
+  tent.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length * 3), 3))
+  tent.setAttribute('aA', new T.Float32BufferAttribute(A, 1)); tent.setAttribute('aT', new T.Float32BufferAttribute(Tt, 1)); tent.setAttribute('aK', new T.Float32BufferAttribute(Kk, 1))
+  tent.setAttribute('iA', bell.attributes.iA); tent.setAttribute('iB', bell.attributes.iB); tent.instanceCount = bell.instanceCount
+  const lines = new T.LineSegments(tent, sh(TENT_V, TENT_F, additive)); lines.renderOrder = 4; lines.frustumCulled = false; grp.add(lines)
+  // 浮遊物
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(snowP.length / 4 * 3), 3))
+  sg.setAttribute('aP', new T.Float32BufferAttribute(snowP, 4)); sg.setAttribute('aQ', new T.Float32BufferAttribute(snowQ, 4))
+  const snow = new T.Points(sg, sh(SNOW_V, SNOW_F, additive)); snow.renderOrder = 4; snow.frustumCulled = false; grp.add(snow)
+  add(merge(glass, ['aT']), sh(COL_V, GLASS_F, additive), 5)
+  // 宙に浮かぶ光の玉（天井から細い線で吊る）
+  const oP = [], oH = [], wires = []
+  const nOrb = lite() ? 34 : 56
+  for (let i = 0, tries = 0; i < nOrb && tries < 900; tries++) {
+    const x = f.x + 1 + rand() * (f.w - 2), z = f.z + 1 + rand() * (f.d - 2)
+    if (L.featureHit({ features: [f] }, x, z, .6)) continue
+    const y = 2.6 + rand() * (f.h - 3.4), r = .09 + rand() * .2
+    oP.push(x, y, z, r); oH.push(PALETTE[(rand() * PALETTE.length) | 0] + (rand() - .5) * .05, rand() * TAU, 0, 0)
+    wires.push(x, y + r, z, x, f.h, z); i++
+  }
+  const orbSrc = new T.SphereGeometry(1, 16, 10), orb = new T.InstancedBufferGeometry(); orb.index = orbSrc.index
+  orb.setAttribute('position', orbSrc.attributes.position); orb.setAttribute('normal', orbSrc.attributes.normal)
+  orb.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array(oP), 4)); orb.setAttribute('iH', new T.InstancedBufferAttribute(new Float32Array(oH), 4))
+  orb.instanceCount = oP.length / 4
+  add(orb, sh(ORB_V, ORB_F))
+  const hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(oP.length / 4 * 3), 3))
+  hg.setAttribute('iP', new T.Float32BufferAttribute(oP, 4)); hg.setAttribute('iH', new T.Float32BufferAttribute(oH, 4))
+  const halo = new T.Points(hg, sh(HALO_V, HALO_F, additive)); halo.renderOrder = 6; halo.frustumCulled = false; grp.add(halo)
+  const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wires, 3))
+  const wire = new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x3a4652, transparent: true, opacity: .45 })); wire.frustumCulled = false; grp.add(wire)
+}
+
+/* ================= イルカのナイトショー ================= */
+// 光の輪：色が回り、粒が走る
+const RINGL_V = `varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`
+const RINGL_F = `uniform float uTime; uniform float uK; varying vec2 vUv; varying vec3 vN, vV; ${HUE}
+  void main(){
+    float t = uTime, a = vUv.x;
+    float mode = smoothstep(-.2, .2, sin(t * .21));
+    vec3 rainbow = hue(a * 2.0 + t * .09), solid = hue(.55 + .12 * sin(t * .13));
+    vec3 c = mix(solid, rainbow, mode);
+    float chase = .5 + .5 * smoothstep(.35, .5, fract(a * 72.0 - t * 1.6));
+    gl_FragColor = vec4(c * (.6 + .9 * chase) * uK, 1.0);
+  }`
+const RINGH_F = `uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; ${HUE}
+  void main(){ float t = uTime; float mode = smoothstep(-.2, .2, sin(t * .21));
+    vec3 c = mix(hue(.55 + .12 * sin(t * .13)), hue(vUv.x * 2.0 + t * .09), mode);
+    float f = pow(abs(dot(vN, vV)), 2.5); gl_FragColor = vec4(c * f * .22, 1.0); }`
+// 水のカーテン：落ちる水の筋に、下から色の光
+const CURT_V = `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`
+const CURT_F = `uniform float uTime; uniform vec2 uSize; varying vec2 vUv; varying vec3 vW; ${HUE}
+  float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  void main(){
+    float x = vUv.x * uSize.x * 14.0, id = floor(x), fx = fract(x), r = h1(id), r2 = h1(id + 7.3);
+    float y = vUv.y * uSize.y;
+    float fall = fract(y * (.08 + r * .05) + uTime * (.55 + r * .5) + r * 9.0);
+    float streak = smoothstep(.0, .25, fall) * smoothstep(1.0, .5, fall);
+    float thread = smoothstep(.5, .0, abs(fx - .5)) * (.35 + .65 * r2);
+    float sheet = .18 + .82 * streak * thread;
+    float t = uTime;
+    vec3 c = mix(hue(.55 + .12 * sin(t * .13) + vUv.x * .15), hue(vUv.x * 1.3 + t * .09), smoothstep(-.2, .2, sin(t * .21)));
+    float lit = mix(1.0, .25, vUv.y);
+    float edge = smoothstep(0.0, .06, vUv.x) * smoothstep(1.0, .94, vUv.x) * smoothstep(1.0, .85, vUv.y);
+    gl_FragColor = vec4(mix(c, vec3(1.0), .25) * sheet * lit * edge * .5, 1.0);
+  }`
+// しぶきの霧
+const MIST_V = `attribute vec4 aM; uniform float uTime, uPx; varying float vA;
+  void main(){ float k = fract(aM.w + uTime * .12); vec3 p = aM.xyz + vec3(sin(aM.w * 30.0 + uTime) * .3, k * 2.2, k * .9);
+    vA = sin(k * 3.1416); vec4 mv = viewMatrix * vec4(p, 1.0); gl_PointSize = min(uPx * .9 / -mv.z, 140.0); gl_Position = projectionMatrix * mv; }`
+const MIST_F = `uniform float uTime; varying float vA; ${HUE}
+  void main(){ float r = length(gl_PointCoord - .5) * 2.0; float a = exp(-r * r * 4.0) * vA * .07; gl_FragColor = vec4(mix(hue(.55 + .12 * sin(uTime * .13)), vec3(1.0), .5) * a, 1.0); }`
+// スポットライト：天井から、ゆっくり首を振る光の円すい
+const SPOT_POS = `attribute vec4 aS; uniform float uTime; uniform vec4 uAim;
+  vec3 spotDir(){ float i = aS.w, t = uTime;
+    vec2 tgt = uAim.xz + vec2(sin(t * .37 + i * 2.1), cos(t * .29 + i * 1.3)) * vec2(9.0, 5.0);
+    return normalize(vec3(tgt.x - aS.x, uAim.y - aS.y, tgt.y - aS.z)); }`
+const SPOT_V = `${SPOT_POS} varying float vL; varying vec3 vN, vV; varying float vI;
+  void main(){
+    vec3 d = spotDir(), up = abs(d.y) > .99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+    vec3 xa = normalize(cross(up, d)), za = cross(d, xa);
+    // 形の -Y 方向を光の向きに合わせる
+    vec3 w = aS.xyz + xa * position.x + d * (-position.y) + za * position.z;
+    vL = -position.y; vI = aS.w; vN = normalize(xa * normal.x + d * (-normal.y) + za * normal.z); vV = normalize(cameraPosition - w);
+    gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  }`
+const SPOT_F = `uniform float uTime; uniform vec4 uAim; varying float vL; varying vec3 vN, vV; varying float vI; ${HUE}
+  void main(){ float k = vL / uAim.w;
+    float soft = pow(abs(dot(vN, vV)), 1.8);
+    vec3 c = mix(vec3(1.0), hue(vI * .17 + uTime * .05), .35);
+    gl_FragColor = vec4(c * soft * (1.0 - k) * smoothstep(0.0, .05, k) * .26, 1.0); }`
+// 水面・床に落ちるスポットライトの光の円
+const SPOTD_V = `${SPOT_POS} varying vec2 vP; varying float vI;
+  void main(){ vec3 d = spotDir(); float k = (aS.y - uAim.y) / max(.2, -d.y); vec3 hit = aS.xyz + d * k;
+    vP = position.xy; vI = aS.w; vec3 w = vec3(hit.x + position.x * 2.6, uAim.y + .02, hit.z - position.y * 2.6 / max(.4, -d.y));
+    gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`
+const SPOTD_F = `uniform float uTime; varying vec2 vP; varying float vI; ${HUE}
+  void main(){ float r = length(vP); float a = smoothstep(1.0, .55, r) * .45; vec3 c = mix(vec3(1.0), hue(vI * .17 + uTime * .05), .35); gl_FragColor = vec4(c * a, 1.0); }`
+// 階段席の足もとの光
+const STRIP_F = `uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; ${HUE}
+  void main(){ float t = uTime; vec3 c = mix(hue(.55 + .12 * sin(t * .13)), hue(vUv.x * 2.0 + t * .09), smoothstep(-.2, .2, sin(t * .21))); gl_FragColor = vec4(c * .9, 1.0); }`
+const STRIP_V = `attribute float aX; varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = vec2(aX, 0.0); vN = normal; vV = vec3(0.0, 0.0, 1.0); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`
+
+function showHall(f, grp, U) {
+  const uTime = TIME, uPx = U.uPx
+  const [rx, rz, R] = f.ring, ringY = Math.min(f.h - 3.5, 8.8)
+  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; m.frustumCulled = false; grp.add(m); return m }
+  const sh = (v, fr, extra = {}, o = {}) => new T.ShaderMaterial({ uniforms: { uTime, uPx, ...extra }, vertexShader: v, fragmentShader: fr, ...o })
+  // 光の輪（太い輪と細い輪）と、まわりのにじみ
+  const ringMat = sh(RINGL_V, RINGL_F, { uK: { value: 1 } }), ring2 = sh(RINGL_V, RINGL_F, { uK: { value: .7 } })
+  const r1 = add(new T.TorusGeometry(R, .3, 10, 220), ringMat); r1.rotation.x = Math.PI / 2; r1.position.set(rx, ringY, rz)
+  const r2 = add(new T.TorusGeometry(R - 1.1, .11, 8, 200), ring2); r2.rotation.x = Math.PI / 2; r2.position.set(rx, ringY - .35, rz)
+  const hl = add(new T.TorusGeometry(R, 1.3, 10, 120), sh(RINGL_V, RINGH_F, {}, additive), 6); hl.rotation.x = Math.PI / 2; hl.position.set(rx, ringY, rz)
+  // 吊るす線
+  const cab = []
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; cab.push(rx + Math.cos(a) * R, ringY + .3, rz + Math.sin(a) * R, rx + Math.cos(a) * R * .9, f.h, rz + Math.sin(a) * R * .9) }
+  const cg = new T.BufferGeometry(); cg.setAttribute('position', new T.Float32BufferAttribute(cab, 3))
+  grp.add(new T.LineSegments(cg, new T.LineBasicMaterial({ color: 0x2b333b })))
+  // 水のカーテン：プールの奥の辺に沿って、何枚かの水の幕
+  const [cx0, cx1, cz] = f.curtain, n = 6, gap = .5, cw = (cx1 - cx0 - gap * (n - 1)) / n, ch = ringY + 1.2
+  const sheets = []
+  for (let i = 0; i < n; i++) { const g = new T.PlaneGeometry(cw, ch); g.translate(cx0 + cw / 2 + i * (cw + gap), ch / 2 - .1, cz); sheets.push(g) }
+  add(merge(sheets), sh(CURT_V, CURT_F, { uSize: { value: new T.Vector2(cw, ch) } }, { ...additive, side: T.DoubleSide }), 5)
+  // カーテンの上の、水を落とす樋（黒い金属）
+  const gut = new T.BoxGeometry(cx1 - cx0 + .4, .35, .6); gut.translate((cx0 + cx1) / 2, ch - .05, cz)
+  add(gut, darkMetal())
+  const mist = [], nm = lite() ? 60 : 140, rand = rng(f.x * 13 + f.z)
+  for (let i = 0; i < nm; i++) mist.push(cx0 + rand() * (cx1 - cx0), .05, cz + .2, rand())
+  const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(nm * 3), 3)); mg.setAttribute('aM', new T.Float32BufferAttribute(mist, 4))
+  const mp = new T.Points(mg, sh(MIST_V, MIST_F, {}, additive)); mp.renderOrder = 6; mp.frustumCulled = false; grp.add(mp)
+  // スポットライト：天井の6か所から
+  const aim = { uAim: { value: new T.Vector4(rx, .09, rz, f.h - .4) } }
+  const sp = [], nS = 6
+  for (let i = 0; i < nS; i++) { const a = i / nS * TAU + .3; sp.push(rx + Math.cos(a) * (R + 6), f.h - .4, rz + Math.sin(a) * (R + 3) + 4, i) }
+  const cone = new T.ConeGeometry(1.7, f.h + 6, 28, 1, true); cone.translate(0, -(f.h + 6) / 2, 0)
+  const cs = new T.InstancedBufferGeometry(); cs.index = cone.index; cs.setAttribute('position', cone.attributes.position); cs.setAttribute('normal', cone.attributes.normal)
+  cs.setAttribute('aS', new T.InstancedBufferAttribute(new Float32Array(sp), 4)); cs.instanceCount = nS
+  aim.uAim.value.w = f.h + 6
+  add(cs, sh(SPOT_V, SPOT_F, aim, { ...additive, side: T.DoubleSide }), 6)
+  const disc = new T.CircleGeometry(1, 32), ds = new T.InstancedBufferGeometry(); ds.index = disc.index; ds.setAttribute('position', disc.attributes.position)
+  ds.setAttribute('aS', cs.attributes.aS); ds.instanceCount = nS
+  add(ds, sh(SPOTD_V, SPOTD_F, aim, additive), 2)
+  // 照明の器具（天井の黒い箱）
+  const fx = []
+  for (let i = 0; i < nS; i++) { const g = new T.CylinderGeometry(.35, .45, .7, 16); g.translate(sp[i * 4], sp[i * 4 + 1] + .2, sp[i * 4 + 2]); fx.push(g) }
+  add(merge(fx), darkMetal())
+  // 階段席：後ろほど高い。3つのかたまりに分け、あいだは通路
+  const [sx0, sz0, sx1, sz1] = f.seat, rows = 9, depth = (sz1 - sz0) / rows, rise = .48
+  const steps = [], backs = [], strips = [], stripX = []
+  const blocks = [[sx0, sx0 + (sx1 - sx0) * .3 - .8], [sx0 + (sx1 - sx0) * .3 + .8, sx0 + (sx1 - sx0) * .7 - .8], [sx0 + (sx1 - sx0) * .7 + .8, sx1]]
+  for (let r = 0; r < rows; r++) {
+    const z0 = sz0 + r * depth, top = (r + 1) * rise
+    const g = new T.BoxGeometry(sx1 - sx0, top, sz1 - z0); g.translate((sx0 + sx1) / 2, top / 2, (z0 + sz1) / 2); steps.push(g)
+    for (const [a, b] of blocks) {
+      const bk = new T.BoxGeometry(b - a, .42, .09); bk.translate((a + b) / 2, top + .21, z0 + depth - .12); backs.push(bk)
+      const st = new T.BoxGeometry(b - a, .03, .04); st.translate((a + b) / 2, top + .015, z0 + .03); strips.push(st)
+      const c = st.attributes.position.count; for (let i = 0; i < c; i++) stripX.push((st.attributes.position.getX(i) - sx0) / (sx1 - sx0))
+    }
+  }
+  add(merge(steps), new T.MeshStandardMaterial({ color: 0x101820, roughness: .8 }))
+  add(merge(backs), new T.MeshStandardMaterial({ color: 0x173a66, roughness: .6 }))
+  const sg = merge(strips); sg.setAttribute('aX', new T.Float32BufferAttribute(stripX, 1))
+  add(sg, sh(STRIP_V, STRIP_F))
+}
+
+/* ================= 組み立て ================= */
+export function makeFeatures(m) {
+  if (!m.features?.length) return null
+  const group = new T.Group(); group.name = 'features'
+  const U = { uPx: { value: 800 } }
+  const parts = []
+  for (const f of m.features) {
+    const g = new T.Group(); g.name = f.type
+    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    group.add(g)
+    parts.push({ g, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
+  }
+  const size = new T.Vector2()
+  return {
+    group,
+    // 画面に入っている部屋だけ描く
+    update(fr, renderer) {
+      if (renderer?.getDrawingBufferSize) { renderer.getDrawingBufferSize(size); U.uPx.value = size.y }
+      for (const p of parts) p.g.visible = !fr || fr.intersectsBox(p.box)
+    },
+    dispose() {
+      group.removeFromParent()
+      group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() })
+    }
+  }
+}

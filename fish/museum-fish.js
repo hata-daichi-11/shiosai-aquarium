@@ -1,5 +1,6 @@
 import { makeBubbles } from './bubbles.js'
 import { makeGalleries } from './gallery.js'
+import { makeFeatures } from './features.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
 import * as World from './world.js'
@@ -467,6 +468,9 @@ function sync(s, m) {
   // 地下の観覧室
   const gk = JSON.stringify(m.galleries || [])
   if (s.galleryKey !== gk) { s.gallery?.dispose(); s.gallery = makeGalleries(m); if (s.gallery) s.fishRoot.add(s.gallery.group); s.galleryKey = gk }
+  // クラゲの部屋・イルカのショー会場
+  const fk = JSON.stringify(m.features || [])
+  if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }
   const seen = new Set()
   for (const o of m.items) {
     if (o.kind === 'pool') { seen.add(o.id); syncPool(s, o); continue }
@@ -503,10 +507,11 @@ function sync(s, m) {
 function syncPool(s, o) {
   const outdoor = s.rooms?.at(o.x + o.w / 2, o.z + o.d / 2)?.mood === 'open'
   const win = s.model ? L.poolWindow(s.model, o) : null
-  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
+  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor, o.show || 0, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
   if (old && old.key === key) return
   if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
   const water = makePool(o, outdoor, win), geo = poolGeom(o)
+  geo.show = o.show === 1    // ショーのプール：イルカがよく跳ぶ
   s.fishRoot.add(water.group)
   // 見え方の判定には、跳ねたとき・上陸場にいるときの分も含める
   const box = { min: water.wbox.min.clone(), max: water.wbox.max.clone() }; box.max.y += 3
@@ -561,6 +566,7 @@ function step(s) {
     const g = f.tank?.group
     if (g) { const far = t === 0; for (const c of g.children) if (c.userData.deco) c.visible = !far }
   }
+  s.features?.update(FR, s.renderer)
   // 海の魚：海が見えるとき。「幻想の照明」の部屋（壁に海を映す）では、まばらに動かす
   if (s.seaFish) {
     for (const x of s.seaFish) run([x], s.seaActive === false ? 0 : s.seaFilm ? 2 : tier(cam, x.box), dt, now)

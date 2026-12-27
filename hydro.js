@@ -243,6 +243,23 @@ function campus(){
  const galleries=[{x:-18,z:-65,w:36,d:6,depth:6,stair:{side:'e',len:9},win:'n'},{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
  for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
  m.galleries=galleries
+ // クラゲの部屋（円形の部屋の西）：暗い部屋に、黒い柱を囲む円柱水槽と、宙に浮かぶ光の玉
+ {const x=-124,z=-84,cells=[]
+  L.rect(m,x,z,28,28,'slate')
+  for(let a=x;a<x+28;a++)for(let b=z;b<z+28;b++)cells.push(L.key(a,b))
+  raise(cells,6)
+  m.moods={...m.moods,[L.key(x+14,z+14)]:'dark'}
+  corridor(-96,-72,8,4,6,[['v',-96,-72,4],['v',-88,-72,4]])
+  m.features=[...(m.features||[]),{type:'jelly',x,z,w:28,d:28,h:6,door:'e'}]}
+ // イルカのナイトショー会場（海獣スタジアムの東）：光の輪・水のカーテン・動くスポットライト・階段席
+ {const x=122,z=-30,cells=[]
+  L.rect(m,x,z,44,44,'slate')
+  for(let a=x;a<x+44;a++)for(let b=z;b<z+44;b++)cells.push(L.key(a,b))
+  raise(cells,14)
+  m.moods={...m.moods,[L.key(x+22,z+30)]:'dark'}
+  corridor(110,-7,12,4,6,[['v',110,-7,4],['v',122,-7,4]])
+  basin(1,128,-26,{w:32,d:18,depth:6,shelf:0,fish:'dolphin',show:1})
+  m.features=[...(m.features||[]),{type:'show',x,z,w:44,d:44,h:14,ring:[144,-17,9],curtain:[129,159,-25.4],seat:[124,-2,164,13]}]}
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる
  corridor(-76,-59,5,41,8,[['h',-76,-18,5]])                    // ケア館 → 円形の部屋（長さ 41 m）
  corridor(-88,-81,30,22,8,[['h',-76,-59,5]])                   // 円形の部屋

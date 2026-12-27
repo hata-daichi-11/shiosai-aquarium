@@ -125,6 +125,36 @@ function wallSide(m,o){
  if(rows.every(z=>getEdge(m,'v',o.x+o.w,z)||!at(m,o.x+o.w,z)))return 'e'
  return null
 }
+// 特別な部屋の固定設備（クラゲの柱水槽・ショーの客席）。歩けない場所で、描画にも同じ位置を使う
+const solidCache=new WeakMap()
+function featureSolids(f){
+ if(solidCache.has(f))return solidCache.get(f)
+ const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
+ if(f.type==='jelly'){
+  out.push({c:1,x:cx,z:cz,r:2.2,h:f.h,k:'pillar'})
+  // まん中の柱を囲む円柱水槽
+  const n=10,R=7
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2+.31;out.push({c:1,x:cx+Math.cos(a)*R,z:cz+Math.sin(a)*R,r:.8,h:3,k:'ring'})}
+  // 壁ぞいの大きな円柱水槽（出入口の辺は空ける）
+  for(const side of 'nsew')if(side!==f.door)for(const t of [-9,-3,3,9]){
+   const x=side==='w'?f.x+1.8:side==='e'?f.x+f.w-1.8:cx+t,z=side==='n'?f.z+1.8:side==='s'?f.z+f.d-1.8:cz+t
+   out.push({c:1,x,z,r:1,h:3.6,k:'wall'})
+  }
+ }
+ if(f.type==='show'&&f.seat){
+  const [x0,z0,x1,z1]=f.seat
+  out.push({c:0,x0,z0,x1,z1,k:'seats'})
+ }
+ solidCache.set(f,out)
+ return out
+}
+function featureHit(m,x,z,r=0){
+ for(const f of m.features||[]){
+  if(x<f.x-r||x>f.x+f.w+r||z<f.z-r||z>f.z+f.d+r)continue
+  for(const s of featureSolids(f))if(s.c?Math.hypot(x-s.x,z-s.z)<s.r+r:x+r>s.x0&&x-r<s.x1&&z+r>s.z0&&z-r<s.z1)return true
+ }
+ return false
+}
 function verify(m,o){
  if(!o||o.w<1||o.d<1)return '寸法を確認してください'
  if(o.kind==='tank'&&!isTabletop(o)&&!againstWall(m,o))return '水槽は壁に付けて置きます（部屋のまん中に置けるのは卓上水槽だけです）'
@@ -135,6 +165,7 @@ function verify(m,o){
   if(sides(x,z).some(e=>getEdge(m,...e)==='door'))return '出入口の前を空けてください'
  }
  if(m.items.some(a=>a.id!==o.id&&o.x<a.x+a.w&&o.x+o.w>a.x&&o.z<a.z+a.d&&o.z+o.d>a.z))return '別の設備と重なっています'
+ if(m.features)for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++)if(featureHit(m,x+.5,z+.5,.45))return '別の設備と重なっています'
  return ''
 }
 function blueprint(layout='gallery'){
@@ -246,6 +277,7 @@ function blueprint(layout='gallery'){
 function pathCheck(m,start,force=false){
  let all=new Set(floorKeys(m))
  for(let a of m.items)for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)all.delete(key(x,z))
+ if(m.features)for(let p of [...all]){let [x,z]=p.split(',').map(Number);if(featureHit(m,x+.5,z+.5))all.delete(p)}
  let first=null,doors=[]
  let [sx,sz]=start||m.spawn,dist=Infinity
  for(let p of all){let [x,z]=p.split(',').map(Number),d=(x+.5-sx)**2+(z+.5-sz)**2;if(d<dist){first=p;dist=d}}
@@ -342,6 +374,7 @@ function poolWindow(m,o){
  return null
 }
 function canWalk(m,x,z,r=.225,base=0){
+ if(m.features&&featureHit(m,x,z,r))return false
  if(m.galleries&&galleryBlocks(m,x,z,r,base))return false
  // 地下にいるときは、上の床の壁や物には当たらない（観覧室の中は空いている）
  if(base<-.5&&(m.galleries||[]).some(g=>inRect(g,x,z,.05)))return true
@@ -382,6 +415,9 @@ function validateProject(m){
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
+ if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
+ const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>8||!m.features.every(f=>f&&['jelly','show'].includes(f.type)&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.type!=='show'||fin(f.ring,3)&&fin(f.curtain,3)&&fin(f.seat,4)))))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
@@ -400,4 +436,4 @@ function validateProject(m){
  })
 }
 
-export {wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

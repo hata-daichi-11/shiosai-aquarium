@@ -343,7 +343,9 @@ function decorateRooms(s, m) {
         if (z % 2 === 0) mull.push([x + .5, H, z, 1, .16, .1])
       }
       if (room.mood === 'fantasy') glowCells.push([x + .5, .006, z + .5, 1, 1, 1])
-      if ((room.mood === 'dark' || room.mood === 'fantasy') && ((x % 4) + 4) % 4 === 2 && ((z % 4) + 4) % 4 === 2) {
+      // ショー会場は照明を落とす（光の輪とスポットライトだけ）
+      const show = (m.features || []).some(f => f.type === 'show' && x >= f.x && x < f.x + f.w && z >= f.z && z < f.z + f.d)
+      if (!show && (room.mood === 'dark' || room.mood === 'fantasy') && ((x % 4) + 4) % 4 === 2 && ((z % 4) + 4) % 4 === 2) {
         dots.push([x + .5, H - .012, z + .5, .26, .26, 1, room.mood])
         if (room.mood === 'dark') pools.push([x + .5, .008, z + .5, 3.2, 3.2, 1])
       }

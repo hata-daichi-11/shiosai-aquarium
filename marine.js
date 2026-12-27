@@ -341,7 +341,8 @@ export function hall(s,m){
    }
    for(let u=start+3;u<x;u+=6){
     beam(u,Ht-1.4,z,1.67,.18,.52,0x0a1824)
-    beam(u,Ht-1.5,z,1.57,.06,.43,0xf4ffff,'lit')
+    // 暗い部屋では、骨組みの照明を点けない
+    if(!['dark','fantasy'].includes(s.rooms?.moodOf?.(L.key(Math.floor(u),z))))beam(u,Ht-1.5,z,1.57,.06,.43,0xf4ffff,'lit')
    }
   }
  }
