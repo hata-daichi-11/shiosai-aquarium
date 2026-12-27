@@ -5,7 +5,8 @@ import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as L from '../layout.js'
-import { makeTank, waterPatch, clearGlass, TIME } from './water.js'
+import { makeTank, makePool, waterPatch, clearGlass, TIME } from './water.js'
+import { Pod, poolGeom, poolPlan, poolThemeOf, poolAuto, POOL_THEMES, ANIMALS } from './mammals.js'
 
 const TAU = Math.PI * 2
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -434,6 +435,7 @@ function sync(s, m) {
   if (!s.fish) { s.fish = new Map(); s.fishRoot = new T.Group(); s.fishRoot.name = 'fish'; s.scene.add(s.fishRoot) }
   const seen = new Set()
   for (const o of m.items) {
+    if (o.kind === 'pool') { seen.add(o.id); syncPool(s, o); continue }
     if (o.kind !== 'tank') continue
     seen.add(o.id)
     const key = tankKey(o), old = s.fish.get(o.id)
@@ -448,6 +450,19 @@ function sync(s, m) {
   if (s.world && !s.seaFish) s.seaFish = World.SEA_SCHOOLS.map(({ theme, box }) => planBox(theme, box).map(([k, n]) => new School(k, n, box, s.fishRoot, s.world.U))).flat()
   // 魚のいない水槽も、水面や光は動き続ける
   s.hasFish = s.fish.size > 0 || !!s.seaFish?.length
+}
+// プール：澄んだ水と、海獣・ペンギン
+function syncPool(s, o) {
+  const outdoor = s.rooms?.at(o.x + o.w / 2, o.z + o.d / 2)?.mood === 'open'
+  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.profile, poolThemeOf(o), outdoor].join(','), old = s.fish.get(o.id)
+  if (old && old.key === key) return
+  if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
+  const water = makePool(o, outdoor), geo = poolGeom(o)
+  s.fishRoot.add(water.group)
+  // 見え方の判定には、跳ねたとき・上陸場にいるときの分も含める
+  const box = { min: water.wbox.min.clone(), max: water.wbox.max.clone() }; box.max.y += 3
+  const pods = poolPlan(o).map(([k, n]) => new Pod(k, n, geo, s.fishRoot, water.U))
+  s.fish.set(o.id, { key, box, tank: water, schools: pods })
 }
 // 見え方ごとの動かし方：視界の外は止めて隠す。小さく見えるものは、まばらに軽く動かす
 const FR = new T.Frustum(), PV = new T.Matrix4(), BX = new T.Box3(), CEN = new T.Vector3()
@@ -523,12 +538,19 @@ Museum.prototype.draw = function (walk, p) {
 // 館内の設計画面から使う：テーマの一覧と、その水槽にいる魚の説明
 globalThis.shiosaiFish = {
   themes: Object.entries(THEMES).map(([k, t]) => [k, t.name]),
-  current: o => themeOf(o),
-  isAuto: o => !THEMES[o.fish],
-  autoName: o => THEMES[autoTheme(o)].name,
+  // 水槽なら魚の展示、プールなら海獣・ペンギン
+  list: o => o.kind === 'pool' ? Object.entries(POOL_THEMES).map(([k, t]) => [k, t.name]) : Object.entries(THEMES).map(([k, t]) => [k, t.name]),
+  current: o => o.kind === 'pool' ? poolThemeOf(o) : themeOf(o),
+  isAuto: o => o.kind === 'pool' ? !POOL_THEMES[o.fish] : !THEMES[o.fish],
+  poolName: o => { const k = poolThemeOf(o); return k === 'none' ? '' : POOL_THEMES[k].name },
+  autoName: o => o.kind === 'pool' ? POOL_THEMES[poolAuto(o)].name : THEMES[autoTheme(o)].name,
   // 3D水槽ページで、いちばん近い水槽を開く
   tankPage: o => new URL('../tank/index.html#' + ({ kuroshio: 'kuroshio', reef: 'reef', river: 'lake', pond: 'goldfish', monster: 'monster' }[themeOf(o)] || 'planted'), import.meta.url).href,
   describe: o => {
+    if (o.kind === 'pool') {
+      const p = poolPlan(o)
+      return p.length ? p.map(([k, n]) => `${ANIMALS[k].name} ${n}`).join('、') : (POOL_THEMES[poolThemeOf(o)].name === '生き物を入れない' ? '（生き物はいません）' : '（この大きさ・深さでは暮らせません）')
+    }
     const p = plan(o)
     return p.length ? p.map(([k, n]) => `${SP[k].name} ${n}`).join('、') : '（この大きさに合う魚がいません）'
   }

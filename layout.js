@@ -267,7 +267,7 @@ function validateProject(m){
  if(Object.entries(m.tiles).some(([k,v])=>!/^(-?\d+),(-?\d+)$/.test(k)||k.split(',').some(i=>Math.abs(i)>LIM)||!['stone','sand','slate'].includes(v)))return false
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
- if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy'].includes(v))))return false
+ if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false

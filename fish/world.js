@@ -13,9 +13,10 @@ export const MOODS = {
   normal: ['標準の照明', '天井の照明で明るく'],
   sun: ['日差しの入る部屋', '天窓から光が差し込む'],
   dark: ['暗い展示室', '水槽の光だけが浮かぶ'],
-  fantasy: ['幻想の照明', '壁一面に外の海の中を映す']
+  fantasy: ['幻想の照明', '壁一面に外の海の中を映す'],
+  open: ['屋外デッキ', '屋根のない屋外。外との境は手すり']
 }
-const RANK = { dark: 3, fantasy: 2, sun: 1, normal: 0 }
+const RANK = { dark: 3, fantasy: 2, sun: 1, normal: 0, open: -1 }
 // 壁と出入口で区切られた床のまとまりを1つの部屋とする。照明は m.moods に、部屋のどこか1マスの位置で記録する
 export function roomsOf(m) {
   const id = new Map(), list = []
@@ -438,7 +439,7 @@ function look(s, walk, p) {
   const cam = s.camera.position
   const room = walk && p ? s.rooms?.at(p.x, p.z) : null
   const under = walk && cam.y < SEA && cam.z > SHORE - 3 && Math.abs(cam.x) < L.OUT.x
-  const k = !walk ? 'normal' : under ? 'under' : room ? room.mood : 'outdoor'
+  const k = !walk ? 'normal' : under ? 'under' : room && room.mood !== 'open' ? room.mood : 'outdoor'
   const tg = LOOK[k], a = walk ? 1 - Math.exp(-dt * 3.5) : 1
   cur.hemi += (tg.hemi - cur.hemi) * a; cur.sun += (tg.sun - cur.sun) * a; cur.fill += (tg.fill - cur.fill) * a
   cur.sky.lerp(new T.Color(tg.sky), a); cur.gnd.lerp(new T.Color(tg.gnd), a)
@@ -447,7 +448,7 @@ function look(s, walk, p) {
   s.world.sky.visible = walk && !under; s.world.plaza.visible = walk
   s.world.sky.position.copy(cam)
   if (under) s.scene.background.copy(waterColor(s.world.U, cam.y)); else s.scene.background.set(0x132437)
-  s.seaActive = !walk || under || !room || room.mood === 'fantasy'
+  s.seaActive = !walk || under || !room || room.mood === 'fantasy' || room.mood === 'open'
   s.seaFilm = walk && room?.mood === 'fantasy'
   if (walk && room?.mood === 'fantasy' && s.world.frame++ % 2 === 0) filmSea(s)
 }
@@ -478,6 +479,25 @@ export function build(s, m) {
   if (s.renderer?.soft || s.worldFailed) return
   setup(s)
   try { decorateRooms(s, m) } catch (e) { console.warn('部屋の飾りを作れませんでした', e) }
+  try { cutPlaza(s, m) } catch (e) { console.warn('広場の床を作れませんでした', e) }
+}
+// 広場の床は館の下にも続いているので、プールの掘り込みの所だけ穴を開ける
+function cutPlaza(s, m) {
+  const pl = s.world?.plaza; if (!pl) return
+  const pools = m.items.filter(o => o.kind === 'pool'), key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';')
+  if (pl.userData.cut === key) return
+  pl.userData.cut = key
+  const z0 = pl.position.z, sh = new T.Shape()
+  sh.moveTo(-700, -300); sh.lineTo(700, -300); sh.lineTo(700, 300); sh.lineTo(-700, 300); sh.closePath()
+  for (const o of pools) {
+    // 平面を寝かせると、平面の y は世界の -z になる
+    const h = new T.Path(), a = z0 - o.z, b = z0 - (o.z + o.d)
+    h.moveTo(o.x, b); h.lineTo(o.x, a); h.lineTo(o.x + o.w, a); h.lineTo(o.x + o.w, b); h.closePath()
+    sh.holes.push(h)
+  }
+  const g = new T.ShapeGeometry(sh)
+  pl.geometry.dispose(); pl.geometry = g
+  pl.material.map.repeat.set(.25, .25); pl.material.map.needsUpdate = true
 }
 // 海で泳ぐ魚の範囲（沖の深いところと、手前の岩礁）
 export const SEA_SCHOOLS = [

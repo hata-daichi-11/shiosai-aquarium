@@ -1,0 +1,632 @@
+// 海獣とペンギン：シャチ・イルカ・シロイルカ・アザラシ・セイウチ・フンボルトペンギン
+// 自由に使える（CC0 の）実物スキャンが見つからなかったので、体の形と模様をコードで作る
+// 泳ぎ方：クジラ・イルカは尾びれを上下に、アザラシ・セイウチは後ろあしを左右に、ペンギンは翼（フリッパー）で羽ばたく
+import * as T from '../three.js'
+import { waterPatch } from './water.js'
+
+const TAU = Math.PI * 2
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+const rnd = (a, b) => a + Math.random() * (b - a)
+
+/* ================= 形の道具 ================= */
+// 制御点 [u, 値] をなめらかにつなぐ（エルミート補間）
+function curve(pts) {
+  const n = pts.length, m = pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]
+    return (b[1] - a[1]) / Math.max(b[0] - a[0], 1e-6)
+  })
+  return u => {
+    if (u <= pts[0][0]) return pts[0][1]
+    if (u >= pts[n - 1][0]) return pts[n - 1][1]
+    let i = 0; while (u > pts[i + 1][0]) i++
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = x1 - x0, t = (u - x0) / h, t2 = t * t, t3 = t2 * t
+    return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m[i + 1]
+  }
+}
+// 胴体：頭 +X（x=+.5）から尾 -X（x=-.5）。断面は上下と左右の半径を変えた楕円
+// uv：u＝頭0〜尾1、v＝背0 → 右体側 .25 → 腹 .5 → 左体側 .75 → 背1
+function body(def, seg = 110, rad = 44) {
+  const top = curve(def.top), bot = curve(def.bot), wid = curve(def.wid), mid = def.mid ? curve(def.mid) : () => 0, sq = def.sq || .92
+  const P = [], UV = [], AU = [], I = []
+  for (let i = 0; i <= seg; i++) {
+    const u = .5 - .5 * Math.cos(Math.PI * i / seg), x = .5 - u
+    const ht = Math.max(top(u), .0015), hb = Math.max(bot(u), .0015), w = Math.max(wid(u), .0015), yc = mid(u)
+    for (let j = 0; j <= rad; j++) {
+      const a = j / rad * TAU, c = Math.cos(a), s = Math.sin(a)
+      const cy = Math.sign(c) * Math.pow(Math.abs(c), sq), sz = Math.sign(s) * Math.pow(Math.abs(s), sq)
+      P.push(x, yc + (cy > 0 ? cy * ht : cy * hb), sz * w); UV.push(u, j / rad); AU.push(u)
+    }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = i * (rad + 1) + j, b = a + rad + 1; I.push(a, b, a + 1, b, b + 1, a + 1) }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2))
+  g.setIndex(I); g.computeVertexNormals()
+  return g
+}
+// ひれ：輪郭を少し厚みのある板にする。tone＝貼る模様の場所（'top' 背の色、'belly' 腹の色、'auto' 上面は背・下面は腹）
+function fin(outline, thick, matrix, tone = 'auto', flap = 0, root = null) {
+  // 輪郭の点をなめらかな曲線でつなぐ（角のない、生き物のひれの形）
+  const pts = outline.map(([a, b]) => new T.Vector2(a, b))
+  const sh = new T.Shape(); sh.moveTo(pts[0].x, pts[0].y); sh.splineThru([...pts.slice(1), pts[0]])
+  const g = new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: thick * .45, bevelSize: thick * .55, bevelSegments: 3, curveSegments: 24, steps: 1 })
+  g.translate(0, 0, -thick / 2); g.applyMatrix4(matrix); g.computeVertexNormals()
+  g.userData = { tone, flap, root }
+  return g
+}
+// 胸びれ・前あし：輪郭は付け根が y=0、先が +y（後ろへ流す）。体の横から外へ、droop だけ下へ向けて付ける
+function flipper(outline, thick, x, y, z, s, droop, tone = 'top', flap = .5) {
+  const m = new T.Matrix4().makeTranslation(x, y, s * z).multiply(new T.Matrix4().makeRotationX(s * (Math.PI / 2 + droop)))
+  return fin(outline, thick, m, tone, s * flap, [x, y, s * z])
+}
+// 後ろあし（アザラシ・セイウチ）：尾の先から後ろへ、左右に少し開き、立て気味に
+const hind = (x, y, z, s) => new T.Matrix4().makeTranslation(x, y, z).multiply(new T.Matrix4().makeRotationY(s * .18)).multiply(new T.Matrix4().makeRotationX(-Math.PI / 2 + s * .8))
+const M = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, s, s))
+// 体とひれを1つにまとめる。aU＝頭0〜尾1、aF＝(羽ばたく向き, 付け根の位置)
+function merge(parts) {
+  const P = [], N = [], UV = [], AU = [], AF = [], I = []
+  for (const g of parts) {
+    const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, base = P.length / 3, d = g.userData || {}
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      P.push(x, y, z); N.push(n.getX(i), n.getY(i), n.getZ(i))
+      const u = clamp(.5 - x, 0, 1); AU.push(u)
+      if (d.tone) UV.push(u, d.tone === 'top' ? .01 : d.tone === 'belly' ? .5 : n.getY(i) > -.1 ? .01 : .5)
+      else UV.push(uv.getX(i), uv.getY(i))
+      if (d.flap) AF.push(d.flap, ...d.root); else AF.push(0, 0, 0, 0)
+    }
+    if (g.index) for (const k of g.index.array) I.push(base + k); else for (let i = 0; i < p.count; i++) I.push(base + i)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setAttribute('aU', new T.Float32BufferAttribute(AU, 1))
+  g.setAttribute('aF', new T.Float32BufferAttribute(AF, 4)); g.setIndex(I)
+  return g
+}
+// 目・牙などの小さな部品
+function ball(r, x, y, z, sx = 1, sy = 1, sz = 1) { const g = new T.SphereGeometry(r, 14, 10); g.scale(sx, sy, sz); g.translate(x, y, z); return g }
+
+/* ================= 模様（キャンバスに描いて貼る） ================= */
+// 横＝頭(左)から尾(右)、縦＝背(上端) → 腹(中央) → 背(下端)
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d'); draw(g, w, h)
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapT = T.RepeatWrapping
+  return t
+}
+// 腹側からの距離 d（0＝背、1＝腹）で塗る。両体側に同じ模様を描く
+function bands(g, w, h, stops) {
+  for (const flip of [0, 1]) {
+    const gr = flip ? g.createLinearGradient(0, h, 0, h / 2) : g.createLinearGradient(0, 0, 0, h / 2)
+    stops.forEach(([k, c]) => gr.addColorStop(k, c)); g.fillStyle = gr; g.fillRect(0, flip ? h / 2 : 0, w, h / 2)
+  }
+}
+// 両体側の同じ場所に描く（v：0＝背 .5＝腹）
+function both(g, h, fn) { fn(v => v * h); fn(v => (1 - v) * h) }
+function speckle(g, w, h, n, col, r0, r1, yMin = 0, yMax = 1) {
+  g.fillStyle = col
+  for (let i = 0; i < n; i++) { const x = Math.random() * w, y = (yMin + Math.random() * (yMax - yMin)) * h, r = rnd(r0, r1); g.beginPath(); g.ellipse(x, y, r * rnd(.7, 1.3), r, Math.random() * 3, 0, TAU); g.fill() }
+}
+function grain(g, w, h, a = .05) {
+  const d = g.getImageData(0, 0, w, h), p = d.data
+  for (let i = 0; i < p.length; i += 4) { const k = (Math.random() - .5) * 255 * a; p[i] += k; p[i + 1] += k; p[i + 2] += k }
+  g.putImageData(d, 0, 0)
+}
+// 体の輪郭に沿った白い模様（シャチの腹）を、u ごとの幅で描く
+function patch(g, w, h, from, to, half, col) {
+  g.fillStyle = col
+  for (const flip of [0, 1]) {
+    g.beginPath()
+    for (let i = 0; i <= 60; i++) { const u = from + (to - from) * i / 60, k = half(u); const y = flip ? h / 2 + k * h / 2 : h / 2 - k * h / 2; i ? g.lineTo(u * w, y) : g.moveTo(u * w, y) }
+    g.lineTo(to * w, h / 2); g.lineTo(from * w, h / 2); g.closePath(); g.fill()
+  }
+}
+
+/* ================= 生き物ごとの形と模様 ================= */
+// L：全長(m)  v：ふだんの速さ  stride：尾を1回振るごとに進む距離（体長の何倍か）
+// mode：0＝尾びれを上下（クジラ・イルカ）  1＝後ろあしを左右（アザラシ・セイウチ）  2＝翼で羽ばたく（ペンギン）
+export const ANIMALS = {
+  orca: {
+    name: 'シャチ', L: 6.2, v: 2.2, stride: .85, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.15], rmin: 1.1, piv: .15,
+    breath: [25, 50], leap: .6, leapH: [1.2, 2.6], wet: .55,
+    top: [[0, .004], [.025, .045], [.08, .085], [.2, .115], [.42, .125], [.65, .095], [.85, .042], [.95, .022], [1, .012]],
+    bot: [[0, .004], [.025, .04], [.1, .095], [.3, .118], [.5, .11], [.72, .06], [.9, .024], [1, .01]],
+    wid: [[0, .004], [.025, .05], [.1, .1], [.32, .125], [.55, .105], [.78, .05], [.93, .02], [1, .012]],
+    extras(add) {
+      add(fin([[0, 0], [.09, 0], [.02, .2], [-.005, .2], [-.03, .05]], .012, M(.08, .1, 0), 'top'))          // 背びれ（高く、まっすぐ）
+      for (const s of [-1, 1]) add(flipper([[.04, 0], [-.04, 0], [-.08, .07], [-.1, .13], [-.05, .15], [.02, .09]], .014, .32, -.07, .08, s, .75, 'top', .6))
+      add(fin([[.03, 0], [.025, -.04], [-.02, -.12], [-.06, -.165], [-.1, -.15], [-.07, -.05], [-.085, 0], [-.07, .05], [-.1, .15], [-.06, .165], [-.02, .12], [.025, .04]], .011, M(-.46, .005, 0, -Math.PI / 2), 'auto'))  // 尾びれ
+    },
+    paint(g, w, h) {
+      g.fillStyle = '#0d0f12'; g.fillRect(0, 0, w, h)
+      // 腹の白：あごから腹、体側の後ろへ伸びる白
+      patch(g, w, h, .01, .62, u => u < .05 ? .55 * u / .05 : u < .38 ? .55 : u < .5 ? .55 - (u - .38) * 2.3 : .27 - (u - .5) * 1.6, '#f1f1ee')
+      patch(g, w, h, .46, .7, u => .2 + .38 * Math.sin(Math.PI * (u - .46) / .24) , '#f1f1ee')
+      // 目の後ろの白い斑（アイパッチ）
+      both(g, h, Y => { g.fillStyle = '#f4f4f1'; g.beginPath(); g.ellipse(.135 * w, Y(.31), .05 * w, .022 * h, -.12, 0, TAU); g.fill() })
+      // 背びれの後ろの灰色（サドルパッチ）
+      both(g, h, Y => { const gr = g.createRadialGradient(.47 * w, Y(.03), 2, .47 * w, Y(.03), .08 * w); gr.addColorStop(0, 'rgba(150,152,158,.75)'); gr.addColorStop(1, 'rgba(150,152,158,0)'); g.fillStyle = gr; g.fillRect(.36 * w, Y(.12) - .1 * h, .22 * w, .2 * h) })
+      grain(g, w, h, .025)
+    },
+    eyes: [.118, .012, .05]
+  },
+  dolphin: {
+    name: 'バンドウイルカ', L: 2.7, v: 2.8, stride: .8, mode: 0, amp: .08, wave: 2.6, env: [0, .05, 1.1], rmin: .6, piv: .35,
+    breath: [14, 30], leap: .75, leapH: [1.2, 3.2], wet: .6,
+    top: [[0, .006], [.035, .012], [.06, .018], [.085, .045], [.12, .07], [.18, .085], [.4, .095], [.62, .075], [.82, .035], [.94, .016], [1, .01]],
+    bot: [[0, .006], [.035, .011], [.06, .016], [.1, .045], [.2, .075], [.42, .085], [.65, .055], [.85, .022], [1, .008]],
+    wid: [[0, .006], [.04, .014], [.08, .035], [.14, .065], [.35, .085], [.6, .065], [.82, .026], [1, .008]],
+    extras(add) {
+      add(fin([[0, 0], [.1, 0], [.03, .065], [-.04, .1], [-.02, .05]], .01, M(.03, .085, 0), 'top'))
+      for (const s of [-1, 1]) add(flipper([[.035, 0], [-.03, 0], [-.07, .06], [-.1, .1], [-.06, .085], [.0, .04]], .01, .3, -.045, .06, s, .7))
+      add(fin([[.025, 0], [.02, -.035], [-.02, -.1], [-.05, -.135], [-.085, -.125], [-.06, -.04], [-.07, 0], [-.06, .04], [-.085, .125], [-.05, .135], [-.02, .1], [.02, .035]], .009, M(-.455, .004, 0, -Math.PI / 2), 'auto'))
+    },
+    paint(g, w, h) {
+      bands(g, w, h, [[0, '#46525c'], [.35, '#5d6a74'], [.62, '#9aa6ae'], [.82, '#d9dcdc'], [1, '#ece7e4']])
+      both(g, h, Y => { g.strokeStyle = 'rgba(60,70,78,.35)'; g.lineWidth = 6; g.beginPath(); g.moveTo(.1 * w, Y(.3)); g.quadraticCurveTo(.2 * w, Y(.35), .3 * w, Y(.27)); g.stroke() })
+      speckle(g, w, h, 160, 'rgba(255,255,255,.05)', 2, 9); grain(g, w, h, .03)
+    },
+    eyes: [.135, .022, .045]
+  },
+  beluga: {
+    name: 'シロイルカ', L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
+    breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45,
+    top: [[0, .012], [.025, .035], [.06, .085], [.1, .105], [.14, .1], [.2, .105], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
+    bot: [[0, .012], [.03, .04], [.08, .08], [.18, .11], [.42, .13], [.68, .08], [.88, .03], [1, .01]],
+    wid: [[0, .012], [.03, .045], [.08, .09], [.15, .1], [.4, .13], [.66, .09], [.86, .035], [1, .01]],
+    extras(add) {
+      for (const s of [-1, 1]) add(flipper([[.04, 0], [-.04, 0], [-.07, .06], [-.08, .1], [-.03, .11], [.03, .05]], .013, .3, -.08, .085, s, .6))
+      add(fin([[.03, 0], [.025, -.04], [-.02, -.11], [-.05, -.145], [-.09, -.13], [-.065, -.045], [-.075, 0], [-.065, .045], [-.09, .13], [-.05, .145], [-.02, .11], [.025, .04]], .011, M(-.455, .005, 0, -Math.PI / 2), 'auto'))
+    },
+    paint(g, w, h) {
+      bands(g, w, h, [[0, '#e9ebe8'], [.6, '#f2f2ee'], [1, '#e8e4dc']])
+      speckle(g, w, h, 90, 'rgba(160,170,175,.18)', 3, 14)
+      g.strokeStyle = 'rgba(150,160,165,.22)'; g.lineWidth = 2
+      for (let i = 0; i < 40; i++) { const x = rnd(.1, .9) * w, y = rnd(0, 1) * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-8, 8)); g.stroke() }
+      grain(g, w, h, .02)
+    },
+    eyes: [.135, .02, .06]
+  },
+  seal: {
+    name: 'ゴマフアザラシ', L: 1.6, v: 1.3, stride: .55, mode: 1, amp: .1, wave: 2.6, env: [0, .02, 1.3], rmin: .35, piv: .9,
+    bottle: .3, haul: .35, wet: .5,
+    top: [[0, .012], [.03, .06], [.08, .095], [.14, .1], [.2, .095], [.3, .13], [.48, .155], [.7, .11], [.86, .05], [.94, .025], [1, .01]],
+    bot: [[0, .012], [.04, .055], [.1, .085], [.2, .1], [.42, .15], [.7, .1], [.88, .04], [1, .01]],
+    wid: [[0, .012], [.04, .065], [.1, .095], [.2, .1], [.45, .16], [.7, .11], [.88, .05], [1, .015]],
+    extras(add) {
+      for (const s of [-1, 1]) {
+        add(flipper([[.03, 0], [-.03, 0], [-.06, .05], [-.08, .08], [-.04, .085], [.01, .04]], .012, .26, -.08, .08, s, .9, 'top', .35))
+        // 後ろあし：左右に開いた扇
+        add(fin([[.02, 0], [-.04, -.03], [-.12, -.05], [-.15, -.01], [-.13, .04], [-.04, .03]], .008, hind(-.44, .01, s * .012, s), 'top'))
+      }
+    },
+    paint(g, w, h) {
+      bands(g, w, h, [[0, '#7d8288'], [.5, '#a4a8a8'], [1, '#d3d0c8']])
+      speckle(g, w, h, 520, 'rgba(40,44,50,.75)', 2, 7, 0, 1)
+      speckle(g, w, h, 140, 'rgba(230,230,225,.3)', 3, 9)
+      grain(g, w, h, .03)
+    },
+    eyes: [.07, .03, .07], eyeR: .022, whiskers: true
+  },
+  walrus: {
+    name: 'セイウチ', L: 3, v: .8, stride: .5, mode: 1, amp: .08, wave: 2.2, env: [0, .02, 1.3], rmin: .45, piv: .6,
+    bottle: .25, haul: .5, wet: .25,
+    top: [[0, .03], [.04, .09], [.1, .12], [.16, .12], [.24, .16], [.42, .22], [.62, .2], [.82, .11], [.93, .05], [1, .015]],
+    bot: [[0, .03], [.04, .1], [.12, .13], [.25, .18], [.45, .22], [.65, .17], [.85, .07], [1, .012]],
+    wid: [[0, .04], [.04, .11], [.12, .13], [.25, .2], [.45, .25], [.65, .21], [.85, .1], [1, .02]],
+    extras(add) {
+      for (const s of [-1, 1]) {
+        add(flipper([[.05, 0], [-.04, 0], [-.08, .07], [-.11, .12], [-.05, .13], [.02, .06]], .018, .24, -.15, .16, s, .95, 'top', .3))
+        add(fin([[.02, 0], [-.05, -.05], [-.15, -.07], [-.18, -.01], [-.16, .06], [-.05, .045]], .012, hind(-.42, 0, s * .03, s), 'top'))
+      }
+    },
+    paint(g, w, h) {
+      bands(g, w, h, [[0, '#8a5a44'], [.5, '#a5705a'], [.8, '#b98a75'], [1, '#c09684']])
+      g.strokeStyle = 'rgba(70,40,30,.28)'; g.lineWidth = 3
+      for (let i = 0; i < 160; i++) { const x = rnd(.12, .9) * w, y = rnd(0, 1) * h; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 6, y + rnd(-14, 14), x - 6, y + rnd(-14, 14), x + rnd(-4, 4), y + rnd(20, 40)); g.stroke() }
+      g.fillStyle = 'rgba(205,170,150,.9)'; g.fillRect(0, 0, .05 * w, h)   // 口ひげのあたり
+      speckle(g, w, h, 300, 'rgba(240,210,190,.12)', 3, 10); grain(g, w, h, .04)
+    },
+    eyes: [.09, .06, .08], eyeR: .012, whiskers: true, tusks: true
+  },
+  penguin: {
+    name: 'フンボルトペンギン', L: .65, v: 1.6, stride: .9, mode: 2, amp: .02, wave: 2, env: [0, .2, .4], rmin: .4, piv: 2,
+    float: .35, stand: .5, wet: .35, porpoise: .25,
+    top: [[0, .004], [.05, .012], [.1, .03], [.14, .065], [.2, .1], [.28, .095], [.34, .1], [.55, .15], [.78, .13], [.92, .07], [1, .015]],
+    bot: [[0, .004], [.05, .01], [.1, .025], [.16, .07], [.26, .09], [.5, .16], [.78, .13], [.92, .07], [1, .015]],
+    wid: [[0, .003], [.05, .01], [.1, .028], [.16, .07], [.26, .085], [.5, .14], [.78, .12], [.92, .06], [1, .012]],
+    extras(add) {
+      for (const s of [-1, 1]) {
+        add(flipper([[.05, 0], [-.04, 0], [-.1, .1], [-.17, .24], [-.12, .22], [.0, .08]], .012, .22, .02, .12, s, .35, 'top', 1))
+        add(fin([[0, 0], [-.05, .02], [-.07, -.01], [-.05, -.035]], .015, M(-.42, -.1, s * .045, -Math.PI / 2), 'top'))    // あし
+      }
+    },
+    paint(g, w, h) {
+      g.fillStyle = '#16171a'; g.fillRect(0, 0, w, h)
+      // 白い腹と、胸の黒い帯、目の上から首へ回る白い線
+      patch(g, w, h, .2, 1, u => u < .26 ? .2 + (u - .2) * 5 : .5 + .25 * Math.sin(Math.min(1, (u - .26) / .5) * Math.PI / 2), '#f3f1ea')
+      g.fillStyle = '#16171a'
+      for (const flip of [0, 1]) { g.beginPath(); for (let i = 0; i <= 40; i++) { const u = .3 + .06 * Math.sin(i / 40 * Math.PI), y = flip ? h / 2 + (i / 40) * h * .48 : h / 2 - (i / 40) * h * .48; i ? g.lineTo(u * w, y) : g.moveTo(u * w, y) } for (let i = 40; i >= 0; i--) { const u = .345 + .06 * Math.sin(i / 40 * Math.PI), y = flip ? h / 2 + (i / 40) * h * .48 : h / 2 - (i / 40) * h * .48; g.lineTo(u * w, y) } g.fill() }
+      both(g, h, Y => { g.strokeStyle = '#f3f1ea'; g.lineWidth = .016 * h; g.beginPath(); g.moveTo(.13 * w, Y(.2)); g.quadraticCurveTo(.2 * w, Y(.12), .26 * w, Y(.42)); g.stroke() })
+      g.fillStyle = '#d98a86'; g.fillRect(.1 * w, 0, .03 * w, h)            // くちばしの付け根の桃色
+      g.fillStyle = '#121214'; g.fillRect(0, 0, .1 * w, h)                  // くちばし
+      speckle(g, w, h, 40, 'rgba(20,20,22,.8)', 2, 4, .4, .6); grain(g, w, h, .03)
+    },
+    eyes: [.135, .04, .045], eyeR: .009
+  }
+}
+
+/* ================= 組み立て（形・材質） ================= */
+const cache = {}
+export function animalParts(key) {
+  if (cache[key]) return cache[key]
+  const d = ANIMALS[key], fins = []
+  d.extras(g => fins.push(g))
+  const geo = merge([body(d), ...fins])
+  const map = canvasTex(1024, 512, d.paint)
+  const skin = new T.MeshPhysicalMaterial({ map, roughness: .42, metalness: 0, clearcoat: d.wet, clearcoatRoughness: .25, sheen: .15, sheenColor: new T.Color(0x9fb8c8), side: T.DoubleSide })
+  const parts = [{ g: geo, mat: skin }]
+  // 目
+  const [eu, ey, ez] = d.eyes, er = d.eyeR || .012, eg = []
+  for (const s of [-1, 1]) eg.push(ball(er, .5 - eu, ey, s * ez, 1, 1, .6))
+  parts.push({ g: merge(eg), mat: new T.MeshPhysicalMaterial({ color: 0x050607, roughness: .08, clearcoat: 1 }) })
+  // セイウチの牙
+  if (d.tusks) {
+    const tg = []
+    for (const s of [-1, 1]) { const c = new T.ConeGeometry(.014, .2, 10); c.rotateZ(Math.PI + .25); c.translate(.47, -.12, s * .035); tg.push(c) }
+    parts.push({ g: merge(tg), mat: new T.MeshPhysicalMaterial({ color: 0xefe6d2, roughness: .35, clearcoat: .4 }) })
+  }
+  // ひげ
+  if (d.whiskers) {
+    const P = []
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const y = -.01 - i * .006 - (d.tusks ? .04 : 0); P.push(.49, y, s * .02, .5 + rnd(-.01, .02), y - .01 - rnd(0, .02), s * (.09 + rnd(0, .04))) }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3))
+    parts.push({ g, mat: new T.LineBasicMaterial({ color: 0xe8e2d6, transparent: true, opacity: .7 }), lines: true })
+  }
+  return cache[key] = parts
+}
+// 泳ぎの動き：頂点を、尾びれの波・曲がるときのしなり・羽ばたきで動かす
+function swimMat(src, d, U) {
+  const m = src.clone()
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uAmp = { value: d.amp }; sh.uniforms.uWave = { value: d.wave }; sh.uniforms.uEnv = { value: new T.Vector3(...d.env) }
+    sh.uniforms.uMode = { value: d.mode }
+    sh.vertexShader = 'attribute float aU; attribute vec4 aF; attribute vec3 aSw; uniform float uAmp, uWave, uMode; uniform vec3 uEnv;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ph = aSw.x, A = aSw.z;
+        // ひれの羽ばたき：付け根を軸に、体の長さの向きのまわりに回す
+        if (abs(aF.x) > .01) {
+          vec3 q = transformed - aF.yzw;
+          float ang = uMode > 1.5 ? aF.x * (.75 * A * sin(ph) - .15) : aF.x * .25 * A * sin(ph * .5 + 1.3);
+          float c = cos(ang), s = sin(ang);
+          q = vec3(q.x, c * q.y - s * q.z, s * q.y + c * q.z);
+          transformed = aF.yzw + q;
+        }
+        float env = max(uEnv.x + uEnv.y * aU + uEnv.z * aU * aU, 0.0);
+        float wv = sin(ph - aU * uWave) * uAmp * A * env;
+        if (uMode < .5) transformed.y += wv; else transformed.z += wv;
+        float xc = aU - .5;
+        transformed.z += aSw.y * xc * xc * .45;`)
+  }
+  m.customProgramCacheKey = () => 'shiosai-mammal'
+  return waterPatch(m, U)
+}
+
+/* ================= プール：泳げる範囲・水面・上陸場 ================= */
+export const SURF = .074
+// プールの水の範囲（上陸場の帯を除く）と、上陸場の範囲。marine.js の poolShell と同じ向きの決め方
+export function poolGeom(o) {
+  const side = o.rot % 2 === 1, W = side ? o.d : o.w, D = side ? o.w : o.d, len = D * o.shelf / 100
+  const C = Math.cos(o.rot * Math.PI / 2), S = Math.sin(o.rot * Math.PI / 2), cx = o.x + o.w / 2, cz = o.z + o.d / 2
+  const pos = (x, z) => [cx + x * C + z * S, cz + z * C - x * S]
+  const aabb = pts => { const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] }
+  const water = aabb([pos(-W / 2 + .3, -D / 2 + len + .25), pos(W / 2 - .3, D / 2 - .3)])
+  const box = { min: new T.Vector3(water[0], -o.depth + .05, water[2]), max: new T.Vector3(water[1], SURF, water[3]) }
+  let shelf = null
+  if (len > .8) {
+    const a = aabb([pos(-W / 2 + .5, -D / 2 + .3), pos(W / 2 - .5, -D / 2 + len - .15)])
+    // 水ぎわ（上陸場の端）の向き：上陸場から水へ向かう向き
+    const [ex, ez] = pos(0, -D / 2 + len), [sx, sz] = pos(0, -D / 2)
+    shelf = { min: [a[0], a[2]], max: [a[1], a[3]], top: .345, out: [ex - sx, ez - sz].map(v => v / Math.max(len, 1e-3)) }
+  }
+  return { box, shelf }
+}
+
+/* ================= 群れ（プールひとつの、ひと種類） ================= */
+const SWIM = 0, BREATHE = 1, LEAP = 2, BOTTLE = 3, HAUL = 4, REST = 5, FLOAT = 6
+export class Pod {
+  constructor(key, n, pool, root, U) {
+    const d = this.d = ANIMALS[key]; this.key = key; this.n = n; this.pool = pool; this.box = pool.box; this.U = U; this.root = root
+    this.mat = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(0, 0, 0, 'YZX'); this.v = new T.Vector3(); this.sc = new T.Vector3()
+    this.p = new Float32Array(n * 3); this.th = new Float32Array(n); this.ps = new Float32Array(n); this.rl = new Float32Array(n)
+    this.s = new Float32Array(n); this.w = new Float32Array(n); this.ph = new Float32Array(n); this.vy = new Float32Array(n)
+    this.st = new Uint8Array(n); this.tm = new Float32Array(n); this.br = new Float32Array(n); this.goal = new Float32Array(n * 3)
+    this.ang = new Float32Array(n); this.size = new Float32Array(n); this.cr = new Float32Array(n); this.A = new Float32Array(n)
+    this.home = new Float32Array(n * 3); this.sw = new Float32Array(n * 3)
+    const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
+    this.dir = Math.random() < .5 ? 1 : -1; const a0 = Math.random() * TAU
+    for (let i = 0; i < n; i++) {
+      this.size[i] = d.L * rnd(.88, 1.1); this.cr[i] = d.v * rnd(.85, 1.15)
+      // 群れで泳ぐ：はじめは輪の上に少しずつずらして並べる
+      this.ang[i] = a0 + i * .35 * this.dir
+      const r = this.ring(this.ang[i])
+      this.p[i * 3] = r[0] + rnd(-.5, .5); this.p[i * 3 + 1] = this.depthY(i, rnd(.3, .7)); this.p[i * 3 + 2] = r[1] + rnd(-.5, .5)
+      this.th[i] = Math.atan2(-(r[1] - cz), r[0] - cx) - this.dir * Math.PI / 2
+      this.s[i] = this.cr[i] * .7; this.ph[i] = Math.random() * TAU; this.br[i] = rnd(...(d.breath || [20, 40])) * Math.random()
+      this.st[i] = SWIM; this.tm[i] = rnd(2, 8); this.A[i] = 1
+      this.nextGoal(i)
+      // ペンギン・アザラシ・セイウチの一部は、はじめから上陸場にいる
+      if (pool.shelf && (d.stand || d.haul) && Math.random() < (d.stand || d.haul)) this.toLand(i, true)
+    }
+    this.meshes = []; this.dead = false
+    if (d.leap || d.porpoise) { this.spl = new Splash(root, d.L); this.splash = (x, z, L) => this.spl.emit(x, z, L) }
+    const parts = animalParts(key)
+    this.attach(parts)
+  }
+  // 体の大きさのぶん、壁・底・水面から離した範囲
+  lim(L) {
+    const b = this.box, m = Math.min(L * .55, (Math.min(b.max.x - b.min.x, b.max.z - b.min.z)) * .45)
+    return { x0: b.min.x + m, x1: b.max.x - m, z0: b.min.z + m, z1: b.max.z - m, y0: b.min.y + L * .16, y1: SURF - L * .09 }
+  }
+  depthY(i, k) { const r = this.lim(this.size[i]); return r.y0 + (r.y1 - r.y0) * k }
+  // 水槽の縁に沿った大きな輪（プールの動物はプールの壁沿いをめぐる）
+  ring(a) {
+    const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, L = this.d.L
+    const rx = Math.max((b.max.x - b.min.x) / 2 - L * .9, .3), rz = Math.max((b.max.z - b.min.z) / 2 - L * .9, .3)
+    return [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]
+  }
+  nextGoal(i) {
+    const d = this.d, i3 = i * 3
+    this.ang[i] += this.dir * rnd(.5, 1) + (Math.random() < .08 ? Math.PI * this.dir : 0)
+    if (Math.random() < .05) this.dir = -this.dir
+    const r = this.ring(this.ang[i]), jitter = d.L * .6
+    this.goal[i3] = r[0] + rnd(-jitter, jitter); this.goal[i3 + 2] = r[1] + rnd(-jitter, jitter)
+    this.goal[i3 + 1] = this.depthY(i, d.mode === 2 ? rnd(.35, .95) : rnd(.15, .8))
+  }
+  // 上陸場へ（ペンギンは立つ、アザラシ・セイウチは寝そべる）
+  toLand(i, now = false) {
+    const sh = this.pool.shelf, i3 = i * 3, L = this.size[i], d = this.d
+    const x = rnd(sh.min[0] + L * .4, Math.max(sh.min[0] + L * .4, sh.max[0] - L * .4)), z = rnd(sh.min[1] + L * .4, Math.max(sh.min[1] + L * .4, sh.max[1] - L * .4))
+    const y = sh.top + (d.mode === 2 ? L * .5 : L * .11)
+    this.home[i3] = x; this.home[i3 + 1] = y; this.home[i3 + 2] = z
+    this.st[i] = HAUL; this.tm[i] = rnd(12, 40)
+    if (now) { this.p[i3] = x; this.p[i3 + 1] = y; this.p[i3 + 2] = z; this.st[i] = REST; this.th[i] = Math.random() * TAU; this.ps[i] = d.mode === 2 ? Math.PI / 2 : 0 }
+  }
+  attach(parts) {
+    const n = this.n
+    this.im = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.im.setUsage(T.DynamicDrawUsage)
+    this.swA = new T.InstancedBufferAttribute(this.sw, 3); this.swA.setUsage(T.DynamicDrawUsage)
+    for (const { g, mat, lines } of parts) {
+      const geo = new T.BufferGeometry()
+      for (const k in g.attributes) geo.setAttribute(k, g.attributes[k])
+      if (g.index) geo.setIndex(g.index)
+      const cnt = geo.attributes.position.count
+      if (!geo.attributes.aU) geo.setAttribute('aU', new T.BufferAttribute(new Float32Array(cnt), 1))
+      if (!geo.attributes.aF) geo.setAttribute('aF', new T.BufferAttribute(new Float32Array(cnt * 4), 4))
+      if (!lines && !geo.attributes.normal) geo.computeVertexNormals()
+      geo.setAttribute('aSw', this.swA)
+      let mesh
+      if (lines) {
+        // ひげ：線は1本ずつ動かせないので、個体ごとに写す
+        mesh = new T.Group(); mesh.userData.lines = []
+        for (let k = 0; k < n; k++) { const l = new T.LineSegments(g, mat); l.matrixAutoUpdate = false; l.frustumCulled = false; mesh.add(l); mesh.userData.lines.push(l) }
+      } else {
+        mesh = new T.InstancedMesh(geo, swimMat(mat, this.d, this.U), n)
+        mesh.instanceMatrix = this.im; mesh.frustumCulled = false; mesh.castShadow = false
+      }
+      this.root.add(mesh); this.meshes.push(mesh)
+    }
+    this.write()
+  }
+  // lite：遠くて小さく見えるときは、まばらに動かす（呼ぶ側が間引く）
+  step(dt, t) {
+    const d = this.d, n = this.n, P = this.p
+    this.spl?.step(dt)
+    for (let i = 0; i < n; i++) {
+      const i3 = i * 3, L = this.size[i], cr = this.cr[i], r = this.lim(L)
+      let px = P[i3], py = P[i3 + 1], pz = P[i3 + 2], st = this.st[i]
+      this.tm[i] -= dt; this.br[i] -= dt
+      let want = cr, gx = this.goal[i3] - px, gy = this.goal[i3 + 1] - py, gz = this.goal[i3 + 2] - pz
+      let A = 1, holdPitch = null
+      // ---- 陸の上（上陸場）：休む ----
+      if (st === REST) {
+        this.s[i] = 0; A = d.mode === 2 ? .04 : 0
+        if (d.mode === 2) { this.ps[i] += (Math.PI / 2 - this.ps[i]) * Math.min(1, dt * 3); if (Math.random() < dt * .25) this.th[i] += rnd(-.8, .8) }
+        else { this.ps[i] *= 1 - Math.min(1, dt * 2); this.rl[i] += ((i % 3 === 0 ? .9 : 0) - this.rl[i]) * Math.min(1, dt) }
+        if (this.tm[i] < 0) {
+          // 水へもどる：上陸場の水ぎわから飛び込む
+          const sh = this.pool.shelf, o = sh.out
+          this.th[i] = Math.atan2(-o[1], o[0]); this.ps[i] = -.5; this.rl[i] = 0
+          P[i3] = clamp(px + o[0] * L, r.x0, r.x1); P[i3 + 1] = SURF - L * .2; P[i3 + 2] = clamp(pz + o[1] * L, r.z0, r.z1)
+          this.st[i] = SWIM; this.s[i] = cr; this.nextGoal(i); this.tm[i] = rnd(6, 14)
+        }
+        this.A[i] = A; this.anim(i, dt, 0); continue
+      }
+      // ---- 上陸場へ向かう：水ぎわまで泳ぎ、陸へ上がる ----
+      if (st === HAUL) {
+        const sh = this.pool.shelf, hx = this.home[i3], hz = this.home[i3 + 2]
+        const ex = clamp(hx, r.x0, r.x1), ez = clamp(hz, r.z0, r.z1)
+        gx = ex - px; gy = SURF - L * .12 - py; gz = ez - pz
+        if (Math.hypot(gx, gz) < L * .7) {
+          // 陸へ上がる
+          P[i3] = hx; P[i3 + 1] = this.home[i3 + 1]; P[i3 + 2] = hz
+          this.th[i] = Math.atan2(sh.out[1], -sh.out[0]) + rnd(-.6, .6)
+          this.st[i] = REST; this.tm[i] = rnd(12, 40); this.anim(i, dt, 0); continue
+        }
+      }
+      // ---- 息つぎ（クジラ・イルカ）：水面へ上がり、背中を水面に出してから潜る ----
+      if (d.breath && st === SWIM && this.br[i] < 0) { st = this.st[i] = BREATHE; this.tm[i] = 9 }
+      if (st === BREATHE) {
+        const ty = SURF - L * .07
+        gy = ty - py
+        if (py > ty - L * .06) {
+          // 水面にいる間：背を丸めて、ゆっくり頭を下げる
+          if (this.vy[i] === 0) this.vy[i] = .001
+          this.vy[i] += dt
+          holdPitch = .18 - this.vy[i] * .35
+          // イルカ・シャチは、ときどき水面から跳ぶ
+          const ahead = this.room(px, pz, this.th[i], r)
+          const h = d.leap ? rnd(...d.leapH) : 0, sp = Math.max(this.s[i], cr * 1.5)
+          if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5); this.splash?.(px, pz, L * .5)
+            this.st[i] = LEAP; continue
+          }
+          if (this.vy[i] > 1.6) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, rnd(.2, .6)) }
+        }
+        if (this.tm[i] < 0) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])) }
+      }
+      // ---- ジャンプ：放物線を描いて水面の上へ ----
+      if (st === LEAP) {
+        this.vy[i] -= 9.8 * dt
+        const s = this.s[i], c = Math.cos(this.th[i])
+        px += c * s * dt; pz += -Math.sin(this.th[i]) * s * dt; py += this.vy[i] * dt
+        this.ps[i] = Math.atan2(this.vy[i], s) * .95
+        P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = py; P[i3 + 2] = clamp(pz, r.z0, r.z1)
+        if (this.vy[i] < 0 && py < SURF - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35); this.splash?.(px, pz, L) }
+        this.A[i] = .6; this.anim(i, dt, s); continue
+      }
+      // ---- 水面で立ち泳ぎ（アザラシ・セイウチ）・浮かぶ（ペンギン） ----
+      if (st === SWIM && this.tm[i] < 0) {
+        const k = Math.random()
+        if (d.bottle && k < d.bottle) { st = this.st[i] = BOTTLE; this.tm[i] = rnd(4, 10) }
+        else if (d.float && k < d.float) { st = this.st[i] = FLOAT; this.tm[i] = rnd(4, 12) }
+        else if (this.pool.shelf && (d.haul || d.stand) && k < (d.haul || d.stand) + (d.bottle || d.float || 0)) this.toLand(i)
+        else this.tm[i] = rnd(5, 12)
+        st = this.st[i]
+      }
+      if (st === BOTTLE) {
+        want = 0; gy = SURF - L * .4 - py; holdPitch = 1.35; A = .15
+        if (this.tm[i] < 0) { this.st[i] = SWIM; this.tm[i] = rnd(6, 14); holdPitch = null }
+      }
+      if (st === FLOAT) {
+        want = cr * .12; gy = SURF - L * .1 - py; holdPitch = 0; A = .3
+        if (this.tm[i] < 0) { this.st[i] = SWIM; this.tm[i] = rnd(5, 12) }
+      }
+      // ---- 泳ぐ：輪をめぐる行き先へ。壁の手前で向きを変える ----
+      if (st === SWIM && Math.hypot(gx, gz) < L * 1.5) this.nextGoal(i)
+      const gl = Math.hypot(gx, gy, gz) || 1
+      let Dx = gx / gl, Dy = gy / gl, Dz = gz / gl
+      // 仲間：近すぎれば離れる
+      for (let j = 0; j < n; j++) {
+        if (j === i || this.st[j] === REST) continue
+        const dx = P[j * 3] - px, dy = P[j * 3 + 1] - py, dz = P[j * 3 + 2] - pz, dd = Math.hypot(dx, dy, dz), R = (L + this.size[j]) * .55
+        if (dd < R && dd > 1e-4) { const k = (R - dd) / R / dd * 2; Dx -= dx * k; Dy -= dy * k * .5; Dz -= dz * k }
+      }
+      const th = this.th[i], fx = Math.cos(th), fz = -Math.sin(th)
+      const la = Math.max(this.s[i], cr * .5) * 1.4 + L * .6
+      const push = (v, a, b) => v < a ? (a - v) / la : v > b ? (b - v) / la : 0
+      const ux = push(px + fx * la, r.x0, r.x1), uz = push(pz + fz * la, r.z0, r.z1)
+      Dx += ux * 4; Dz += uz * 4
+      const urg = Math.hypot(ux, uz)
+      // 向き：頭の向きに進み、体ごと弧を描いて曲がる
+      const dl = Math.hypot(Dx, Dz)
+      let e = dl > 1e-4 ? wrap(Math.atan2(-Dz, Dx) - th) : 0
+      if (Math.abs(e) > 2.4) e = Math.abs(e) * this.dir
+      const s0 = this.s[i], wmax = s0 / (d.rmin * L) + d.piv
+      this.w[i] += (clamp(e * 2, -wmax, wmax) - this.w[i]) * Math.min(1, dt / (L > 2 ? .7 : .35))
+      this.th[i] = wrap(th + this.w[i] * dt)
+      if (holdPitch == null) {
+        const pt = clamp(Math.atan2(Dy, Math.max(dl, 1e-3)), -.6, .6)
+        this.ps[i] += (pt - this.ps[i]) * Math.min(1, dt * 1.5)
+      } else this.ps[i] += (holdPitch - this.ps[i]) * Math.min(1, dt * 2.5)
+      this.rl[i] += (-this.w[i] * .35 * clamp(s0 / cr, 0, 1.2) - this.rl[i]) * Math.min(1, dt * 2)
+      want *= 1 - .4 * Math.min(Math.abs(e) / Math.PI, 1); if (urg > .3) want *= .7
+      this.s[i] += (want - s0) * Math.min(1, dt * (want > s0 ? 1.2 : .8))
+      const s = this.s[i], cp = Math.cos(holdPitch != null ? 0 : this.ps[i])
+      px += Math.cos(this.th[i]) * cp * s * dt; pz += -Math.sin(this.th[i]) * cp * s * dt
+      py += (holdPitch != null ? clamp(gy, -1, 1) * Math.min(1, dt * 1.5) : Math.sin(this.ps[i]) * s * dt)
+      // ペンギン：水面近くでは、小さく跳ねながら進む（イルカ跳び）
+      if (d.porpoise && st === SWIM && py > r.y1 - L * .3 && s > cr * .8 && Math.random() < dt * d.porpoise) { this.vy[i] = Math.sqrt(2 * 9.8 * rnd(.15, .35)); this.st[i] = LEAP }
+      P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = clamp(py, r.y0, Math.max(r.y1, SURF - L * .04)); P[i3 + 2] = clamp(pz, r.z0, r.z1)
+      this.A[i] = A; this.anim(i, dt, s)
+    }
+    this.write()
+  }
+  // 前方の壁までの距離（ジャンプしてよいか）
+  room(px, pz, th, r) {
+    const fx = Math.cos(th), fz = -Math.sin(th)
+    const tx = fx > 1e-3 ? (r.x1 - px) / fx : fx < -1e-3 ? (r.x0 - px) / fx : 1e9
+    const tz = fz > 1e-3 ? (r.z1 - pz) / fz : fz < -1e-3 ? (r.z0 - pz) / fz : 1e9
+    return Math.min(tx, tz)
+  }
+  // 尾びれ・あし・翼の動き
+  anim(i, dt, s) {
+    const d = this.d, L = this.size[i], i3 = i * 3
+    const hz = Math.max(s / (d.stride * L), d.mode === 2 ? .6 : .25)
+    this.ph[i] = (this.ph[i] + TAU * hz * dt) % (TAU * 100)
+    this.sw[i3] = this.ph[i]
+    this.sw[i3 + 1] = clamp(this.w[i] / Math.max(s, this.cr[i] * .3) * L, -1.2, 1.2) * (this.st[i] === REST ? 0 : 1)
+    this.sw[i3 + 2] = this.A[i] * clamp(.35 + .65 * s / this.cr[i], .2, 1.3)
+  }
+  write() {
+    if (!this.im) return
+    const a = this.im.array, P = this.p, lines = this.meshes.find(m => m.userData?.lines)?.userData.lines
+    for (let i = 0; i < this.n; i++) {
+      this.e.set(this.rl[i], this.th[i], this.ps[i]); this.q.setFromEuler(this.e)
+      this.v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); const L = this.size[i]; this.sc.set(L, L, L)
+      this.mat.compose(this.v, this.q, this.sc); this.mat.toArray(a, i * 16)
+      if (lines) lines[i].matrix.copy(this.mat)
+    }
+    this.im.needsUpdate = true; this.swA.needsUpdate = true
+  }
+  show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v; if (this.spl) this.spl.pts.visible = v }
+  dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.material?.dispose?.() } this.meshes = []; this.spl?.dispose() }
+}
+
+/* ================= 着水のしぶき ================= */
+class Splash {
+  constructor(root, L) {
+    const N = this.N = 260
+    this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.k = 0; this.root = root
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage))
+    this.pts = new T.Points(g, new T.PointsMaterial({ color: 0xf4fbff, size: Math.min(.09, .02 + L * .012), transparent: true, opacity: .85, depthWrite: false }))
+    this.pts.frustumCulled = false; this.pts.renderOrder = 3; root.add(this.pts); this.live = 0
+  }
+  emit(x, z, L) {
+    const n = Math.min(this.N, Math.round(40 + L * 30))
+    for (let j = 0; j < n; j++) {
+      const i = this.k = (this.k + 1) % this.N, a = Math.random() * Math.PI * 2, r = Math.random() * L * .25, up = 1.5 + Math.random() * (1.5 + L * .5)
+      this.p[i * 3] = x + Math.cos(a) * r; this.p[i * 3 + 1] = SURF + .02; this.p[i * 3 + 2] = z + Math.sin(a) * r
+      const out = .6 + Math.random() * (.8 + L * .2)
+      this.v[i * 3] = Math.cos(a) * out; this.v[i * 3 + 1] = up; this.v[i * 3 + 2] = Math.sin(a) * out; this.life[i] = 1.6
+    }
+    this.live = 1.8
+  }
+  step(dt) {
+    if (this.live <= 0) return
+    this.live -= dt
+    for (let i = 0; i < this.N; i++) {
+      if (this.life[i] <= 0) continue
+      this.life[i] -= dt; this.v[i * 3 + 1] -= 9.8 * dt
+      this.p[i * 3] += this.v[i * 3] * dt; this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt; this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt
+      if (this.p[i * 3 + 1] < SURF || this.life[i] <= 0) { this.life[i] = 0; this.p[i * 3 + 1] = -999 }
+    }
+    this.pts.geometry.attributes.position.needsUpdate = true
+  }
+  dispose() { this.root.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose() }
+}
+
+/* ================= プールの生き物（プールごとに選べる） ================= */
+export const POOL_THEMES = {
+  orca: { name: 'シャチ', a: { orca: 3 } },
+  dolphin: { name: 'バンドウイルカ', a: { dolphin: 6 } },
+  beluga: { name: 'シロイルカ（ベルーガ）', a: { beluga: 4 } },
+  whales: { name: 'シロイルカとバンドウイルカ', a: { beluga: 3, dolphin: 5 } },
+  seal: { name: 'ゴマフアザラシ', a: { seal: 5 } },
+  walrus: { name: 'セイウチ', a: { walrus: 2 } },
+  penguin: { name: 'フンボルトペンギン', a: { penguin: 14 } },
+  none: { name: '生き物を入れない', a: {} }
+}
+// おまかせ：プールの種類から
+export const poolAuto = o => ['seal', 'dolphin', 'seal', 'seal', 'whales'][o.profile] || 'seal'
+export const poolThemeOf = o => POOL_THEMES[o.fish] ? o.fish : poolAuto(o)
+// その大きさのプールで無理なく暮らせる数
+export function poolPlan(o) {
+  const { box } = poolGeom(o), w = box.max.x - box.min.x, dd = box.max.z - box.min.z, dep = box.max.y - box.min.y, out = []
+  for (const [k, n0] of Object.entries(POOL_THEMES[poolThemeOf(o)].a)) {
+    const a = ANIMALS[k]
+    if (Math.min(w, dd) < a.L * 1.6 || Math.max(w, dd) < a.L * 3 || dep < a.L * (a.mode === 2 ? .3 : .45)) continue
+    const n = Math.max(1, Math.min(n0, Math.floor(w * dd / (a.L * a.L * (a.mode === 2 ? 1.5 : 4)))))
+    out.push([k, n])
+  }
+  return out
+}

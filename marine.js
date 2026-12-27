@@ -238,9 +238,12 @@ function poolShell(s,o){
    box((i-3)*(W-.96)/7,y,-D*.5+len*.46,sz*1.1,sz*.68,sz,[0x8d8776,0x928878,0xb2a494][i%3],'stone','ball')
   }
  }
- s.graphic(water(s,o,o.w,o.d),o.x+o.w/2,.074,o.z+o.d/2,o.w-.43,o.d-.43,0,s.core,-half)
+ // 水槽の水を描く仕組み（fish/water.js）があるときは、プールの水もそちらが描く
+ if(!s.waterTanks)s.graphic(water(s,o,o.w,o.d),o.x+o.w/2,.074,o.z+o.d/2,o.w-.43,o.d-.43,0,s.core,-half)
  const code=H.serial(s.model,o)
- const title=markings(code+'   '+H.profiles[o.profile][5],W+' m  ×  '+D+' m      水深 '+h+' m')
+ // 生き物がいるプールは、その名前を札に出す
+ const life=globalThis.shiosaiFish?.poolName?.(o)
+ const title=markings(code+'   '+(life||H.profiles[o.profile][5]),W+' m  ×  '+D+' m      水深 '+h+' m')
  for(let k of [-1,1]){
   box(0,.718,k*(D/2-.296),1.37,.386,.044,0x183140,'steel')
   sign(title,0,.718,k*(D/2-.263),1.34,.35,k>0?0:PI)

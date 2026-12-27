@@ -413,3 +413,71 @@ export function makeTank(o, theme) {
     }
   }
 }
+
+/* ---------- プール：澄んだ水・タイルの壁と底・水面 ----------
+   壁と底にも水の色と光の網目をのせる。屋外のプールは日の光の色 */
+const POOL_WATER = { abs: [.3, .055, .04], scat: '#06405c', top: '#2aa8c9' }
+let TILE = null
+function tileTex() {
+  if (TILE) return TILE
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#5f98a8'; g.fillRect(0, 0, 256, 256)
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const k = (Math.random() - .5) * 18
+    g.fillStyle = `rgb(${92 + k},${150 + k},${168 + k * .6})`; g.fillRect(x * 32 + 1.5, y * 32 + 1.5, 29, 29)
+  }
+  g.fillStyle = 'rgba(196,214,218,.85)'
+  for (let i = 0; i <= 8; i++) { g.fillRect(i * 32 - 1.5, 0, 3, 256); g.fillRect(0, i * 32 - 1.5, 256, 3) }
+  TILE = new T.CanvasTexture(c); TILE.colorSpace = T.SRGBColorSpace; TILE.wrapS = TILE.wrapT = T.RepeatWrapping; TILE.anisotropy = 8
+  return TILE
+}
+export function makePool(o, outdoor = false) {
+  const h = o.depth
+  // 水の入っている範囲：プールの内壁の内側、底から水面まで
+  const wbox = { min: new T.Vector3(o.x + .25, -h + .02, o.z + .25), max: new T.Vector3(o.x + o.w - .25, .074, o.z + o.d - .25) }
+  const U = tankUniforms(o, wbox)
+  U.uAbs.value.set(...POOL_WATER.abs); U.uScat.value.set(POOL_WATER.scat); U.uScatTop.value.set(POOL_WATER.top)
+  U.uLampCol.value.set(outdoor ? '#fff3dc' : '#e8f6ff')
+  U.uCaus.value = outdoor ? 1.5 : 1.05; U.uCausS.value = .9; U.uShaftS.value = .9; U.uVolI.value = outdoor ? .3 : .22
+  if (outdoor) U.uLDir.value.set(-.35, -1, .3).normalize()
+  const grp = new T.Group(); grp.name = 'pool-water'
+  const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
+  const boxGeo = new T.BoxGeometry(size.x, size.y, size.z)
+  const [absorb, scatter] = volumeMaterials(U)
+  const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
+  v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
+  const surf = new T.Mesh(new T.PlaneGeometry(size.x, size.z, 1, 1), surfaceMaterial(U))
+  surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
+  // タイル張りの底と内壁（1枚 .5 m）
+  const geos = []
+  const tile = (w, ht, x, y, z, ry, rx = 0) => {
+    const g = new T.PlaneGeometry(w, ht); const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 4, uv.getY(i) * ht / 4)
+    g.rotateX(rx); g.rotateY(ry); g.translate(x, y, z); geos.push(g)
+  }
+  const e = .002, yc = (wbox.min.y + wbox.max.y + .1) / 2, hh = size.y + .1
+  tile(size.x, size.z, mid.x, wbox.min.y - .015, mid.z, 0, -Math.PI / 2)
+  tile(size.x, hh, mid.x, yc, wbox.min.z + e, 0); tile(size.x, hh, mid.x, yc, wbox.max.z - e, Math.PI)
+  tile(size.z, hh, wbox.min.x + e, yc, mid.z, Math.PI / 2); tile(size.z, hh, wbox.max.x - e, yc, mid.z, -Math.PI / 2)
+  const shellGeo = mergeGeos(geos)
+  const shell = new T.Mesh(shellGeo, waterPatch(new T.MeshStandardMaterial({ map: tileTex(), roughness: .35, metalness: 0 }), U))
+  shell.receiveShadow = true
+  grp.add(v1, v2, surf, shell)
+  return {
+    group: grp, U, wbox,
+    dispose() { boxGeo.dispose(); surf.geometry.dispose(); shellGeo.dispose(); grp.removeFromParent() }
+  }
+}
+function mergeGeos(list) {
+  const P = [], N = [], UV = [], I = []
+  for (const g of list) {
+    const b = P.length / 3, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+    for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); UV.push(uv.getX(i), uv.getY(i)) }
+    for (const k of g.index.array) I.push(b + k)
+    g.dispose()
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I)
+  return g
+}

@@ -202,7 +202,32 @@ function campus(){
  corridor(-3,-46,6,10,5,[])                                 // 中央の館（川と湖の部屋）→ 大回遊ホール
  corridor(34,-74,4,4,5,[['v',34,-74,4],['v',38,-74,4]])     // 大回遊ホール → 大水槽ホール
  corridor(104,-44,4,21,5,[['h',104,-44,4],['h',104,-23,4],['v',104,-40,2],['v',104,-31,2]]) // 大水槽ホール → 機械室の前 → スタジアム
- m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun'}
+ // 屋外デッキ：屋内のプールと壁1枚へだてて、屋根のないプールを並べる
+ const deck=(x,z,w,d,door,exit)=>{
+  L.rect(m,x,z,w,d,'sand')
+  L.partition(m,'h',x,z,w,'wall');L.partition(m,'h',door,z,4,'door')
+  L.partition(m,'h',exit,z+d,4,'door')
+ }
+ const basin=(n,x,z,o)=>put({...pool(n,x,z),...o})
+ // 海獣ケア館の南：ペンギンの岩場とアザラシのプール
+ deck(-96,18,46,14,-75,-75)
+ basin(2,-94,20,{w:14,d:9,depth:2.5,shelf:40,fish:'penguin'})
+ basin(2,-68,20,{w:12,d:9,depth:3,shelf:30,fish:'seal'})
+ for(const x of [-79,-70])add('bench',x,29)
+ for(const [x,z] of [[-95,30],[-52,30],[-52,19]])add('tree',x,z)
+ // 海獣スタジアムの南：シロイルカとイルカの屋外プール
+ deck(52,24,56,13,78,78)
+ basin(1,55,26,{w:18,d:8,depth:5,shelf:0,fish:'beluga'})
+ basin(1,86,26,{w:18,d:8,depth:4,shelf:0,fish:'dolphin'})
+ for(const x of [75,83])add('bench',x,34)
+ for(const [x,z] of [[53,35],[106,35],[106,25]])add('tree',x,z)
+ // 屋内のプールの生き物
+ for(const o of m.items)if(o.kind==='pool'&&!o.fish){
+  const at=k=>Math.abs(o.x-k[0])<1&&Math.abs(o.z-k[1])<1
+  if(at([-93,-7]))o.fish='seal';else if(at([-69,-7]))o.fish='walrus';else if(at([-93,7]))o.fish='penguin';else if(at([-63,7]))o.fish='seal'
+  else if(at([64,-11]))o.fish='dolphin';else if(at([52,-10]))o.fish='seal';else if(at([100,-10]))o.fish='penguin';else if(at([-24,-93]))o.fish='orca'
+ }
+ m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open'}
  m.name='しおさい水族館'
  return m
 }

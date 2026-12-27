@@ -82,7 +82,13 @@ function dimension(o,k,n,min,max,unit='m',step=1){
 function tankPanel(o){
  let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
  return choices+dimension(o,'w','幅',1,80)+dimension(o,'d','奥行き',1,80)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
- <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.themes].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
+ <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
+}
+// プールの生き物を選ぶ
+function poolLife(o){
+ let f=globalThis.shiosaiFish
+ if(!f||!o.id)return ''
+ return `<div class="label">プールの生き物</div><div class="grid">${[['auto','おまかせ'],...f.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(f.autoName(o))+'</small>':n,'',(k==='auto'?f.isAuto(o):!f.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(f.describe(o)))
 }
 function inspector(){
  let h=''
@@ -108,7 +114,7 @@ function inspector(){
   h=head('消去','erase')+info('水槽や設備をクリックして撤去します。壁は床との境界を選択し、床は中央から範囲をドラッグします。外壁は床の形に沿って再生成されます。')+button('done','完了','check','primary')
  }else if(item()){
   let o=item()
-  h=head(titleWidth(o),o.kind)+(o.kind==='tank'?tankPanel(o):o.kind==='pool'?W.poolTools(o,dimension):info(`幅 ${o.w} m　奥行き ${o.d} m`))
+  h=head(titleWidth(o),o.kind)+(o.kind==='tank'?tankPanel(o):o.kind==='pool'?W.poolTools(o,dimension)+poolLife(o):info(`幅 ${o.w} m　奥行き ${o.d} m`))
   if(L.isWater(o))h+=W.linkSummary(m,scene.net.links.get(o.id))+info(check.goals.get(o.id)?'通路から観覧できます':'観覧できる通路がありません')
   if(o.kind==='stand')h+=button('sit','観客席から眺める','stand','inlineBtn primary')
   h+=row(button('move','移動','move'),button('turn','回転','rotation'))+row(button('copy','複製','copy'),button('delete','撤去','erase','danger'))
@@ -684,7 +690,7 @@ function interact(x,y){
 function peek(o){
  const b=$('#peek');if(!o){b.hidden=true;return}
  const f=globalThis.shiosaiFish,isTank=o.kind==='tank'
- b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">3D水槽ページで近くから見る ↗</a></p>`:info(`幅 ${o.w} m　奥行き ${o.d} m`))
+ b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">3D水槽ページで近くから見る ↗</a></p>`:f?info(esc(f.describe(o)))+info(`幅 ${o.w} m　奥行き ${o.d} m　水深 ${o.depth} m`):info(`幅 ${o.w} m　奥行き ${o.d} m`))
  b.hidden=false
 }
 function radar(){
