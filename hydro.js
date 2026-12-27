@@ -238,11 +238,20 @@ function campus(){
  m.name='しおさい水族館'
  return m
 }
+// どの設計も、水槽は壁に付ける（卓上水槽を除く）
 export function design(kind){
+ const m=build(kind);if(!m||!m.items)return m
+ L.backWalls(m)
+ // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン
+ let i=0
+ for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
+ return m
+}
+function build(kind){
  if(kind==='world')return campus()
- if(!['arena','abyss','rescue','atrium'].includes(kind))return L.blueprint(kind)
+ if(!['arena','abyss','rescue','atrium','bluewhale'].includes(kind))return L.blueprint(kind)
  const m=L.blueprint('land'),put=o=>L.part(m,o)
- m.wing=kind;m.ceiling=kind==='rescue'?10:kind==='abyss'?18:14
+ m.wing=kind;m.ceiling=kind==='rescue'?10:kind==='abyss'?18:kind==='bluewhale'?16:14
  const add=(k,x,z,o={})=>put(L.newItem(k,x,z,o))
  const tiles=(...p)=>L.rect(m,...p)
  const fixture=(type,list)=>list.forEach(([x,z])=>add(type,x,z))
@@ -254,6 +263,20 @@ export function design(kind){
  const equipment=(w,z,side)=>{
   L.partition(m,'h',-w,z,w*2,'wall')
   for(let x of [-side-1,side-1])L.partition(m,'h',x,z,2,'door')
+ }
+ if(kind==='bluewhale'){
+  // シロナガスクジラ館：長さ 200 m・水深 20 m の大プール。南の岸から階段で地下の観覧室へ下りると、
+  // 長さ 120 m の窓からクジラを水中で見上げられる
+  tiles(-110,-46,220,78);entry(32,8)
+  const a=filter(3,98,24)
+  basin(4,-100,-42,a,{w:200,d:42,depth:20,shelf:0,fish:'bluewhale',tone:1})
+  m.galleries=[{x:-60,z:0,w:120,d:7,depth:8,stair:{side:'e',len:12},win:'n'}]
+  fixture('bench',[[-40,12],[-20,12],[0,12],[20,12],[40,12]])
+  fixture('sign',[[66,2]])
+  fixture('tree',[[-104,26],[-90,26],[86,26]])
+  m.moods={[L.key(0,20)]:'dark'}
+  m.spawn=[0,28]
+  return m
  }
  if(kind==='atrium'){
   tiles(-32,-25,64,50);entry(25,6);return m

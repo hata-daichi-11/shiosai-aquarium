@@ -1,3 +1,5 @@
+import { makeBubbles } from './bubbles.js'
+import { makeGalleries } from './gallery.js'
 // しおさい水族館の館内の水槽に、実物スキャンの魚を泳がせる
 // 館内の 3D 表示（build.js の Museum）に後から組み込む。館内のファイルは、2か所の小さな変更のほかはそのまま
 import * as World from './world.js'
@@ -458,20 +460,25 @@ class School {
 }
 
 /* ============ 館内への組み込み ============ */
-function tankKey(o) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o)].join(',') }
+function tankKey(o, m) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o), o.air || 0, o.air && m ? L.wallSide(m, o) : ''].join(',') }
 function sync(s, m) {
   if (s.renderer?.soft) return
   if (!s.fish) { s.fish = new Map(); s.fishRoot = new T.Group(); s.fishRoot.name = 'fish'; s.scene.add(s.fishRoot) }
+  // 地下の観覧室
+  const gk = JSON.stringify(m.galleries || [])
+  if (s.galleryKey !== gk) { s.gallery?.dispose(); s.gallery = makeGalleries(m); if (s.gallery) s.fishRoot.add(s.gallery.group); s.galleryKey = gk }
   const seen = new Set()
   for (const o of m.items) {
     if (o.kind === 'pool') { seen.add(o.id); syncPool(s, o); continue }
     if (o.kind !== 'tank') continue
     seen.add(o.id)
-    const key = tankKey(o), old = s.fish.get(o.id)
+    const key = tankKey(o, m), old = s.fish.get(o.id)
     if (old && old.key === key) continue
     if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
     const theme = themeOf(o), tank = makeTank(o, theme), box = waterBox(o)
     s.fishRoot.add(tank.group)
+    // 泡の装置（壁の側に置く。壁がなければ奥の辺）
+    if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     s.fish.set(o.id, { key, box, tank, schools: plan(o).map(([k, n]) => new School(k, n, box, s.fishRoot, tank.U)) })
   }
   // アクリルトンネルの水槽

@@ -341,3 +341,11 @@ input[type=range],input[type=checkbox]{accent-color:var(--tint)}
  .touch.walking #jump{right:calc(max(var(--edge),env(safe-area-inset-right)) + 4px)}
  #viewOps,#north{bottom:max(24px,calc(env(safe-area-inset-bottom) + 6px))}
 }
+
+/* 寸法の入力欄 */
+.dimension{grid-template-columns:1fr 84px 22px auto;gap:6px}
+.dimension small{font-size:11px;color:var(--label3,#8aa);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.dimension b{font-weight:500;color:var(--label2,#bcd);font-size:14px}
+.dimIn{width:84px;height:34px;box-sizing:border-box;border:0;border-radius:9px;background:var(--fill,#ffffff1a);color:inherit;font:inherit;font-size:16px;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.dimIn::-webkit-outer-spin-button,.dimIn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.dimIn:focus{outline:2px solid var(--tint,#0a84ff);outline-offset:0}

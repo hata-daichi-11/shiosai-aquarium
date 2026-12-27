@@ -83,8 +83,51 @@ function setRoomHeight(m,x,z,h){
  for(let [a,b] of q){const k=key(a,b);delete m.heights[k];if(h!==m.ceiling&&(k===k0||(((a%5)+5)%5===0&&((b%5)+5)%5===0)))m.heights[k]=h}
  return q.map(([a,b])=>key(a,b))
 }
+// 卓上水槽：高さ 1.3 m 以下で、床の広さ 2 m² まで。これだけは部屋のまん中に置ける
+const isTabletop=o=>o?.kind==='tank'&&o.h<=1.3&&o.w*o.d<=2
+// 水槽の1辺がまるごと壁（間仕切り壁か、建物の外壁）に付いているか
+function againstWall(m,o){
+ const rows=[],cols=[]
+ for(let z=o.z;z<o.z+o.d;z++)rows.push(z)
+ for(let x=o.x;x<o.x+o.w;x++)cols.push(x)
+ return rows.every(z=>getEdge(m,'v',o.x,z)||!at(m,o.x-1,z))||rows.every(z=>getEdge(m,'v',o.x+o.w,z)||!at(m,o.x+o.w,z))
+  ||cols.every(x=>getEdge(m,'h',x,o.z)||!at(m,x,o.z-1))||cols.every(x=>getEdge(m,'h',x,o.z+o.d)||!at(m,x,o.z+o.d))
+}
+// 壁に付いていない水槽の後ろに壁を立てる。いちばん近くの外壁・間仕切りの側を「裏」にする
+// （水槽と壁のあいだのすき間は、客の入れない作業用の通路になる）
+function backWalls(m){
+ for(const o of m.items){
+  if(o.kind!=='tank'||isTabletop(o)||againstWall(m,o))continue
+  const gap=(dx,dz,cells)=>Math.min(...cells.map(([x,z])=>{let k=0;while(k<30&&at(m,x+dx*(k+1),z+dz*(k+1))&&!(dx?getEdge(m,'v',dx>0?x+k+1:x-k,z):getEdge(m,'h',x,dz>0?z+k+1:z-k)))k++;return k}))
+  const rows=[],cols=[]
+  for(let z=o.z;z<o.z+o.d;z++)rows.push(z)
+  for(let x=o.x;x<o.x+o.w;x++)cols.push(x)
+  const opts=[
+   [gap(-1,0,rows.map(z=>[o.x,z])),()=>partition(m,'v',o.x,o.z,o.d)],
+   [gap(1,0,rows.map(z=>[o.x+o.w-1,z])),()=>partition(m,'v',o.x+o.w,o.z,o.d)],
+   [gap(0,-1,cols.map(x=>[x,o.z])),()=>partition(m,'h',o.x,o.z,o.w)],
+   [gap(0,1,cols.map(x=>[x,o.z+o.d-1])),()=>partition(m,'h',o.x,o.z+o.d,o.w)]
+  ]
+  // 長い辺を優先（観覧面が短い辺にならないように）
+  const long=o.w>=o.d?[2,3]:[0,1],cand=long.map(i=>opts[i]).sort((a,b)=>a[0]-b[0])
+  cand[0][1]()
+ }
+ return m
+}
+// 水槽が付いている壁の側（'n' 's' 'w' 'e'）。なければ null
+function wallSide(m,o){
+ const rows=[],cols=[]
+ for(let z=o.z;z<o.z+o.d;z++)rows.push(z)
+ for(let x=o.x;x<o.x+o.w;x++)cols.push(x)
+ if(cols.every(x=>getEdge(m,'h',x,o.z)||!at(m,x,o.z-1)))return 'n'
+ if(cols.every(x=>getEdge(m,'h',x,o.z+o.d)||!at(m,x,o.z+o.d)))return 's'
+ if(rows.every(z=>getEdge(m,'v',o.x,z)||!at(m,o.x-1,z)))return 'w'
+ if(rows.every(z=>getEdge(m,'v',o.x+o.w,z)||!at(m,o.x+o.w,z)))return 'e'
+ return null
+}
 function verify(m,o){
  if(!o||o.w<1||o.d<1)return '寸法を確認してください'
+ if(o.kind==='tank'&&!isTabletop(o)&&!againstWall(m,o))return '水槽は壁に付けて置きます（部屋のまん中に置けるのは卓上水槽だけです）'
  if(o.h>ceilFor(m,o)-.29)return '建物の設定で天井を高くしてください'
  for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++){
   if(!at(m,x,z))return '床のある場所に置けます'
@@ -338,15 +381,16 @@ function validateProject(m){
  if(Object.entries(m.walls).some(([k,v])=>!/^[hv],-?\d+,-?\d+$/.test(k)||k.slice(2).split(',').some(i=>Math.abs(i)>LIM)||!['wall','door','oak'].includes(v)))return false
  if(m.heights!=null&&(m.heights.constructor!==Object||Object.entries(m.heights).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!Number.isInteger(v)||v<3||v>24)))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=8&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
- if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=80)))return false
+ if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
+ if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
- if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=80&&o.d>=1&&o.d<=80&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<Math.max(m.ceiling,...Object.values(m.heights||{}))))return false
+ if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=210&&o.d>=1&&o.d<=210&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<Math.max(m.ceiling,...Object.values(m.heights||{}))))return false
  return m.items.every(o=>{
   if(o.kind==='plant'&&(![0,1,2,3].includes(o.level)||![0,1,2,3].includes(o.rot)||![0,50,75,100,120].includes(o.speed)||!Number.isFinite(o.dirt)||o.dirt<0||o.dirt>100))return false
-  if(o.kind==='pool'&&(!Number.isFinite(o.depth)||o.depth<1||o.depth>18||!Number.isFinite(o.shelf)||o.shelf<0||o.shelf>40||o.w<4||o.d<4||![0,1,2,3,4].includes(o.profile)))return false
+  if(o.kind==='pool'&&(!Number.isFinite(o.depth)||o.depth<1||o.depth>30||!Number.isFinite(o.shelf)||o.shelf<0||o.shelf>40||o.w<4||o.d<4||![0,1,2,3,4].includes(o.profile)))return false
   if(o.filter!=null&&(!Number.isInteger(o.filter)||!m.items.some(p=>p.id===o.filter&&p.kind==='plant')))return false
   if(o.via!=null&&(!Array.isArray(o.via)||o.via.length!==2||!o.via.every(n=>Number.isInteger(n)&&Math.abs(n)<=LIM)))return false
   if(o.cycle!=null&&![1,2,4].includes(o.cycle))return false
@@ -356,4 +400,4 @@ function validateProject(m){
  })
 }
 
-export {levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

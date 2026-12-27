@@ -12,7 +12,7 @@ const label=t=>'<div class="label">'+t+'</div>'
 const legend='<div class="key"><b class="out"></b>取水管　<b></b>戻り管　<b class="off"></b>停止</div>'
 export function poolTools(o,dimension){
  return (!o.id?grid(profiles.map(([n,w,d,depth],i)=>button('pool:'+i,n+'<small>'+w+' × '+d+' m</small>','',i===o.profile?'on':''))):'')+
- dimension(o,'w','幅',4,56)+dimension(o,'d','奥行き',4,56)+dimension(o,'depth','水深',1,18,'m',.5)+dimension(o,'shelf','上陸場',0,40,'%',5)+
+ dimension(o,'w','幅',4,200)+dimension(o,'d','奥行き',4,200)+dimension(o,'depth','水深',1,30,'m',.5)+dimension(o,'shelf','上陸場',0,40,'%',5)+
  metrics(metric('概算水量',fmt(H.volume(o)),'m³'),metric('水面積',dec(o.w*o.d*(1-o.shelf/100)),'m²'))+
  hint(o.shelf?'上陸場は回転で向きを変えられます。':'水深は床の下へ広がります。')
 }

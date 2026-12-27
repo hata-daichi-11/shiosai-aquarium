@@ -112,13 +112,13 @@ function dial(node){
 function steelworks(s,o){
  const {W,D,box,sign}=project(s,o),h=o.h,n=[1,2,3,4][o.level]
  let r=Math.min(.93,(W-.45)/n*.42,D*.227),height=h-.51
- const steel=0xb5d2dc,body=[0x377487,0x2b7189,0x287d8a,0x1c5a74][o.level]
+ const steel=0xb5d2dc,body=[0x5a666c,0x4f6656,0x56625a,0x3e4a50][o.level]
  const tube=(x,y,z,L,diam,col,dir)=>box(x,y,z,diam,L,diam,col,'steel','cyl',dir==='z'?half:0,dir==='x'?half:0)
  const node=s.net.nodes.get(o.id),meter=dial(node)
  box(0,.084,0,W-.085,.165,D-.07,0x354854,'steel')
  box(0,.18,0,W-.16,.04,D-.18,0xa8b6bc,'steel')
  for(let a of [-1,1]){
-  let col=a>0?0xff9352:0x02dacf,z=D*.5-(a>0?.25:.54)
+  let col=a>0?0x8d969b:0xa9b2b6,z=D*.5-(a>0?.25:.54)
   tube(0,.48,z,W-.43,.155,col,'x')
   tube(W*.43*a,.33,z,.66,.155,col,'y')
   for(let j=-1;j<=1;j++)tube(j*W*.31,.48,z,.055,.215,steel,'x')
@@ -134,9 +134,9 @@ function steelworks(s,o){
   tube(x,height+.43,z,.19,.31,steel,'y')
   tube(x,height+.52,z,.55,.102,0x2d4051,'x')
   let side=x===0?1:Math.sign(x)
-  tube(x-.19*side,.98,z+r+.14,r*.68,.12,0xff9352,'z')
-  tube(x-.19*side,.72,z+r+.39,.57,.12,0xff9352,'y')
-  tube(x-.19*side,.48,(z+r+.39+D*.5-.25)*.5,Math.max(.13,Math.abs(D*.5-.25-z-r-.39)),.133,0xff9352,'z')
+  tube(x-.19*side,.98,z+r+.14,r*.68,.12,0x8d969b,'z')
+  tube(x-.19*side,.72,z+r+.39,.57,.12,0x8d969b,'y')
+  tube(x-.19*side,.48,(z+r+.39+D*.5-.25)*.5,Math.max(.13,Math.abs(D*.5-.25-z-r-.39)),.133,0x8d969b,'z')
   for(let y of [.58,.87])tube(x-.19*side,y,z+r+.39,.069,.158,steel,'y')
   box(x-.19*side,.98,z+r+.39,.15,.15,.15,steel,'steel','ball')
   let yy=.57*height+.39
@@ -149,7 +149,7 @@ function steelworks(s,o){
    let ang=(k-3)*.46
    box(x+Math.sin(ang)*(r+.023),height*.54+.31,z+Math.cos(ang)*(r+.023),.054,.047,.054,0xd6e9ed,'steel','ball')
   }
-  box(x-.19*side,1.03,z+r+.48,.32,.32,.32,0xd94936,'steel','loop')
+  box(x-.19*side,1.03,z+r+.48,.32,.32,.32,0x8a3a32,'steel','loop')
   box(x-.19*side,1.03,z+r+.48,.26,.04,.035,0xc5413d,'steel')
   box(x-.19*side,1.03,z+r+.48,.04,.26,.035,0xc5413d,'steel')
   tube(x-.19*side,1.03,z+r+.449,.155,.074,steel,'z')

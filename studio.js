@@ -9,7 +9,8 @@ import * as World from './fish/world.js'
 
 const viewport=$('#viewport'),box=$('#inspector'),app=$('#app'),mini=$('#mini'),modal=$('#modal')
 const slot='shiosai.studio.layout.1',clone=structuredClone
-let lookFlip=false;try{lookFlip=!!localStorage.getItem('shiosai.lookFlip')}catch{}
+// 視点の向き：上下と左右をそれぞれ反転できる（この端末に保存）
+let lookFlip=false,lookFlipX=false;try{lookFlip=!!localStorage.getItem('shiosai.lookFlip');lookFlipX=!!localStorage.getItem('shiosai.lookFlipX')}catch{}
 let serviceId=null,approachId=null,linkStep='',running=false,lastHour=0,seePipes=false,lastDeck=null,lastFrame=0
 let m=H.design('world'),scene,check,dirty=true,when=0,noticeTimer,undo=[],redo=[],keys={},pristine=true
 let roomCell=null,swimHint=false
@@ -18,7 +19,7 @@ let focusId=null,tool='select',panel='',floor='stone',wall='wall',planned=L.newI
 const touchUI=matchMedia('(pointer:coarse)').matches
 let glide=null,stickId=null,stickAt=null,sprint=false,pinchTurn=0,pinchFree=false
 let walking=false,player=null,showRoute=false,drag=null,pinch=null,points=new Map(),cursor=null,shifted=0,joystick=[0,0],mapTransform=null,strafe=0,touch=false,autopilot=[],putAt=null
-const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10]]
+const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10],['超巨大水槽',200,30,20]]
 const surfaces=[['stone','白御影石','#ccd4dc'],['sand','砂岩','#e2dbc4'],['slate','青灰石','#657c91']]
 const tint=['#43cddd','#44daba','#78b5f9','#c9e4e7']
 const byId=id=>m.items.find(o=>o.id===id)
@@ -30,9 +31,9 @@ const info=s=>`<p>${s}</p>`
 const head=(name,i,action='cancel')=>`<div class="head"><h2>${icon(i)}${name}</h2>${ib(action,'x','閉じる')}</div>`
 const row=(...list)=>`<div class="row">${list.join('')}</div>`
 function note(msg,warn=false){clearTimeout(noticeTimer);let n=$('#notice');n.textContent=msg;n.classList.toggle('warn',warn);noticeTimer=setTimeout(()=>n.textContent='',2700)}
-try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus3'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
+try{let d=JSON.parse(localStorage.getItem(slot));if(L.validateProject(d)){if(localStorage.getItem(slot+'.campus4'))m=d;else localStorage.setItem(slot+'.backup',JSON.stringify(d))}}catch{}
 // 廊下でつないだ全館を一度だけ開く。それまでの設計は「直前の設計を開く」で戻せる
-try{localStorage.setItem(slot+'.campus3','1')}catch{}
+try{localStorage.setItem(slot+'.campus4','1')}catch{}
 function save(){
  try{localStorage.setItem(slot,JSON.stringify(m));pristine=true}
  catch{pristine=false;note('自動保存できません。メニューから設計図を書き出せます',true)}
@@ -77,12 +78,15 @@ function revise(which){
 function titleWidth(o){
  return o.id?H.name(m,o):L.itemNames[o.kind]
 }
+// 寸法は数字を打ち込んで決める（入力を終えると反映。範囲外は近い値にそろえる）
 function dimension(o,k,n,min,max,unit='m',step=1){
- return `<div class="dimension"><span>${n}</span>${ib('delta:'+k+':-'+step,'minus',n+'を減らす','',o[k]<=min)}<b>${o[k]} ${unit}</b>${ib('delta:'+k+':'+step,'plus',n+'を増やす','',o[k]>=max-.01)}</div>`
+ const mx=Math.round(max*10)/10
+ return `<label class="dimension"><span>${n}</span><input class="dimIn" type="number" inputmode="decimal" enterkeyhint="done" data-dim="${k}" data-min="${min}" data-max="${mx}" data-step="${step}" min="${min}" max="${mx}" step="${step}" value="${o[k]}" aria-label="${n}（${min}〜${mx} ${unit}）"><b>${unit}</b><small>${min}〜${mx}</small></label>`
 }
 function tankPanel(o){
  let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
- return choices+dimension(o,'w','幅',1,80)+dimension(o,'d','奥行き',1,80)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
+ return choices+dimension(o,'w','幅',1,200)+dimension(o,'d','奥行き',1,200)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
+ <div class="label">泡の装置</div><div class="grid">${[['0','なし'],['1','エアストーン'],['2','バブルカーテン']].map(([k,n])=>button('air:'+k,n,'',String(o.air||0)===k?'on':'')).join('')}</div>
  <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">この展示を3D水槽ページで近くから見る ↗</a></p>`:'')
 }
 // プールの生き物を選ぶ
@@ -118,7 +122,7 @@ function inspector(){
   h=head(titleWidth(o),o.kind)+(o.kind==='tank'?tankPanel(o):o.kind==='pool'?W.poolTools(o,dimension)+poolLife(o):info(`幅 ${o.w} m　奥行き ${o.d} m`))
   if(L.isWater(o))h+=W.linkSummary(m,scene.net.links.get(o.id))+info(check.goals.get(o.id)?'通路から観覧できます':'観覧できる通路がありません')
   if(o.kind==='stand')h+=button('sit','観客席から眺める','stand','inlineBtn primary')
-  h+=row(button('move','移動','move'),button('turn','回転','rotation'))+row(button('copy','複製','copy'),button('delete','撤去','erase','danger'))
+  h+=row(button('move','移動','move'),button('turn','90° 回転','rotation'))+row(button('copy','複製','copy'),button('delete','撤去','erase','danger'))
   if(L.isWater(o))h+=button('visit',o.kind==='pool'?'プールサイドに立つ':'この水槽の前に立つ','walk','primary',!check.goals.get(o.id))
  }else if(panel==='mood'&&roomCell&&m.tiles[roomCell]){
   const r=World.roomsOf(m),room=r.list[r.id.get(roomCell)]
@@ -347,8 +351,9 @@ function showMenu(page='menu'){
   text=head('この間取りで始めますか','home','close')+info('現在の設計は「直前の設計を開く」に残ります。2つ以上の設計を残すときは先に書き出してください。')+row(button('export','書き出す','download'),button('replace','開く','check','primary'))
  }else{
   if(storageBackup())text+=button('backup','直前の設計を開く','undo','inlineBtn')
-  text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+(touchUI?'指':'マウス')+'を上に動かすと'+((touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く')+'</small>','rotate',lookFlip?'on':'')
-  text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
+  {const t=touchUI?'指':'マウス',up=(touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く',right=(touchUI?!lookFlipX:lookFlipX)?'右を向く':'左を向く'
+   text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+t+'を上に動かすと'+up+'</small>','rotate','',false)+button('lookflipx',(lookFlipX?'視点の左右：反転中':'視点の左右：標準')+'<small>'+t+'を右に動かすと'+right+'</small>','rotate','',false)}
+  text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m'],['bluewhale','シロナガスクジラ館','200 m プール・地下観覧室']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
   text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','5 棟を廊下でつなぐ・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
  }
@@ -487,6 +492,7 @@ function act(name){
   }
   case 'overlay':seePipes=!seePipes;break
   case 'lookflip':lookFlip=!lookFlip;try{localStorage.setItem('shiosai.lookFlip',lookFlip?'1':'')}catch{};showMenu();return
+  case 'lookflipx':lookFlipX=!lookFlipX;try{localStorage.setItem('shiosai.lookFlipX',lookFlipX?'1':'')}catch{};showMenu();return
   case 'backup':putAt=storageBackup();if(putAt)showMenu('replace');return
   case 'save':save();if(pristine)note('このブラウザに保存しました');return
   case 'export':{
@@ -514,6 +520,7 @@ function act(name){
   case 'decor':decor=k;planned=L.newItem(k,0,0);break
   case 'turn':mutateItem(rotate);return
   case 'tone':mutateItem(o=>o.tone=+k);return
+  case 'air':mutateItem(o=>{if(+k)o.air=+k;else delete o.air});return
   case 'info':app.classList.toggle('sheet');return
   case 'peekClose':peek(null);return
   case 'mood':{
@@ -570,7 +577,15 @@ $('#import').onchange=async e=>{
  }catch{note('この設計図は読み込めません。書き出した JSON を選んでください',true)}
 }
 box.addEventListener('change',e=>{
- if(e.target.id==='name')change(d=>{d.name=e.target.value.trim()||'しおさい水族館'})
+ const t=e.target
+ if(t.dataset&&t.dataset.dim){
+  const k=t.dataset.dim,min=+t.dataset.min,max=+t.dataset.max,st=+t.dataset.step,raw=parseFloat(String(t.value).replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))
+  if(!isFinite(raw)){refresh();return}
+  let v=Math.min(max,Math.max(min,Math.round(raw/st)*st));v=Math.round(v*10)/10
+  if(v!==raw)note(`${min}〜${max} の範囲で ${v} にしました`)
+  mutateItem(o=>{o[k]=v});return
+ }
+ if(t.id==='name')change(d=>{d.name=e.target.value.trim()||'しおさい水族館'})
  if(e.target.id==='lighting')change(d=>{d.light=Number(e.target.value)/100})
 })
 box.addEventListener('input',e=>{
@@ -625,9 +640,9 @@ viewport.onpointermove=e=>{
  if(walking){
   // 指：指を動かした向きに視点が向く（ゲームの操作と同じ）。マウス：画面をつかんで回す
   // 視点の上下は設定で反転できる（メニューの「視点の上下を反転」）
-  const flip=lookFlip?-1:1
-  if(touch){player.yaw+=dx*.0058;player.pitch=L.clamp(player.pitch-dy*.0052*flip,-1.38,1.38)}
-  else{player.yaw-=dx*.0042;player.pitch=L.clamp(player.pitch+dy*.0038*flip,-1.38,1.38)}
+  const flip=lookFlip?-1:1,flipX=lookFlipX?-1:1
+  if(touch){player.yaw+=dx*.0058*flipX;player.pitch=L.clamp(player.pitch-dy*.0052*flip,-1.38,1.38)}
+  else{player.yaw-=dx*.0042*flipX;player.pitch=L.clamp(player.pitch+dy*.0038*flip,-1.38,1.38)}
  }else if(drag.btn===2){
   scene.bearing-=dx*.007;scene.lift=L.clamp(scene.lift+dy*.006,.24,1.5707)
  }else if(drag.btn===1||(!drag.item&&!moving&&['select','tech'].includes(tool))){
