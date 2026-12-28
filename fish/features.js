@@ -401,8 +401,68 @@ function ringSeats(f, add, sh) {
   const sg = merge(strips); sg.setAttribute('aX', new T.Float32BufferAttribute(stripX, 1))
   add(sg, sh(STRIP_V, STRIP_F))
 }
+// シロイルカのシアター：六角形の暗い部屋。北の辺は水槽の大きな窓、その上に白い画面（ゆらぐ線のデジタルアート）。
+// 窓の前から放射状に、段々の客席が広がる
+const ART_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+const ART_F = `uniform float uTime; uniform sampler2D uText; varying vec2 vUv;
+  void main(){
+    vec2 u = vUv; float t = uTime;
+    vec3 col = mix(vec3(.66, .70, .75), vec3(.80, .83, .86), u.y);
+    // ゆらぐ線：何本もの細い線が、ゆっくり形を変えながら横に流れる
+    for (int k = 0; k < 9; k++) {
+      float fk = float(k);
+      float y = .5 + .22 * sin(u.x * (5.0 + fk * .9) + t * (.15 + fk * .03) + fk * 1.7) * sin(t * .07 + fk)
+                    + .12 * sin(u.x * (13.0 - fk) - t * (.22 + fk * .02) + fk * 2.3);
+      float d = abs(u.y - y), w = .006 + .004 * sin(fk * 3.1 + t * .3);
+      float a = smoothstep(w, 0.0, d) * (.75 + .2 * sin(fk * 1.3));
+      vec3 c = fk < 3.0 ? vec3(.22, .42, .70) : fk < 6.0 ? vec3(.78, .32, .52) : vec3(.18, .58, .58);
+      col = mix(col, c, a);
+      col += c * smoothstep(w * 6.0, 0.0, d) * .12;
+    }
+    // 周波数の目盛りの点
+    float g = step(.985, fract(u.x * 24.0)) * step(abs(u.y - .5), .006);
+    col = mix(col, vec3(.45, .52, .6), g * .6);
+    vec4 tx = texture2D(uText, u);
+    col = mix(col, tx.rgb, tx.a);
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }`
+function theater(f, grp, U) {
+  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m }
+  const sh = (v, fr, extra = {}, o = {}) => new T.ShaderMaterial({ uniforms: { uTime: TIME, uPx: U.uPx, ...extra }, vertexShader: v, fragmentShader: fr, ...o })
+  // 壁：吸音パネルの暗い壁。開口の上はまぐさ
+  const panel = new T.MeshStandardMaterial({ color: 0x161b22, roughness: .9 }), walls = [], leds = []
+  const wallSeg = (ax, az, bx, bz, y0, y1) => {
+    const L2 = Math.hypot(bx - ax, bz - az); if (L2 < .05) return
+    const g = new T.BoxGeometry(L2, y1 - y0, .3); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate((ax + bx) / 2, (y0 + y1) / 2, (az + bz) / 2); walls.push(g)
+    const e = new T.BoxGeometry(L2, .04, .06); e.rotateY(-Math.atan2(bz - az, bx - ax)); e.translate((ax + bx) / 2, .12, (az + bz) / 2); leds.push(e)
+  }
+  for (const [ax, az, bx, bz, g0, g1] of L.hexSides(f)) {
+    if (g0 == null) { wallSeg(ax, az, bx, bz, 0, f.h); continue }
+    const P = t => [ax + (bx - ax) * t, az + (bz - az) * t], [gx0, gz0] = P(g0), [gx1, gz1] = P(g1)
+    wallSeg(ax, az, gx0, gz0, 0, f.h); wallSeg(gx1, gz1, bx, bz, 0, f.h); wallSeg(gx0, gz0, gx1, gz1, 3, f.h)
+  }
+  add(merge(walls), panel)
+  add(merge(leds), new T.MeshBasicMaterial({ color: 0x4a7fa8 }))
+  // 客席（暗い段と、紫がかった青の座席）
+  ringSeats(f, add, sh)
+  // 画面：窓の上いっぱい。左に題、左下に LIVE
+  const [x, z, w, h, y] = f.art
+  const c = document.createElement('canvas'); c.width = 2048; c.height = Math.max(64, Math.round(2048 * h / w)); const g = c.getContext('2d')
+  g.fillStyle = 'rgba(50,62,74,.9)'; g.font = `500 ${c.height * .085 | 0}px system-ui, sans-serif`; g.fillText('シロイルカの声、シロイルカの会話', c.width * .04, c.height * .34)
+  g.fillStyle = 'rgba(70,170,120,.9)'; g.fillRect(c.width * .03, c.height * .25, 4, c.height * .12)
+  g.fillStyle = 'rgba(50,62,74,.7)'; g.font = `500 ${c.height * .04 | 0}px system-ui, sans-serif`; g.fillText('LIVE     BELUGA THEATER     SHIOSAI AQUARIUM', c.width * .04, c.height * .9)
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace
+  const scr = add(new T.PlaneGeometry(w, h), sh(ART_V, ART_F, { uText: { value: tex } }))
+  scr.position.set(x, y + h / 2, z)
+  const fr = new T.BoxGeometry(w, .25, .3); fr.translate(x, y - .1, z - .1); add(fr, darkMetal())
+  // 窓の上の黒い壁（画面の下から水槽の上まで）：客席からは屋上の手すりや柱が見えない
+  const fa = new T.BoxGeometry(w, .9, .2); fa.translate(x, y - .45, z - .15); add(fa, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
+  const sd = new T.BoxGeometry(w, .2, 2.6); sd.translate(x, y - .1, z - 1.4); add(sd, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
+}
 function showHall(f, grp, U) {
   const uTime = TIME, uPx = U.uPx
+  if (f.hex) { theater(f, grp, U); return }
   // シャチのスタジアム（f.plain）：空の下の円いプールと、まわりの階段席。北に大きな画面
   if (f.plain) {
     const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m }

@@ -234,7 +234,8 @@ function campus(){
  const poolAt=(x,z)=>m.items.find(o=>o.kind==='pool'&&o.x===x&&o.z===z)
  const drop=o=>{if(o)m.items=m.items.filter(v=>v!==o)}
  // 海獣ケア館：シロイルカ（地下の観覧室から窓ごしに見る）、セイウチ、ラッコ、アザラシ
- Object.assign(poolAt(-93,-7),{fish:'beluga',depth:6,shelf:0})
+ // シロイルカは西のシアターへ移る（ケア館のこのプールはなくす）
+ drop(poolAt(-93,-7))
  Object.assign(poolAt(-93,7),{fish:'otter',shelf:30})
  // 屋外デッキ（西）：ペンギンだけの広い岩場
  drop(poolAt(-68,20));Object.assign(poolAt(-94,20),{w:28,shelf:40})
@@ -251,7 +252,7 @@ function campus(){
   const gaps=[[-.13,.13],[1.44,1.7],[2.99,3.1416],[-3.1416,-2.99],[-1.7,-1.44],[.66,.8],[2.34,2.48],[-.8,-.66],[-2.48,-2.34]]
   m.features=[...(m.features||[]),{type:'show',plain:1,x:-34,z:-99,w:68,d:53,h:18,rows:8,seatRing:[0,-74,19.6,25.5],gaps,screen:[0,-98.2,16,5,4.2]}]
   m.moods={...m.moods,[L.key(0,-60)]:'open'}}
- const galleries=[{x:-93,z:3,w:14,d:4,depth:4,stair:{side:'e',len:6},win:'n'}]
+ const galleries=[]
  for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
  m.galleries=galleries
  // 観覧室の真上（階段の吹き抜け）を横切るしきりは取り除く
@@ -382,6 +383,22 @@ function campus(){
   m.backstage=[...(m.backstage||[]),{x:-104,z:-208,w:212,d:67,y:21.7,h:4.4,open:1,plant:[-100,-140,100,-114,24.08]}]
   corridor(-76,-112,5,31,8,[['h',-76,-81,4],['h',-76,-112,5]])}
  for(const x of [-82,-68])add('bench',x,-67)
+ // シロイルカのシアター（海獣ケア館の西）：六角形の暗い部屋。北の壁一面に幅 40 m・高さ 8 m の水槽と、その上に白い画面。
+ // 窓の前から放射状に、段々の客席が広がる。水槽の上は空の下の飼育員の屋上（2階）：西の壁ぞいの通路の、壁で囲まれた階段で上がる
+ {const TX=-170,TZ=-16
+  corridor(TX-4,TZ,52,52,14,[['v',-122,25,4],['h',-149,36,6]])
+  // 水槽の裏の機械室（天井 9 m）：屋根の上に、ろ過の設備一式。西の通路の奥の扉から入る
+  corridor(TX-4,TZ-8,48,8,9,[['h',TX-4,TZ,3]])
+  add('tank',TX+4,TZ,{w:40,d:10,h:8,tone:3,fish:'belugas'})
+  for(const x of [-128,-164])add('bench',x,33)
+  m.decks=[...(m.decks||[]),
+   {x:TX-4,z:TZ,w:52,d:3,h:8.7,staff:1},{x:TX,z:TZ+3,w:4,d:7,h:8.7,staff:1},
+   {x:TX-4,z:TZ+3,w:3,d:12,h:8.7,stair:{side:'s',len:12},staff:1,shaft:1}]
+  m.backstage=[...(m.backstage||[]),{x:TX-4,z:TZ,w:52,d:10,y:8.7,h:4.4,open:1,plant:[TX-4,TZ-8,TX+44,TZ,9.08]}]
+  const gaps=[[-3.1416,.14],[3,3.1416],[.86,.96],[1.52,1.62],[2.18,2.28]]
+  m.features.push({type:'show',x:TX-4,z:TZ,w:52,d:52,h:14,rows:9,seatRing:[-146,-6,7,19],gaps,
+   hex:[-166,-5.4,-126,-5.4,-122,12,-134,30,-158,30,-170,12],hexGap:[[3,.38,.62]],art:[-148,-3.6,52,5.1,8.8]})
+  m.moods={...m.moods,[L.key(-146,16)]:'dark'}}
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
  m.name='しおさい水族館'
  return m

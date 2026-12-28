@@ -542,7 +542,8 @@ export function makeTank(o, theme, opt = {}) {
         for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + H / 2) / H)
       }
       const pl = new T.Mesh(geo, mat)
-      const e = .3
+      // 奥の壁から離す（遠くから見ると、近すぎる面どうしがちらついて、壁の目地が点々に透ける）
+      const e = Math.max(size.x, size.z) > 60 ? 1.2 : .5
       if (sd === 'n') { pl.position.set(mid.x, mid.y, wbox.min.z + e) }
       if (sd === 's') { pl.position.set(mid.x, mid.y, wbox.max.z - e); pl.rotation.y = Math.PI }
       if (sd === 'w') { pl.position.set(wbox.min.x + e, mid.y, mid.z); pl.rotation.y = Math.PI / 2 }

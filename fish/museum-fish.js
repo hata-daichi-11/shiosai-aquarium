@@ -95,6 +95,7 @@ const THEMES = {
   turtle:   { name: 'ウミガメ', ref: 600, fish: { turtle: 5, fusilier: 30, hatatate: 4, kinchaku: 3 } },
   // 海獣用の大水槽（中は Pod が泳ぐ）
   bluewhale:{ name: 'シロナガスクジラ', ref: 1, fish: {}, pods: { bluewhale: 3 } },
+  belugas:  { name: 'シロイルカ（ベルーガ）', ref: 1, fish: {}, pods: { beluga: 4 } },
   none:     { name: '魚を入れない', ref: 1, fish: {} }
 }
 // おまかせ：大きさとガラスの色から決める

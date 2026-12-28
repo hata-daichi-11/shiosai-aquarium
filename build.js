@@ -156,7 +156,7 @@ class Museum{
   this.scene=new T.Scene()
   this.scene.background=new T.Color('#132437')
   this.ortho=new T.OrthographicCamera(-20,20,15,-15,.1,320)
-  this.eye=new T.PerspectiveCamera(71,1,.035,160)
+  this.eye=new T.PerspectiveCamera(71,1,.08,160)
   this.light=new T.HemisphereLight(0xe2f6ff,0xd4e3ef,1.85)
   this.sun=new T.DirectionalLight(0xfff7dc,2.1)
   this.sun.castShadow=true;this.sun.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048)
