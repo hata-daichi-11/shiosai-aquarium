@@ -233,18 +233,45 @@ function promenade(grp) {
 }
 
 /* ================= 部屋の飾り（天窓・差し込む光・足元の灯り・壁の映像） ================= */
-// 「幻想の照明」の壁：館の外の海の中を、いま泳いでいる魚ごと 360° で映す（海の中のカメラの映像）
-function panoramaMaterial(env, center, H) {
+// 「幻想の照明」の壁：光のアート。暗い壁に、水の中の光のゆらぎ・流れる光の帯・光の魚の群れが動く
+function lightArtMaterial(H) {
   return new T.ShaderMaterial({
-    uniforms: { uEnv: { value: env }, uC: { value: center }, uH: { value: H } }, side: T.DoubleSide,
+    uniforms: { uTime: TIME, uH: { value: H } }, side: T.DoubleSide,
     vertexShader: `varying vec3 vWP; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform samplerCube uEnv; uniform vec3 uC; uniform float uH; varying vec3 vWP;
+    fragmentShader: `uniform float uTime, uH; varying vec3 vWP; ${CAUSTIC}
+      vec3 hue(float h){ return clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+      float hsh(float n){ return fract(sin(n * 91.3458) * 47453.5453); }
       void main(){
-        vec3 d = normalize(vWP - uC);
-        vec3 c = textureCube(uEnv, vec3(-d.x, d.y, d.z)).rgb * 1.25;
-        float v = clamp(vWP.y / uH, 0.0, 1.0);
-        c *= smoothstep(0.0, .1, v) * (1.0 - smoothstep(.88, 1.0, v));
-        gl_FragColor = vec4(c, 1.0);
+        float s = vWP.x + vWP.z, y = vWP.y, v = clamp(y / uH, 0.0, 1.0), t = uTime;
+        // 地：深い海の暗い青。下ほど暗い
+        vec3 col = mix(vec3(.004, .01, .03), vec3(.01, .03, .08), v);
+        // 水面から差す光のゆらぎ（上ほど強い）
+        float c = caustic(vec2(s * .22, y * .3), t * .3);
+        col += vec3(.05, .25, .45) * c * c * (.25 + .75 * v) * .9;
+        // 流れる光の帯：ゆっくり形を変えながら、色が少しずつ移る
+        for (int k = 0; k < 4; k++) {
+          float fk = float(k);
+          float yc = uH * (.32 + .12 * fk + .12 * sin(s * (.16 + fk * .05) + t * (.18 + fk * .05) + fk * 2.1) + .05 * sin(s * .41 - t * .3 + fk));
+          float d = abs(y - yc), w = .05 + .03 * sin(s * .2 + t + fk);
+          vec3 hc = mix(vec3(.2, .7, 1.0), hue(fk * .17 + s * .004 - t * .02), .55);
+          col += hc * (smoothstep(w * 2.5, 0.0, d) * .45 + smoothstep(.9, 0.0, d) * .1);
+        }
+        // 光の魚の群れ：うねる道筋に沿って、細い光が同じ向きに泳いでいく
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k), dir = mod(fk, 2.0) < .5 ? 1.0 : -1.0, sp = 1.3 + fk * .45;
+          float path = uH * (.45 + .2 * sin(s * .045 + t * .1 + fk * 2.4)) + (fk - 1.0) * .5;
+          float q = s - dir * t * sp, cw = .55, cell = floor(q / cw), lx = fract(q / cw) - .5;
+          float r1 = hsh(cell + fk * 17.0), r2 = hsh(cell * 1.7 + fk * 5.0);
+          float fy = path + (r1 - .5) * 1.6 * (.7 + .3 * sin(t * .4 + cell));
+          vec2 dp = vec2(lx * cw * dir, y - fy);
+          // 体（前が丸く、後ろへ細く尾を引く）
+          float body = exp(-pow(dp.x / .07, 2.0) - pow(dp.y / .03, 2.0)) + .45 * exp(-pow((dp.x + .11) / .07, 2.0) - pow((abs(dp.y) - .012 * (dp.x + .11) / -.1) / .012, 2.0)) * step(dp.x, -.04);
+          float on = step(.35, r2);
+          col += mix(vec3(.6, .95, 1.0), hue(.55 + r2 * .25), .35) * body * on * 1.6;
+        }
+        // 上下の端は暗く
+        col *= smoothstep(0.0, .08, v) * (1.0 - smoothstep(.9, 1.0, v) * .7);
+        gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
   })
@@ -371,9 +398,8 @@ function decorateRooms(s, m) {
         if (room.mood === 'sun') mull.push([d === 'h' ? u + .5 : u, H, d === 'h' ? v : v + .5, d === 'h' ? 1 : .16, .2, d === 'h' ? .16 : 1])
       }
     }
-    if (room.mood === 'fantasy' && walls.length && s.world?.cube) {
-      let cx = 0, cz = 0; for (const c of room.cells) { const [x, z] = c.split(',').map(Number); cx += x + .5; cz += z + .5 }
-      instanced(sheet, panoramaMaterial(s.world.cube.texture, V(cx / room.cells.length, H * .42, cz / room.cells.length), H), walls, g)
+    if (room.mood === 'fantasy' && walls.length) {
+      instanced(sheet, lightArtMaterial(H), walls, g)
     }
     if (room.mood === 'sun') {
       // 差し込む光の筋（部屋ごとの箱の中）
