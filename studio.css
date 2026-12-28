@@ -376,3 +376,9 @@ input[type=range],input[type=checkbox]{accent-color:var(--tint)}
  .touch.walking.flying #flyUp,.touch.walking.flying #flyDown{right:calc(max(var(--edge),env(safe-area-inset-right)) + 4px)}
  .touch.walking.flying #ghost{right:calc(max(var(--edge),env(safe-area-inset-right)) + 88px)}
 }
+
+/* 俯瞰でタップした所の「ここへ移動」 */
+#goChip{position:absolute;z-index:30;display:flex;gap:6px;align-items:center;padding:6px;border-radius:999px}
+#goChip button{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 14px;font:600 14px/1 inherit;color:#e8f6ff;background:#ffffff14;cursor:pointer}
+#goChip button.primary{background:#0a84ff;color:#fff}
+#goChip .muted{padding:8px 12px;font-size:13px;color:#a9c3d3}

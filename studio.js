@@ -239,6 +239,31 @@ function mutateItem(fn){
  if(!item()){fn(planned);refresh();return}
  change(d=>{let o=d.items.find(v=>v.id===focusId);fn(o);return L.verify(d,o)})
 }
+// 俯瞰でタップした床：その場所に「ここへ移動」の小さなボタンを出す（押すと、そこから一人称で歩く）
+let goAt=null
+function walkSpot(x,z){
+ if(L.canWalk(m,x,z))return {x,z}
+ // 水槽や岩の上をタップしたら、いちばん近い通路へ（最大 10 m）
+ for(let r=.4;r<=10;r+=.4)for(let a=0,n=Math.max(12,Math.round(r*8));a<n;a++){const q={x:x+Math.cos(a/n*2*Math.PI)*r,z:z+Math.sin(a/n*2*Math.PI)*r};if(L.canWalk(m,q.x,q.z))return q}
+ return null
+}
+function hideGo(){goAt=null;$('#goChip').hidden=true}
+function showGo(p,cx,cy){
+ const q=walkSpot(p.x,p.z),k=L.key(Math.floor(p.x),Math.floor(p.z)),room=!!m.tiles[k]
+ if(!q&&!room){hideGo();return}
+ goAt={...(q||{}),ok:!!q,k}
+ const c=$('#goChip')
+ c.innerHTML=(q?`<button data-do="goHere" class="primary">${icon('walk',18)}ここへ移動</button>`:`<span class="muted">ここは歩けません</span>`)+(room?`<button data-do="goRoom">部屋の照明</button>`:'')
+ c.hidden=false
+ const r=c.getBoundingClientRect(),W=innerWidth,Hh=innerHeight
+ c.style.left=Math.min(Math.max(8,cx-r.width/2),W-r.width-8)+'px'
+ c.style.top=Math.min(Math.max(60,cy-r.height-18),Hh-r.height-8)+'px'
+}
+function goHere(){
+ if(!goAt?.ok)return
+ const {x,z}=goAt;hideGo()
+ player={x,z,yaw:scene.bearing*-1,pitch:0};mode(true)
+}
 function pickRoom(p){
  const k=L.key(Math.floor(p.x),Math.floor(p.z))
  cancel();if(!m.tiles[k])return
@@ -325,7 +350,7 @@ function applyAt(a,p,id,wasDragged){
   return
  }
  if(tool==='tech'){if(!wasDragged)pickCircuit(id,p);return}
- if(tool==='select'){if(!wasDragged){if(id||!p)selectItem(id);else pickRoom(p)}return}
+ if(tool==='select'){if(!wasDragged){if(id||!p)selectItem(id)}return}
  if(tool==='pin'){
   if(!L.canWalk(m,p.x,p.z)){note('壁や水槽から少し離れた通路を選んでください',true);return}
   player={x:p.x,z:p.z,yaw:scene.bearing*-1,pitch:0};mode(true);return
@@ -363,7 +388,7 @@ function mode(v){
  if(v&&!player){note('歩ける床を作ってから一人称に切り替えます',true);toolChange('floor');return}
  if(walking===v)return
  if(!v){if(player?.fly||player?.fall!=null)backHome();returnToDeck();serviceId=null;approachId=null}
- cancel();walking=v;app.classList.remove('hiddenUI');keys={};autopilot=[];joystick=[0,0];drag=null;points.clear()
+ hideGo();cancel();walking=v;app.classList.remove('hiddenUI');keys={};autopilot=[];joystick=[0,0];drag=null;points.clear()
  scene.resize();refresh();scene.renderer.shadowMap.needsUpdate=true
 }
 function showMenu(page='menu'){
@@ -549,6 +574,8 @@ function act(name){
   case 'walk':mode(true);return
   case 'cancel':case 'done':cancel();return
   case 'pin':toolChange('pin');return
+  case 'goHere':goHere();return
+  case 'goRoom':{const k=goAt?.k;hideGo();if(k){const [x,z]=k.split(',').map(Number);pickRoom({x:x+.5,z:z+.5})}return}
   case 'room':cancel();panel='room';break
   case 'route':{
    let active=showRoute;cancel()
@@ -652,6 +679,7 @@ function pinchMetrics(){
 }
 viewport.oncontextmenu=e=>e.preventDefault()
 viewport.onpointerdown=e=>{
+ if(!walking)hideGo()
  e.preventDefault();viewport.setPointerCapture(e.pointerId);glide=null
  // 一人称：画面の左側に指を置くと、そこが移動のスティックになる（右側は見回す）
  if(walking&&e.pointerType==='touch'&&stickId===null&&e.clientX<innerWidth*.42){stickId=e.pointerId;stickAt=[e.clientX,e.clientY];floatStick(e.clientX,e.clientY);autopilot=[];return}
@@ -721,6 +749,7 @@ viewport.onpointerup=e=>{
   let p=cursorPoint(e.clientX,e.clientY)
   if(a.item&&!a.moved)selectItem(a.id)
   else if(a.at&&p)applyAt(a.at,p,a.id,a.moved)
+  if(tool==='select'&&!a.moved&&p&&!moving)showGo(p,e.clientX,e.clientY);else hideGo()
  }
  drag=null;cursor=null;paintSelection()
 }
