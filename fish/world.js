@@ -2,6 +2,7 @@
 //  ・部屋ごとの照明（標準／日差しの入る部屋／暗い展示室／幻想の照明）。歩いて入ると明るさが切り替わる
 //  ・建物のまわりの広場、浜辺、海。海には歩いて入り、そのまま潜って泳げる
 import * as T from '../three.js'
+import { exterior } from './exterior.js'
 import * as L from '../layout.js'
 import { TIME, VNOISE, CAUSTIC, WATER, waterPatch, tankUniforms, loadEnv, scanMat } from './water.js'
 
@@ -225,6 +226,7 @@ function promenade(grp) {
     const b = new T.Mesh(cube, stone); b.scale.set(w, .42, .7); b.position.set(x + 6, .19, BEACH + .1); b.castShadow = b.receiveShadow = true; grp.add(b)
   }
   for (let x = -60; x <= 60; x += 12) {
+    if (Math.abs(x) < 8) continue      // 正面入口の前は空ける
     const p = new T.Mesh(pole, steel); p.scale.y = 4.2; p.position.set(x, 2.1, BEACH - .9); grp.add(p)
     const h = new T.Mesh(head, glow); h.position.set(x, 4.3, BEACH - .9); grp.add(h)
   }
@@ -493,6 +495,7 @@ export function build(s, m) {
   setup(s)
   try { decorateRooms(s, m) } catch (e) { console.warn('部屋の飾りを作れませんでした', e) }
   try { cutPlaza(s, m) } catch (e) { console.warn('広場の床を作れませんでした', e) }
+  try { s.exterior?.dispose(); s.exterior = exterior(s, m); if (s.exterior) s.inner.add(s.exterior.group) } catch (e) { console.warn('建物の外まわりを作れませんでした', e) }
 }
 // 広場の床は館の下にも続いているので、プールの掘り込みと、地下の観覧室へ下りる階段の吹き抜けに穴を開ける
 function cutPlaza(s, m) {
