@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 960" width="1520" height="960" role="img"><title>配管の流れ　展示水槽から機械室まで</title><desc>海水魚の循環式を想定したゲーム用の系統例。実館ごとに処理順・設備・バイパスが異なる。矢印は水の流れる方向。</desc><g font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif">
+<rect x="0" y="0" width="1520" height="960" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1520" height="9" rx="0" fill="#0a2a40" stroke="none" stroke-width="1" />
+<text x="53" y="49" text-anchor="start" font-size="17" fill="#066688" font-weight="700" letter-spacing="2.2" >SHIOSAI   /   AQUARIUM STUDIES</text>
+<text x="54" y="106" text-anchor="start" font-size="38" fill="#0a2a40" font-weight="700" letter-spacing="0" >配管の流れ　展示水槽から機械室まで</text>
+<text x="55" y="145" text-anchor="start" font-size="20" fill="#3d6473" font-weight="400" letter-spacing="0" >海水魚の循環式を想定したゲーム用の系統例。実館ごとに処理順・設備・バイパスが異なる。矢印は水の流れる方向。</text>
+<text x="1466" y="57" text-anchor="end" font-size="30" fill="#0a2a40" font-weight="700" letter-spacing="1.6" >M 01</text>
+<text x="1466" y="102" text-anchor="end" font-size="18" fill="#3d6473" font-weight="500" letter-spacing="2" >しおさい水族館</text>
+<path d="M54,172 L1466,172" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M54,894 L1466,894" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="54" y="931" text-anchor="start" font-size="16" fill="#3d6473" font-weight="400" letter-spacing="0" >2026.12.28     /     参照  be4d524      •      ゲーム用の設計案。実施設の施工・飼育基準には使用できません。</text>
+<text x="1466" y="931" text-anchor="end" font-size="15" fill="#066688" font-weight="700" letter-spacing="1.8" >SHIOSAI     +     DESIGN REFERENCE</text>
+<rect x="54" y="199" width="1412" height="515" rx="9" fill="#f6f9f8" stroke="#b4cbd0" stroke-width="1" />
+<rect x="88" y="263" width="230" height="152" rx="7" fill="#a9deea" stroke="#066688" stroke-width="1.8" />
+<text x="203" y="335" text-anchor="middle" font-size="21" fill="#066688" font-weight="700" letter-spacing="0" >展示水槽</text>
+<text x="203" y="363" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >水温・水位・水質</text>
+<rect x="399" y="222" width="199" height="85" rx="7" fill="#e1f3f6" stroke="#066688" stroke-width="1.8" />
+<text x="498.5" y="260.5" text-anchor="middle" font-size="21" fill="#066688" font-weight="700" letter-spacing="0" >表層の越流</text>
+<text x="498.5" y="288.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >水面の浮遊物</text>
+<rect x="399" y="365" width="199" height="85" rx="7" fill="#e1f3f6" stroke="#066688" stroke-width="1.8" />
+<text x="498.5" y="403.5" text-anchor="middle" font-size="21" fill="#066688" font-weight="700" letter-spacing="0" >保護した底部取水</text>
+<text x="498.5" y="431.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >沈んだ汚れ</text>
+<rect x="684" y="291" width="195" height="92" rx="7" fill="#e1f3f6" stroke="#066688" stroke-width="1.8" />
+<text x="781.5" y="333" text-anchor="middle" font-size="21" fill="#066688" font-weight="700" letter-spacing="0" >集水・調整槽</text>
+<text x="781.5" y="361" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >水位変動を吸収</text>
+<rect x="968" y="219" width="190" height="90" rx="7" fill="#bae9d8" stroke="#007465" stroke-width="1.8" />
+<text x="1063" y="260" text-anchor="middle" font-size="21" fill="#007465" font-weight="700" letter-spacing="0" >循環ポンプ A</text>
+<text x="1063" y="288" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >運転中</text>
+<rect x="968" y="365" width="190" height="90" rx="7" fill="#ffffff" stroke="#3d6473" stroke-width="1.8" />
+<text x="1063" y="406" text-anchor="middle" font-size="21" fill="#3d6473" font-weight="700" letter-spacing="0" >循環ポンプ B</text>
+<text x="1063" y="434" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >予備・切替</text>
+<rect x="1220" y="291" width="213" height="92" rx="7" fill="#e1f3f6" stroke="#066688" stroke-width="1.8" />
+<text x="1326.5" y="333" text-anchor="middle" font-size="21" fill="#066688" font-weight="700" letter-spacing="0" >物理ろ過</text>
+<text x="1326.5" y="361" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >粒子を取り除く</text>
+<rect x="1220" y="522" width="213" height="91" rx="7" fill="#bae9d8" stroke="#007465" stroke-width="1.8" />
+<text x="1326.5" y="563.5" text-anchor="middle" font-size="21" fill="#007465" font-weight="700" letter-spacing="0" >生物ろ過</text>
+<text x="1326.5" y="591.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >溶けた負荷を処理</text>
+<rect x="911" y="522" width="225" height="91" rx="7" fill="#bae9d8" stroke="#007465" stroke-width="1.8" />
+<text x="1023.5" y="563.5" text-anchor="middle" font-size="21" fill="#007465" font-weight="700" letter-spacing="0" >温度・ガス調整</text>
+<text x="1023.5" y="591.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >熱交換・曝気</text>
+<rect x="619" y="522" width="211" height="91" rx="7" fill="#bae9d8" stroke="#007465" stroke-width="1.8" />
+<text x="724.5" y="563.5" text-anchor="middle" font-size="21" fill="#007465" font-weight="700" letter-spacing="0" >流量・水質計測</text>
+<text x="724.5" y="591.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >系統別に確認</text>
+<rect x="309" y="522" width="225" height="91" rx="7" fill="#bae9d8" stroke="#007465" stroke-width="1.8" />
+<text x="421.5" y="563.5" text-anchor="middle" font-size="21" fill="#007465" font-weight="700" letter-spacing="0" >返送ヘッダー</text>
+<text x="421.5" y="591.5" text-anchor="middle" font-size="16" fill="#0a2a40" font-weight="400" letter-spacing="0" >吐出口を分ける</text>
+<path d="M318,295 L357,295 L357,265 L399,265" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M387.29,259.35 L399,265 L387.29,270.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M598,265 L638,265 L638,337 L684,337" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M672.29,331.35 L684,337 L672.29,342.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M318,377 L357,377 L357,408 L399,408" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M387.29,402.35 L399,408 L387.29,413.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M598,408 L638,408 L638,337 L684,337" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M672.29,331.35 L684,337 L672.29,342.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M879,337 L919,337 L919,264 L968,264" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M956.29,258.35 L968,264 L956.29,269.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1158,264 L1189,264 L1189,337 L1220,337" stroke="#066688" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1208.29,331.35 L1220,337 L1208.29,342.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M879,337 L919,337 L919,410 L968,410" stroke="#3d6473" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6" />
+<path d="M956.29,404.35 L968,410 L956.29,415.65 Z" stroke="#3d6473" fill="#3d6473" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1158,410 L1189,410 L1189,337 L1220,337" stroke="#3d6473" fill="none" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6" />
+<path d="M1208.29,331.35 L1220,337 L1208.29,342.65 Z" stroke="#3d6473" fill="#3d6473" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1326,383 L1326,522" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1331.65,510.29 L1326,522 L1320.35,510.29 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1220,567 L1136,567" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1147.71,572.65 L1136,567 L1147.71,561.35 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M911,567 L830,567" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M841.71,572.65 L830,567 L841.71,561.35 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M619,567 L534,567" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M545.71,572.65 L534,567 L545.71,561.35 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M309,567 L201,567 L201,415" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M195.35,426.71 L201,415 L206.65,426.71 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M781,206 L781,291" stroke="#0675a4" fill="none" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 7" />
+<path d="M786.65,279.29 L781,291 L775.35,279.29 Z" stroke="#0675a4" fill="#0675a4" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="800" y="241" text-anchor="start" font-size="17" fill="#0675a4" font-weight="700" letter-spacing="0" >補給水</text>
+<path d="M1433,337 L1448,337 L1448,668 L1254,668" stroke="#ad480d" fill="none" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 6" />
+<path d="M1265.71,673.65 L1254,668 L1265.71,662.35 Z" stroke="#ad480d" fill="#ad480d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1238" y="674" text-anchor="end" font-size="18" fill="#ad480d" font-weight="700" letter-spacing="0" >逆洗排水 → 処理系</text>
+<path d="M100,667 L157,667" stroke="#066688" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M145.29,661.35 L157,667 L145.29,672.65 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="172" y="673" text-anchor="start" font-size="17" fill="#3d6473" font-weight="400" letter-spacing="0" >取水</text>
+<path d="M264,667 L321,667" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M309.29,661.35 L321,667 L309.29,672.65 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="337" y="673" text-anchor="start" font-size="17" fill="#3d6473" font-weight="400" letter-spacing="0" >処理・返送</text>
+<path d="M490,667 L547,667" stroke="#3d6473" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6" />
+<path d="M535.29,661.35 L547,667 L535.29,672.65 Z" stroke="#3d6473" fill="#3d6473" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="566" y="673" text-anchor="start" font-size="17" fill="#3d6473" font-weight="400" letter-spacing="0" >予備の枝</text>
+<path d="M692,667 L749,667" stroke="#0675a4" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6" />
+<path d="M737.29,661.35 L749,667 L737.29,672.65 Z" stroke="#0675a4" fill="#0675a4" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="764" y="673" text-anchor="start" font-size="17" fill="#3d6473" font-weight="400" letter-spacing="0" >補給</text>
+<ellipse cx="74" cy="759" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="74" y="765" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >1</text>
+<text x="102" y="765" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >水の種類を確認</text>
+<text x="59" y="802" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >淡水・海水・隔離を系統で分ける。</text>
+<text x="59" y="830" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >同じ機械室でも水は混ぜない。</text>
+<ellipse cx="549" cy="759" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="549" y="765" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >2</text>
+<text x="577" y="765" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >異常を切り分ける</text>
+<text x="534" y="802" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >透明度・流量・水質を個別に表示。</text>
+<text x="534" y="830" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >停止中の予備機は流量に含めない。</text>
+<ellipse cx="1018" cy="759" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="1018" y="765" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >3</text>
+<text x="1046" y="765" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >保守で運転が変わる</text>
+<text x="1003" y="802" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >逆洗中の枝は停止し、残りで再計算。</text>
+<text x="1003" y="830" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >水を捨てた分だけ補給量を計上する。</text>
+</g></svg>

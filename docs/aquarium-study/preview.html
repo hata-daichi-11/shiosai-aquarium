@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>しおさい水族館　展示試作室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#041323;color:#d7edf5;font:14px system-ui,sans-serif}main{height:100svh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;max-width:100vw;overflow:hidden}
+header,footer{display:flex;align-items:center;justify-content:space-between;padding:18px 3vw;gap:12px;flex-wrap:wrap}b{font-size:16px;letter-spacing:.14em;font-weight:500}
+nav{display:flex;flex-wrap:wrap;gap:5px}button{flex-shrink:0;padding:8px 14px;background:#0a2436;color:#b8d9e1;border:1px solid #244556;border-radius:24px;cursor:pointer;font:inherit;font-size:13px}button[aria-pressed=true]{background:#9ddeda;color:#041622}
+#viewport{min-height:0;position:relative;overflow:hidden}canvas{position:absolute;inset:0;touch-action:none}small{display:block;letter-spacing:.26em;font-size:10px;margin-bottom:5px;color:#85b5bf}footer{color:#95bec6}#caption{max-width:75vw;line-height:1.7}#hint{padding:2em}
+@media(max-width:700px),(max-height:480px){
+  header,footer{padding:7px 10px;gap:6px} small{display:none} b{font-size:13px}
+  nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:2px 0}button{white-space:nowrap;font-size:12px;padding:7px 9px}
+  #caption{font-size:11px;line-height:1.4}#viewport button{padding:7px}
+}
+main>*,header nav,header div{min-width:0}
+@media(max-width:700px) and (orientation:portrait){
+  header{display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:10px}
+  nav{width:100%;flex-wrap:wrap;gap:5px}
+  nav button{flex-grow:1;padding:8px 11px}
+  #viewport>div:not(#hint){flex-wrap:wrap!important;gap:5px!important}
+  #viewport button{padding:7px 9px}
+  #caption{max-width:73vw}
+}
+</style>
+<main><header><div><small>SHIOSAI　 /　 STUDY</small><b>しおさい水族館　展示試作室</b></div><nav></nav></header>
+<div id="viewport"><div id="hint">試作用パッチ適用後に、リポジトリのルートから HTTP で開いてください。WebGL が必要です。</div></div>
+<footer><div id="caption" role="status"></div><button id="pause">停止</button></footer></main>
+<script type="module">
+import * as T from '../../three.js'
+import {lightWall} from '../../fish/world.js'
+import {jellyStudy,jellyNames} from '../../fish/features.js'
+import {mola} from '../../fish/creatures.js'
+import {Pod,animalParts,poolGeom} from '../../fish/mammals.js'
+import {TIME,tankUniforms} from '../../fish/water.js'
+import {catalog,shell,canopy,volume} from './shapes.mjs'
+const $=s=>document.querySelector(s),view=$('#viewport')
+const r=new T.WebGLRenderer({antialias:true}),c=new T.PerspectiveCamera(48,1,.02,400)
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+let stopped=reduce,scene,update=()=>{},spin,pan=0,elapsed=0,last=0,unload=()=>{}
+view.replaceChildren(r.domElement)
+function resize(){const w=view.clientWidth,h=Math.max(1,view.clientHeight);r.setSize(w,h);c.aspect=w/h;c.updateProjectionMatrix();if(scene)update(0)}
+new ResizeObserver(resize).observe(view);resize()
+const texts=[
+ ['光の潮汐','壁面の実シェーダー。魚の映像は使わず、光の帯が左右の壁を渡ります。'],
+ ['マンボウ','形状と質感の確認用。ドラッグで正面や背面にも回せます。'],
+ ['ラッコ','毛色の境界と口元。ドラッグで回転します。'],
+ ['セイウチ','左右のひげ、太さが変化する牙、鼻の付け根を確認します。'],
+ ['クラゲ','七つの姿をドラッグで見比べられます。'],
+ ['着水','水面近くの試験。落下速度を変えて、泡・飛沫・霧・波紋を繰り返し表示します。'],
+ ['水槽形状','左から円・楕円・環・長円・円柱・扇形。外形を比較するため、個別に縮尺を調整しています。'],
+ ['頭上窓','ガラスの立ち上がりから頭上へ。各窓は幅7 m、曲率半径1.45 mの断面案です。'],
+ ['クジラ','シロナガスクジラ　｜　5方向から観察できます。T27 の泳ぎを追い、細部が見えるよう水の濁りを抑えています。']
+]
+const buttons=texts.map(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);$('nav').append(b);return b})
+function show(i){
+  TIME.value=0;c.up.set(0,1,0)
+  unload();unload=()=>{};elapsed=0;pan=0;update=()=>{};spin=null
+  buttons[i].scrollIntoView({block:"nearest",inline:"nearest"})
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+  $('#caption').textContent=texts[i][1]
+  scene=new T.Scene();scene.background=new T.Color(0x052036)
+  scene.add(new T.HemisphereLight(0xdceefa,0xb7d4d8,1.65))
+  const key=new T.DirectionalLight(0xfff5df,2.45);key.position.set(4,8,3);scene.add(key)
+  const rim=new T.DirectionalLight(0x60c6ff,2);rim.position.set(-3,1,-3);scene.add(rim)
+  c.position.set(0,.03,2);c.lookAt(0,0,0)
+  if(i===0){
+    const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),lightWall(7,false),3)
+    for(const [j,x,z,a] of [[0,0,-6,0],[1,-8,2,Math.PI/2],[2,8,2,-Math.PI/2]]){
+      const obj=new T.Object3D();obj.position.set(x,3.5,z);obj.rotation.y=a;obj.scale.set(16,7,1);obj.updateMatrix();mesh.setMatrixAt(j,obj.matrix)
+    }
+    scene.add(mesh);c.position.set(0,2.8,3);c.lookAt(0,3.5,-6)
+    unload=()=>{mesh.geometry.dispose();mesh.material.dispose();mesh.dispose()}
+  }else if(i<=3){
+    spin=new T.Group();scene.add(spin)
+    const parts=i===1?mola():animalParts(i===2?'otter':'walrus')
+    for(const {g,mat,lines} of parts)spin.add(lines?new T.LineSegments(g,mat):new T.Mesh(g,mat))
+    const k=i===1?1.27:2.05;spin.scale.setScalar(k*Math.min(1,c.aspect*1.16))
+    c.position.set(0,.04,2.65);c.lookAt(0,0,0)
+    update=()=>spin.rotation.y=pan+.32*Math.sin(elapsed*.5)
+    if(i===1)unload=()=>parts.forEach(({g,mat})=>{g.dispose();mat.map?.dispose();mat.dispose()})
+  }else if(i===4){
+    scene.background=new T.Color(0x03111f)
+    const notes=['薄い傘に透ける、四つの馬蹄形。','琥珀色の傘と、螺旋を描く長い口腕。','白い斑点が散る傘の下に、太い口腕が集まります。','傘の中心から縁へ伸びる細い放射管。','傘で拍動せず、八列の櫛板を光が走ります。','赤い縞の下で長い触手が少し遅れてなびきます。','丸く厚みのある青い傘と、房のような口腕。']
+    const bar=document.createElement('div')
+    bar.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;flex-wrap:nowrap;overflow-x:auto;padding:0 8px;gap:6px;justify-content:safe center'
+    view.appendChild(bar)
+    let specimen
+    function release(){
+      if(!specimen)return
+      scene.remove(specimen)
+      specimen.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+    }
+    function choose(k){
+      release();specimen=jellyStudy(k);scene.add(specimen)
+      spin=specimen;pan=0
+      const long=k===1||k===5
+      const aim=long?-.93:k===0?-.16:k===4?.15:.045
+      $('#caption').textContent=jellyNames[k]+'　｜　'+notes[k]+'　左右にドラッグして観察。'
+      update=()=>{
+        const z=(long?6.28:4.16)*Math.max(1,.82/c.aspect)
+        const a=(k===0?.97:k===3?.67:.12)+Math.sin(pan)*1.07
+        c.position.set(z*Math.sin(pan)*Math.cos(a),aim+z*Math.sin(a),z*Math.cos(pan)*Math.cos(a))
+        c.lookAt(0,aim-(c.aspect < .94 ? .34 : .18),0)
+      }
+      Array.from(bar.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===k))
+      TIME.value=0;elapsed=0;update();r.render(scene,c)
+    }
+    jellyNames.forEach((name,k)=>{
+      const b=document.createElement('button')
+      b.textContent=name;b.onclick=()=>{choose(k);b.scrollIntoView({block:"nearest",inline:"nearest"})};bar.appendChild(b)
+    })
+    choose(0);unload=()=>{release();bar.remove()}
+  }else if(i===5){
+    const data={x:-18,z:-18,d:36,w:36,depth:10,round:1,shelf:0,rot:0,kind:'pool',tone:1}
+    const pool=poolGeom(data),pod=new Pod('orca',1,pool,scene,tankUniforms(data,pool.box))
+    pod.meshes.forEach(m=>m.visible=false)
+    const surface=new T.Mesh(new T.CircleGeometry(17.7,96),new T.MeshPhongMaterial({color:0x07587f,transparent:true,opacity:.6,depthWrite:false}))
+    surface.rotation.x=-Math.PI/2;surface.position.y=.074;scene.add(surface)
+    c.position.set(0,3.8,12);c.lookAt(0,1.1,0)
+    let seen=-1
+    update=dt=>{const loop=Math.floor(elapsed/3.5);if(loop!==seen){pod.spl.emit(0,0,6,{type:"hit",fx:.8,fz:.6,vn:loop%2?6:11,weight:1});seen=loop}pod.spl.step(dt)}
+    unload=()=>{pod.dispose();surface.geometry.dispose();surface.material.dispose()}
+  }else if(i===8){
+    key.position.set(2,8,5);key.intensity=3.1
+    const box={min:new T.Vector3(-99.9,.63,-203.9),max:new T.Vector3(99.9,20.78,-144.1)}
+    const bounds={box,round:null,shelf:null,surf:20.87}
+    const U=tankUniforms({tone:2,h:21,w:200,d:60},box);U.uAbs.value.multiplyScalar(.19);U.uCaus.value=2.2;U.uCausS.value=.72;const pod=new Pod('bluewhale',3,bounds,scene,U)
+    pod.track.dist[0]=3*pod.track.half+Math.PI*pod.track.R
+    const per=4*pod.track.half+2*Math.PI*pod.track.R
+    for(let j=1;j<3;j++)pod.track.dist[j]=(pod.track.dist[0]+j*per/3)%per
+    const follow=(pose,j)=>{
+      const mt=new T.Matrix4().fromArray(pod.im.array,16*j)
+      const ref=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(mt)
+      if(pose===1){
+        c.position.copy(ref(.56,.044,-.277))
+        c.lookAt(ref(.33,-.004,-.01))
+      }else if(pose===2){
+        c.position.copy(ref(.14,.985,-.12))
+        c.lookAt(ref(0,0,0))
+      }else if(pose===3){
+        c.position.copy(ref(.28,-.245,-.19))
+        c.lookAt(ref(.12,0,-.03))
+      }else if(pose===4){
+        c.position.copy(ref(-.77,.215,-.28))
+        c.lookAt(ref(-.345,0,.0))
+      }else{
+        c.position.copy(ref(.26,-.058,-.86*Math.max(1,1.37/c.aspect)))
+        c.lookAt(ref(.045,.0,.0))
+      }
+    }
+    const bar=document.createElement('div')
+    bar.style.cssText='position:absolute;bottom:10px;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:0 10px'
+    let angle=0
+    const modes=['全身','顔と目','背中','見上げる','尾びれ']
+    const choose=j=>{
+      angle=j
+      Array.from(bar.children).forEach((b,k)=>b.setAttribute('aria-pressed',k===j))
+      update(0);r.render(scene,c)
+    }
+    modes.forEach((a,j)=>{const b=document.createElement('button');b.textContent=a;b.onclick=()=>choose(j);bar.appendChild(b)})
+    view.appendChild(bar)
+    const specks=new Float32Array(3200*3)
+    for(let k=0;k<specks.length;k+=3){specks[k]=Math.random()*200-100;specks[k+1]=Math.random()*20;specks[k+2]=-144-60*Math.random()}
+    const pts=new T.BufferGeometry()
+    pts.setAttribute('position',new T.BufferAttribute(specks,3))
+    const dust=new T.Points(pts,new T.PointsMaterial({color:0xb4e9ec,opacity:.29,transparent:true,depthWrite:false,size:.024}))
+    scene.add(dust)
+    const sky=new T.Mesh(new T.SphereGeometry(280,32,24),new T.ShaderMaterial({
+      side:T.BackSide,depthWrite:false,
+      vertexShader:`varying vec3 pos;
+      void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      uniforms:{t:TIME},
+      fragmentShader:`varying vec3 pos;uniform float t;
+      void main(){
+        vec3 d=normalize(pos);
+        float l=dot(d,normalize(vec3(-.35,.85,-.52)));
+        vec2 p=d.xz/max(.045,d.y+.45);
+        float col=.5+.5*sin(10.*p.x+3.*sin(7.*p.y+t*.3)+t*.19);
+        float a=pow(max(0.,l),4.)*(.7+.3*col);
+        vec3 c=mix(vec3(.001,.012,.028),vec3(.017,.19,.285),smoothstep(-.55,.92,d.y));
+        c+=vec3(.09,.56,.70)*a+.36*pow(max(0.,l),32.);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`
+    }))
+    scene.add(sky)
+    update=dt=>{
+      const steps=Math.max(1,Math.ceil(dt*30))
+      for(let n=0;n<steps;n++)pod.step(dt/steps,elapsed)
+      follow(angle,0)
+      sky.position.copy(c.position)
+      const f=angle===2?new T.Vector3(0,0,1):new T.Vector3(0,1,0)
+      c.up.copy(f);follow(angle,0)
+    }
+    choose(0)
+    unload=()=>{bar.remove();pod.dispose();for(const mesh of [sky,dust]){mesh.geometry.dispose();mesh.material.dispose()}}
+  }else{
+    spin=new T.Group();scene.add(spin)
+    const objects=[]
+    for(let j=0;j<(i===6?6:3);j++){
+      const p=Object.values(catalog)[j],g=i===6?shell(T,p):canopy(T)
+      const mat=new T.MeshPhongMaterial({color:i===6?0x148baf:0x4067cd,side:T.DoubleSide,transparent:true,opacity:.59})
+      const mesh=new T.Mesh(g,mat),edge=new T.LineSegments(new T.EdgesGeometry(g,13),new T.LineBasicMaterial({color:0xa9eeef}))
+      mesh.add(edge);objects.push(mesh,edge)
+      if(i===6){
+        g.computeBoundingBox();const b=g.boundingBox,ctr=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3())
+        const s=3.0/Math.max(size.x,size.z);mesh.scale.setScalar(s)
+        mesh.position.copy(ctr).multiplyScalar(-s);mesh.position.x+=(j%3-1)*4.5;mesh.position.z+=j<3?-2.4:2.4
+        mesh.name=p.title+' '+volume(p).toFixed(1)+' m³'
+      }else mesh.position.set((j-1)*7.42,-1.85,0)
+      spin.add(mesh)
+    }
+    if(i===6){c.position.set(0,12,8);c.position.multiplyScalar(Math.max(1,1.18/c.aspect))}
+    else c.position.set(-7,0,7)
+    c.lookAt(0,0,0);update=()=>spin.rotation.y=pan+.1*Math.sin(elapsed*.5)
+    unload=()=>objects.forEach(o=>{o.geometry.dispose();o.material.dispose()})
+  }
+  TIME.value=0;update(0);r.render(scene,c)
+}
+view.onpointerdown=e=>{if(spin&&e.target===r.domElement)view.setPointerCapture(e.pointerId)}
+view.onpointermove=e=>{if(spin&&view.hasPointerCapture(e.pointerId)){pan+=e.movementX*.014;update(0);r.render(scene,c)}}
+const pause=$('#pause');function label(){pause.textContent=stopped?'再生':'停止'}
+pause.onclick=()=>{stopped=!stopped;label()};label()
+show(4)
+function frame(now){
+  const dt=Math.min(.07,(now-last)*.001);last=now
+  if(!stopped){elapsed+=dt;TIME.value=elapsed;update(dt)}
+  r.render(scene,c);requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>

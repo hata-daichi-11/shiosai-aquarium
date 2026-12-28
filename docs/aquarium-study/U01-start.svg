@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 960" width="1520" height="960" role="img"><title>待機画面　光と館内図だけで迎える</title><desc>ゲームの読み込みを待つ間に表示する比較案。写真、生成画像、擬似の進捗率を使わず、文字組みと実際の形状だけで構成。</desc><g font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif">
+<rect x="0" y="0" width="1520" height="960" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1520" height="9" rx="0" fill="#0a2a40" stroke="none" stroke-width="1" />
+<text x="53" y="49" text-anchor="start" font-size="17" fill="#066688" font-weight="700" letter-spacing="2.2" >SHIOSAI   /   AQUARIUM STUDIES</text>
+<text x="54" y="106" text-anchor="start" font-size="38" fill="#0a2a40" font-weight="700" letter-spacing="0" >待機画面　光と館内図だけで迎える</text>
+<text x="55" y="145" text-anchor="start" font-size="20" fill="#3d6473" font-weight="400" letter-spacing="0" >ゲームの読み込みを待つ間に表示する比較案。写真、生成画像、擬似の進捗率を使わず、文字組みと実際の形状だけで構成。</text>
+<text x="1466" y="57" text-anchor="end" font-size="30" fill="#0a2a40" font-weight="700" letter-spacing="1.6" >U 01</text>
+<text x="1466" y="102" text-anchor="end" font-size="18" fill="#3d6473" font-weight="500" letter-spacing="2" >しおさい水族館</text>
+<path d="M54,172 L1466,172" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M54,894 L1466,894" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="54" y="931" text-anchor="start" font-size="16" fill="#3d6473" font-weight="400" letter-spacing="0" >2026.12.28     /     参照  be4d524      •      ゲーム用の設計案。実施設の施工・飼育基準には使用できません。</text>
+<text x="1466" y="931" text-anchor="end" font-size="15" fill="#066688" font-weight="700" letter-spacing="1.8" >SHIOSAI     +     DESIGN REFERENCE</text>
+<defs><radialGradient id="bg" cx=".5" cy="0" r=".95"><stop stop-color="#0b3a4d"/><stop offset="1" stop-color="#020a14"/></radialGradient><linearGradient id="thread"><stop stop-color="#0b3449"/><stop offset=".5" stop-color="#b7ffed"/><stop offset="1" stop-color="#0b3449"/></linearGradient></defs>
+<rect x="54" y="212" width="694" height="397" rx="6" fill="url(#bg)" stroke="none" stroke-width="0" />
+<rect x="772" y="212" width="694" height="397" rx="6" fill="url(#bg)" stroke="none" stroke-width="0" />
+<text x="401" y="348" text-anchor="middle" font-size="12" fill="#a9deea" font-weight="500" letter-spacing="3.1" >SHIOSAI   /   AQUARIUM</text>
+<text x="401" y="413" text-anchor="middle" font-size="36" fill="#ffffff" font-weight="400" letter-spacing="5.8" font-family="Noto Serif CJK JP, Yu Mincho, serif">しおさい水族館</text>
+<rect x="252" y="450" width="298" height="1.6" rx="0" fill="url(#thread)" stroke="none" stroke-width="1" />
+<text x="401" y="487" text-anchor="middle" font-size="13" fill="#a9deea" font-weight="400" letter-spacing="0" >展示ホールを準備しています</text>
+<text x="810" y="347" text-anchor="start" font-size="11" fill="#a9deea" font-weight="500" letter-spacing="2.6" >SHIOSAI  /  AQUARIUM</text>
+<text x="810" y="409" text-anchor="start" font-size="28" fill="#ffffff" font-weight="400" letter-spacing="2.2" >しおさい水族館</text>
+<text x="810" y="472" text-anchor="start" font-size="14" fill="#bae9d8" font-weight="400" letter-spacing="0" >館内図を読み込んでいます</text>
+<g transform="translate(1261 486) scale(.955)">
+<path d="M-168,-88v36M-128,-88v16M-128,-68v16M-124,-84v12M-124,-68v12M-124,-20v32M-110,-208v96M-96,-84v12M-96,-68v12M-96,-20v2M-96,12v20M-88,-81v9M-88,-68v9M-76,-112v31M-76,-59v41M-71,-112v31M-71,-59v41M-58,-81v17M-50,-18v21M-50,7v25M-34,-108v44M-34,-59v13M-34,-12v15M-34,7v15M-18,-24v12M-10,-36v12M-8,22v12M-3,-46v10M-2,-112v4M2,-112v4M3,-46v10M8,22v12M10,-36v12M14,-46v9M18,-24v12M32,-46v9M34,-108v34M34,-70v24M34,-12v15M34,7v15M38,-111v37M38,-70v26M50,-23v26M50,7v14M52,24v13M58,-44v11M60,21v3M75,-112v1M81,-112v1M90,-44v11M93,-42v17M100,21v3M104,-44v2M104,-25v2M108,-44v21M108,24v13M110,-208v96M110,-23v16M110,-3v24M118,-111v67M122,-30v23M122,-3v17M130,-54v24M166,-54v68M-110,-208h220M-110,-112h34M-71,-112h69M2,-112h73M81,-112h29M38,-111h37M81,-111h37M-34,-108h32M2,-108h32M-168,-88h40M-124,-84h28M-88,-81h12M-71,-81h13M34,-74h4M-128,-72h4M-96,-72h8M34,-70h4M-128,-68h4M-96,-68h8M-58,-64h24M-88,-59h12M-71,-59h37M-124,-56h28M130,-54h36M-168,-52h40M-34,-46h31M3,-46h11M32,-46h2M38,-44h20M90,-44h14M108,-44h10M93,-42h11M14,-37h18M-10,-36h7M3,-36h7M58,-33h32M122,-30h8M93,-25h11M-18,-24h8M10,-24h8M50,-23h54M108,-23h2M-124,-20h28M-96,-18h20M-71,-18h21M-34,-12h16M18,-12h16M110,-7h12M110,-3h12M-50,3h16M34,3h16M-50,7h16M34,7h16M-124,12h28M122,14h44M50,21h10M100,21h10M-34,22h26M8,22h26M52,24h8M100,24h8M-96,32h46M-8,34h16M52,37h56" stroke="#678797" fill="none" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="-12" y="4" width="24" height="4" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-16" y="12" width="4" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="12" y="12" width="4" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="4" y="24" width="3" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-17" y="-24" width="14" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="4" y="-24" width="14" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-3" y="-13" width="6" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-16" y="-9" width="2" height="4" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="14" y="-9" width="2" height="4" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-34" y="-11" width="3" height="14" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-34" y="7" width="3" height="14" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-28" y="-4" width="4" height="4" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-24" y="13" width="4" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="24" y="-2" width="5" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-9" y="-35" width="6" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="3" y="-35" width="6" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-3" y="-30" width="6" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-93" y="-7" width="16" height="10" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-69" y="-7" width="16" height="10" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-93" y="7" width="10" height="8" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-63" y="7" width="10" height="8" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="64" y="-11" width="32" height="19" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="52" y="-10" width="8" height="14" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="101" y="4" width="6" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="53" y="6" width="6" height="2" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<ellipse cx="0" cy="-74" rx="18" ry="18" fill="#468897" stroke="#a9deea" stroke-width="0.8"/>
+<rect x="-32" y="-92" width="5" height="24" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="27" y="-92" width="5" height="24" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="42" y="-110" width="72" height="30" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-94" y="20" width="28" height="9" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="55" y="26" width="49" height="8" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-164" y="-88" width="32" height="10" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-166" y="-75" width="12" height="22" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<ellipse cx="144" cy="-8" rx="12" ry="12" fill="#468897" stroke="#a9deea" stroke-width="0.8"/>
+<rect x="-122" y="0" width="12" height="10" rx="0" fill="#468897" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="67" y="-44" width="22" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-86" y="-80" width="9" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-71" y="-80" width="11" height="3" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<rect x="-100" y="-204" width="200" height="60" rx="0" fill="#257888" stroke="#74c7cf" stroke-width="0.6" />
+<ellipse cx="0.5" cy="31.5" rx="5" ry="5" fill="#ffdbb8" stroke="#ad480d" stroke-width="1"/>
+</g>
+<ellipse cx="80" cy="658" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="80" y="664" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >A</text>
+<text x="108" y="664" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >一筋の光　｜　パッチに収録</text>
+<text x="65" y="701" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >短い起動時間を想定。発光する水平線の幅だけをゆっくり変える。</text>
+<text x="65" y="729" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >失敗時は、同じ画面でエラー情報と「再読み込み」を表示する。</text>
+<ellipse cx="805" cy="658" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="805" y="664" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >B</text>
+<text x="833" y="664" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >館内図　｜　比較案</text>
+<text x="790" y="701" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >実際の 47,827 マスの外形と水槽を描く。入口はあんず色の点。</text>
+<text x="790" y="729" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >保存データを選ぶときに、その館の輪郭を先に見せる。</text>
+<rect x="54" y="790" width="1412" height="74" rx="6" fill="#e1f3f6" stroke="none" stroke-width="0" />
+<text x="83" y="836" text-anchor="start" font-size="21" fill="#066688" font-weight="600" letter-spacing="0" >C　描画完了後は、実際に動いている大水槽へ。待ち時間を演出するための追加タイマーは置かない。</text>
+</g></svg>

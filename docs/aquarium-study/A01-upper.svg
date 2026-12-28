@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 960" width="1520" height="960" role="img"><title>2F　ジンベエザメ館の回廊をつなぐ</title><desc>西階段から上がり、中央で水槽と向き合い、東階段へ抜ける。頭上の飼育員通路と来館者の経路を分ける。</desc><g font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif">
+<rect x="0" y="0" width="1520" height="960" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1520" height="9" rx="0" fill="#0a2a40" stroke="none" stroke-width="1" />
+<text x="53" y="49" text-anchor="start" font-size="17" fill="#066688" font-weight="700" letter-spacing="2.2" >SHIOSAI   /   AQUARIUM STUDIES</text>
+<text x="54" y="106" text-anchor="start" font-size="38" fill="#0a2a40" font-weight="700" letter-spacing="0" >2F　ジンベエザメ館の回廊をつなぐ</text>
+<text x="55" y="145" text-anchor="start" font-size="20" fill="#3d6473" font-weight="400" letter-spacing="0" >西階段から上がり、中央で水槽と向き合い、東階段へ抜ける。頭上の飼育員通路と来館者の経路を分ける。</text>
+<text x="1466" y="57" text-anchor="end" font-size="30" fill="#0a2a40" font-weight="700" letter-spacing="1.6" >A 01</text>
+<text x="1466" y="102" text-anchor="end" font-size="18" fill="#3d6473" font-weight="500" letter-spacing="2" >しおさい水族館</text>
+<path d="M54,172 L1466,172" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M54,894 L1466,894" stroke="#b4cbd0" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="54" y="931" text-anchor="start" font-size="16" fill="#3d6473" font-weight="400" letter-spacing="0" >2026.12.28     /     参照  be4d524      •      ゲーム用の設計案。実施設の施工・飼育基準には使用できません。</text>
+<text x="1466" y="931" text-anchor="end" font-size="15" fill="#066688" font-weight="700" letter-spacing="1.8" >SHIOSAI     +     DESIGN REFERENCE</text>
+<rect x="61" y="199" width="21" height="16" rx="2" fill="#a9deea" stroke="#3d6473" stroke-width="0.7" />
+<text x="92" y="215" text-anchor="start" font-size="17" fill="#3d6473" font-weight="500" letter-spacing="0" >既存の大水槽</text>
+<rect x="275" y="199" width="21" height="16" rx="2" fill="#dfe7e8" stroke="#3d6473" stroke-width="0.7" />
+<text x="306" y="215" text-anchor="start" font-size="17" fill="#3d6473" font-weight="500" letter-spacing="0" >既存の来館者用床</text>
+<rect x="510" y="199" width="21" height="16" rx="2" fill="#bae9d8" stroke="#3d6473" stroke-width="0.7" />
+<text x="541" y="215" text-anchor="start" font-size="17" fill="#3d6473" font-weight="500" letter-spacing="0" >増設する床・昇降機</text>
+<rect x="773" y="199" width="21" height="16" rx="2" fill="#ffdbb8" stroke="#3d6473" stroke-width="0.7" />
+<text x="804" y="215" text-anchor="start" font-size="17" fill="#3d6473" font-weight="500" letter-spacing="0" >飼育員用</text>
+<rect x="54" y="242" width="916" height="619" rx="8" fill="#f6f9f8" stroke="#b4cbd0" stroke-width="1" />
+<rect x="102" y="294" width="800" height="525" rx="0" fill="#ffffff" stroke="#b4cbd0" stroke-width="2" />
+<rect x="142" y="294" width="720" height="300" rx="0" fill="#a9deea" stroke="#066688" stroke-width="2" />
+<path d="M142,284 L862,284" stroke="#3d6473" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M142,278 L142,290" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M862,278 L862,290" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<text x="502" y="276" text-anchor="middle" font-size="17" fill="#3d6473" font-weight="600" letter-spacing="0" >72 m</text>
+<rect x="474.5" y="294" width="55" height="300" rx="0" fill="#e1f3f6" stroke="#066688" stroke-width="1" stroke-dasharray="6 5"/>
+<rect x="102" y="594" width="260" height="40" rx="0" fill="#dfe7e8" stroke="#3d6473" stroke-width="2" />
+<rect x="642" y="594" width="260" height="40" rx="0" fill="#dfe7e8" stroke="#3d6473" stroke-width="2" />
+<rect x="362" y="594" width="280" height="40" rx="0" fill="#bae9d8" stroke="#007465" stroke-width="2" />
+<rect x="102" y="554" width="40" height="40" rx="0" fill="#ffdbb8" stroke="#ad480d" stroke-width="2" />
+<rect x="102" y="334" width="40" height="220" rx="0" fill="#ffdbb8" stroke="#ad480d" stroke-width="1" />
+<path d="M122,574 L122,344" stroke="#ad480d" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" />
+<path d="M116.35,355.71 L122,344 L127.65,355.71 Z" stroke="#ad480d" fill="#ad480d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="162" y="634" width="30" height="120" rx="0" fill="#ffffff" stroke="#3d6473" stroke-width="1.5" />
+<path d="M162,634 L192,634" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,644 L192,644" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,654 L192,654" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,664 L192,664" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,674 L192,674" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,684 L192,684" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,694 L192,694" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,704 L192,704" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,714 L192,714" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,724 L192,724" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,734 L192,734" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M162,744 L192,744" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="832" y="634" width="30" height="120" rx="0" fill="#ffffff" stroke="#3d6473" stroke-width="1.5" />
+<path d="M832,634 L862,634" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,644 L862,644" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,654 L862,654" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,664 L862,664" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,674 L862,674" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,684 L862,684" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,694 L862,694" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,704 L862,704" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,714 L862,714" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,724 L862,724" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,734 L862,734" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M832,744 L862,744" stroke="#3d6473" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="222" y="634" width="40" height="40" rx="0" fill="#bae9d8" stroke="#007465" stroke-width="2" />
+<text x="242" y="660" text-anchor="middle" font-size="15" fill="#007465" font-weight="700" letter-spacing="0" >EV</text>
+<rect x="742" y="634" width="40" height="40" rx="0" fill="#bae9d8" stroke="#007465" stroke-width="2" />
+<text x="762" y="660" text-anchor="middle" font-size="15" fill="#007465" font-weight="700" letter-spacing="0" >EV</text>
+<text x="322" y="434" text-anchor="middle" font-size="24" fill="#0a2a40" font-weight="700" letter-spacing="0" >T22　ジンベエザメ</text>
+<text x="322" y="474" text-anchor="middle" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >水槽高 15.6 m</text>
+<text x="682" y="434" text-anchor="middle" font-size="20" fill="#066688" font-weight="600" letter-spacing="0" >1F トンネルの投影</text>
+<path d="M682,454 L682,474 L530.5,474" stroke="#066688" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M542.21,479.65 L530.5,474 L542.21,468.35 Z" stroke="#066688" fill="#066688" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M177,749 L177,614 L847,614 L847,749" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M852.65,737.29 L847,749 L841.35,737.29 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<ellipse cx="177" cy="614" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="177" y="620" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >1</text>
+<ellipse cx="502" cy="614" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="502" y="620" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >2</text>
+<ellipse cx="847" cy="614" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="847" y="620" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >3</text>
+<path d="M502,590 L502,544" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M496.35,555.71 L502,544 L507.65,555.71 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M362,678 L642,678" stroke="#007465" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M362,672 L362,684" stroke="#007465" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M642,672 L642,684" stroke="#007465" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<text x="502" y="670" text-anchor="middle" font-size="17" fill="#007465" font-weight="600" letter-spacing="0" >新設 28 × 4 m</text>
+<text x="502" y="744" text-anchor="middle" font-size="19" fill="#3d6473" font-weight="600" letter-spacing="0" >1F 大窓前の吹き抜け</text>
+<text x="152" y="794" text-anchor="start" font-size="17" fill="#3d6473" font-weight="600" letter-spacing="0" >西階段</text>
+<text x="802" y="794" text-anchor="start" font-size="17" fill="#3d6473" font-weight="600" letter-spacing="0" >東階段</text>
+<rect x="432" y="784" width="50" height="7" rx="0" fill="#0a2a40" stroke="#0a2a40" stroke-width="1" />
+<rect x="482" y="784" width="50" height="7" rx="0" fill="#ffffff" stroke="#0a2a40" stroke-width="1" />
+<text x="432" y="813" text-anchor="start" font-size="15" fill="#3d6473" font-weight="400" letter-spacing="0" >0</text>
+<text x="532" y="813" text-anchor="end" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >10 m</text>
+<text x="937" y="272" text-anchor="middle" font-size="17" fill="#0a2a40" font-weight="700" letter-spacing="0" >N</text>
+<path d="M937,280 L928,309 L937,303 L946,309 Z" stroke="#0a2a40" fill="#0a2a40" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<ellipse cx="1019" cy="264" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="1019" y="270" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >1</text>
+<text x="1047" y="270" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >西から水槽の中層へ</text>
+<text x="1004" y="307" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >床高は既存の +7.0 m。</text>
+<text x="1004" y="335" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >階段は幅 3 m、水平長 12 m。</text>
+<text x="1004" y="363" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >上階への出入口を手すりで塞がない。</text>
+<ellipse cx="1019" cy="431" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="1019" y="437" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >2</text>
+<text x="1047" y="437" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >頭上の個体を追う</text>
+<text x="1004" y="474" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >中央は (78, +8.62, −78) の目線。</text>
+<text x="1004" y="502" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >正面は北。上下階で個体 ID と時刻を</text>
+<text x="1004" y="530" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >共有し、同じ群れが横切るようにする。</text>
+<ellipse cx="1019" cy="599" rx="16" ry="16" fill="#007465" stroke="#ffffff" stroke-width="1.8"/>
+<text x="1019" y="605" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >3</text>
+<text x="1047" y="605" text-anchor="start" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >東へ抜ける</text>
+<text x="1004" y="642" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >両側に 4 m 角の EV 候補を確保。</text>
+<text x="1004" y="670" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >階段と別に段差のない経路を用意する。</text>
+<text x="1004" y="698" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >屋上 +16.3 m は職員側として扱う。</text>
+<rect x="1004" y="747" width="462" height="114" rx="8" fill="#e1f3f6" stroke="none" stroke-width="1" />
+<text x="1024" y="781" text-anchor="start" font-size="18" fill="#066688" font-weight="700" letter-spacing="0" >座標と実装の要点</text>
+<text x="1024" y="812" text-anchor="start" font-size="18" fill="#0a2a40" font-weight="500" letter-spacing="0" >x = 38〜118、z = −80〜−76</text>
+<text x="1024" y="840" text-anchor="start" font-size="17" fill="#0a2a40" font-weight="400" letter-spacing="0" >両端を含む幅 80 m の床として判定する。</text>
+</g></svg>
