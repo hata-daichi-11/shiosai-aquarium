@@ -125,12 +125,15 @@ export function waterPatch(mat, U, o = {}) {
           float sl = .35 + .75 * shaftLight(vWP, uTime);
           // 照明は水面の上から：上を向いた面ほど明るく、深いほど暗い
           outgoingLight += diffuseColor.rgb * uLampCol * (cs * (.04 + cU * cU * .9) * uCaus * sl + cU * .18) * dep * (1.0 - smoothstep(uBoxMax.y - .12, uBoxMax.y + .03, vWP.y));
+          ${o.fill ? `// 大きな生き物：水が散らした光が下や横からも回り込む（腹が真っ黒な切り絵に見えないように）
+          { float dn = clamp(-vWN.y * (gl_FrontFacing ? 1.0 : -1.0), 0.0, 1.0);
+            outgoingLight += diffuseColor.rgb * mix(uScatTop, vec3(.55, .7, .8), .45) * (.32 + .55 * dn) * ${o.fill.toFixed(2)} * (1.0 - smoothstep(uBoxMax.y - .12, uBoxMax.y + .03, vWP.y)); }` : ''}
         }
         #include <opaque_fragment>
         gl_FragColor.rgb = waterTint(gl_FragColor.rgb, vWP);`)
   }
   const key = mat.customProgramCacheKey?.() || ''
-  mat.customProgramCacheKey = () => key + '|water' + (o.sway ? 's' : '') + (o.sand ? 'd' : '')
+  mat.customProgramCacheKey = () => key + '|water' + (o.sway ? 's' : '') + (o.sand ? 'd' : '') + (o.fill ? 'f' + o.fill : '')
   return mat
 }
 
@@ -559,7 +562,8 @@ export function makeTank(o, theme, opt = {}) {
     // 奥の壁：水槽の水の色の背景（上ほど明るい）。建物の壁が透けて見えると、空の箱のように見えるので
     const H = size.y, sd = opt.back, along = sd === 'n' || sd === 's', w = along ? size.x : size.z
     const pl = new T.Mesh(new T.PlaneGeometry(w, H + .1), new T.MeshBasicMaterial({ map: backTex(U.uScatTop.value, U.uScat.value), toneMapped: false, fog: false }))
-    const e = Math.min(.25, (along ? size.z : size.x) * .06)
+    // 大きな水槽ほど奥の壁から離す（遠くから見ると、近すぎる面どうしで壁の目地が点々に透ける）
+    const e = Math.min(Math.max(size.x, size.z) > 60 ? 1.2 : .25, (along ? size.z : size.x) * .06)
     if (sd === 'n') pl.position.set(mid.x, mid.y, wbox.min.z + e)
     if (sd === 's') { pl.position.set(mid.x, mid.y, wbox.max.z - e); pl.rotation.y = Math.PI }
     if (sd === 'w') { pl.position.set(wbox.min.x + e, mid.y, mid.z); pl.rotation.y = Math.PI / 2 }

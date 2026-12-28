@@ -216,18 +216,25 @@ export const ANIMALS = {
     skin: { wr: .45, bump: .5, pleat: [.035, .47, 30], scar: 9, str: 2.6, rough: .58, ns: 1.1 },
     name: 'シロナガスクジラ', L: 36, v: 3.6, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: .55, piv: .03, dmax: 21, solo: true, glide: .06,
     breath: [40, 90], wet: .45,
-    top: [[0, .004], [.04, .02], [.12, .034], [.2, .046], [.3, .062], [.45, .07], [.62, .062], [.78, .044], [.9, .022], [1, .008]],
-    bot: [[0, .006], [.04, .032], [.12, .058], [.25, .068], [.42, .066], [.6, .05], [.78, .028], [.9, .014], [1, .006]],
-    wid: [[0, .01], [.04, .042], [.12, .06], [.3, .07], [.52, .064], [.7, .042], [.8, .024], [.9, .01], [1, .007]],
-    sqTop: [[0, .45], [.16, .5], [.28, .92]],
+    top: [[0, .007], [.02, .014], [.07, .021], [.13, .027], [.17, .036], [.195, .04], [.22, .039], [.3, .05], [.45, .058], [.6, .054], [.72, .044], [.82, .034], [.9, .024], [.96, .012], [1, .006]],
+    bot: [[0, .008], [.02, .018], [.06, .032], [.14, .05], [.24, .062], [.34, .062], [.48, .056], [.62, .044], [.76, .028], [.88, .016], [.96, .009], [1, .005]],
+    wid: [[0, .012], [.02, .028], [.06, .044], [.12, .054], [.2, .058], [.32, .062], [.48, .058], [.62, .046], [.74, .03], [.84, .016], [.92, .009], [1, .007]],
+    sqTop: [[0, .38], [.15, .42], [.22, .7], [.3, .92]],
     extras(add) {
-      add(fin([[0, 0], [.035, 0], [.004, .028], [-.012, .026]], .004, M(-.27, .055, 0), 'top'))
-      for (const s of [-1, 1]) add(flipper([[.03, 0], [-.02, 0], [-.05, .06], [-.07, .12], [-.045, .125], [.01, .06]], .006, .27, -.045, .055, s, .7, 'top', .4))
+      add(fin([[0, 0], [.03, 0], [.006, .016], [-.01, .02], [-.016, .016]], .004, M(-.25, .05, 0), 'top'))
+      for (const s of [-1, 1]) add(flipper([[.022, 0], [-.014, 0], [-.04, .05], [-.058, .1], [-.05, .118], [-.03, .1], [.004, .045]], .005, .25, -.04, .05, s, .8, 'top', .35))
       add(fin([[.02, 0], [.015, -.03], [-.015, -.09], [-.045, -.12], [-.07, -.1], [-.05, -.03], [-.06, 0], [-.05, .03], [-.07, .1], [-.045, .12], [-.015, .09], [.015, .03]], .006, M(-.47, .003, 0, -Math.PI / 2), 'auto'))
     },
     paint(g, w, h) {
       bands(g, w, h, [[0, '#4c6577'], [.35, '#5d7789'], [.7, '#6f899a'], [1, '#8aa1af']])
       for (let k = 0; k < 9000; k++) { const x = Math.random() * w, y = Math.random() * h, a = .05 + .12 * vnoise(x / 40, y / 25); g.fillStyle = Math.random() < .55 ? `rgba(175,198,212,${a})` : `rgba(35,52,64,${a})`; g.beginPath(); g.ellipse(x, y, rnd(1, 4), rnd(.7, 2.5), Math.random() * 3, 0, TAU); g.fill() }
+      // 口のライン：鼻先から目の下まで、ゆるく弧を描く（上あごのふち）
+      both(g, h, Y => { g.strokeStyle = 'rgba(14,22,30,.9)'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, Y(.3)); g.quadraticCurveTo(.08 * w, Y(.31), .165 * w, Y(.275)); g.stroke()
+        g.strokeStyle = 'rgba(200,214,222,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, Y(.31)); g.quadraticCurveTo(.08 * w, Y(.322), .165 * w, Y(.285)); g.stroke() })
+      // 噴気孔（2つ並んだ細いすじ）と、その前の盛り上がりのかげ
+      for (const dv of [-.01, .01]) { g.fillStyle = 'rgba(15,22,28,.7)'; g.beginPath(); g.ellipse(.2 * w, (dv < 0 ? dv + 1 : dv) * h, .005 * w, .0025 * h, 0, 0, TAU); g.fill() }
+      // 背中の大きく濃いまだら（シロナガスクジラの特徴）
+      for (let k = 0; k < 700; k++) { const x = (.18 + Math.random() * .8) * w, v = Math.random() * .34, y = (Math.random() < .5 ? v : 1 - v) * h; g.fillStyle = Math.random() < .5 ? 'rgba(150,175,190,.16)' : 'rgba(28,42,54,.18)'; g.beginPath(); g.ellipse(x, y, rnd(4, 14), rnd(2, 7), Math.random() * 3, 0, TAU); g.fill() }
       // のどの畝のあいだの、少し明るい肌
       g.fillStyle = 'rgba(190,205,214,.18)'; g.fillRect(.03 * w, .36 * h, .44 * w, .28 * h)
       grain(g, w, h, .03)
@@ -532,7 +539,7 @@ function swimMat(src, d, U) {
         transformed.z += aSw.y * xc * xc * .45;`)
   }
   m.customProgramCacheKey = () => 'shiosai-mammal'
-  return waterPatch(m, U)
+  return waterPatch(m, U, { fill: d.L > 10 ? 2.2 : .7 })
 }
 
 /* ================= プール：泳げる範囲・水面・上陸場 ================= */
@@ -913,7 +920,7 @@ const SPRAY_VS = `attribute float aSize,aLife,aType; varying float vLife,vType;
     vLife=aLife; vType=aType;
     vec4 mv=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*mv;
-    gl_PointSize=clamp(aSize*480./max(-mv.z,.1),1.6,74.);
+    gl_PointSize=clamp(aSize*560./max(-mv.z,.1),1.8,96.);
   }`
 const SPRAY_FS = `varying float vLife,vType;
   void main(){
@@ -924,8 +931,8 @@ const SPRAY_FS = `varying float vLife,vType;
     float rim=smoothstep(.35,.8,r)*edge;
     float sheen=1.-smoothstep(0.,.22,length(q-vec2(-.15,-.17)));
     float a=vType<0. ? .12*edge+.58*rim+.54*sheen :
-      vType>1. ? .18*(1.-smoothstep(.03,1.,r)) : .58*edge+.32*sheen;
-    gl_FragColor=vec4(mix(vec3(.64,.86,1.),vec3(1.),min(1.,sheen+.45)),fade*a);
+      vType>1. ? .26*(1.-smoothstep(.0,1.,r)) : .85*(1.-smoothstep(.15,1.,r))+.15*sheen;
+    gl_FragColor=vec4(mix(vec3(.74,.9,1.),vec3(1.),min(1.,sheen+.6)),fade*a);
     #include <colorspace_fragment>
   }`
 let patchTex = null
@@ -986,7 +993,7 @@ function makeSheet(root) {
         float n=vn(q)*.6+vn(q*2.3+7.)*.4;
         float breakup=smoothstep(.08+.62*t+.2*v, .3+.62*t+.2*v, n);
         float edge=smoothstep(.7,1.,v);
-        float a=(.5+.4*edge)*breakup*(1.-smoothstep(.5,1.,t));
+        float a=(.62+.35*edge)*breakup*(1.-smoothstep(.55,1.,t));
         gl_FragColor=vec4(mix(vec3(.72,.88,.96),vec3(1.),.55+.45*edge),a);
         #include <colorspace_fragment>
       }`
@@ -999,7 +1006,7 @@ class Splash {
   constructor(parent,pool,U) {
     const root=this.layer=new T.Group()
     parent.add(root); this.pool=pool; this.U=U; this.surf=pool.surf ?? SURF
-    const N=this.N=globalThis.shiosaiLite?320:900
+    const N=this.N=globalThis.shiosaiLite?600:2000
     this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.size = new Float32Array(N); this.drag = new Float32Array(N); this.k = 0; this.root = root
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage))
@@ -1023,7 +1030,7 @@ class Splash {
       this.patches.push({ m, t: 9, L: 1 })
     }
     this.pk = 0
-    this.sheets=globalThis.shiosaiLite?[]:[makeSheet(root),makeSheet(root)]
+    this.sheets=globalThis.shiosaiLite?[makeSheet(root)]:[makeSheet(root),makeSheet(root),makeSheet(root)]
     this.sk=0
   }
   // 噴気は霧だけ。離水より入水を強め、向き・接水速度・部位で広がりを変える。
@@ -1033,12 +1040,14 @@ class Splash {
     const breath=type==='breath', hit=type==='hit'
     const power=breath ? .45 : weight*clamp(vn/6,.12,1.6)
     const radius=breath ? .36 : Math.min(2,.28*Math.sqrt(L)*(.55+power))
-    const n=Math.min(this.N>>1, Math.round((40+190*power)*this.N/900))
+    const n=Math.min(this.N>>1, Math.round((110+420*power)*this.N/2000*(globalThis.shiosaiLite?1.6:1)))
     const strength=clamp(.28+power,.15,1.45)
     for(let j=0;j<n;j++){
       const i=this.k=(this.k+1)%this.N, a=Math.random()*TAU, h=i*3
-      const bubble=hit && Math.random()<.34
-      const mist=!bubble && (breath||Math.random()<.24)
+      const bubble=hit && Math.random()<.26
+      const mist=!bubble && (breath||Math.random()<.3)
+      // 白いかたまり（ちぎれた水の塊）：大きく、よく光る。冠のように外へ高く上がる
+      const clump=!bubble && !mist && Math.random()<.35
       const r=Math.random()*Math.min(radius,.85*gap)
       const ca=Math.cos(a), sa=Math.sin(a)
       const side=.8+Math.random()*1.4
@@ -1048,9 +1057,10 @@ class Splash {
       this.v[h]=(fwd*fx-side*sa*fz)*gain
       this.v[h+2]=(fwd*fz+side*sa*fx)*gain
       this.v[h+1]=bubble ? -rnd(1.5,5)*strength :
-        breath ? rnd(4,10) : rnd(1.6,6.5)*strength*(1-.3*Math.abs(sa))
+        breath ? rnd(4,10) : (clump ? rnd(3.5,8.5) : rnd(1.6,7))*strength*(1-.3*Math.abs(sa))
+      if(clump){ this.v[h]+=ca*rnd(.6,1.8)*strength; this.v[h+2]+=sa*rnd(.6,1.8)*strength }
       this.life[i]=bubble ? rnd(1.4,2.8) : mist ? rnd(.45,1.4) : 2
-      this.size[i]=mist ? rnd(.09,.3) : bubble ? rnd(.022,.085) : rnd(.02,.075)
+      this.size[i]=mist ? rnd(.14,.5)*(.7+strength*.4) : bubble ? rnd(.022,.085) : clump ? rnd(.05,.13) : rnd(.02,.075)
       this.drag[i]=bubble ? -1 : mist ? 1.75 : .12
     }
     this.pts.geometry.attributes.aSize.needsUpdate=true
@@ -1069,12 +1079,12 @@ class Splash {
       pa.t=0; pa.L=Math.min(radius*1.9,gap*1.6); pa.power=power
       pa.m.position.set(x,this.surf+.02,z); pa.m.rotation.z=Math.random()*TAU; pa.m.scale.setScalar(.001); pa.m.visible=true
     }
-    if(hit && weight===1 && this.sheets.length && gap>.18){
+    if(hit && (weight===1 || power>.5) && this.sheets.length && gap>.18){
       const m=this.sheets[this.sk++%this.sheets.length]
       m.visible=true; m.material.uniforms.phase.value=0
       m.position.set(x,this.surf+.01,z);m.rotation.y=Math.atan2(-fz,fx)
       const r=Math.min(.95*gap,2.25*radius)
-      m.scale.set(r,Math.min(3.8,.045*vn*vn)*Math.min(1.3,Math.sqrt(L/3)),r*.78)
+      m.scale.set(r*1.1,Math.min(4.2,.06*vn*vn)*Math.min(1.4,Math.sqrt(L/3)),r*.85)
     }
     const hits=this.U.uHits
     if(hits && weight>=.5){
