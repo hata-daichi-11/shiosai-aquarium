@@ -194,22 +194,7 @@ function jellyRoom(f, grp, U) {
   add(merge(rings, ['aT']), sh(COL_V, RING_F))
   add(merge(pools, ['aT']), sh(POOL_V, POOL_F, additive), 1)
   add(merge(cols, ['aT']), sh(COL_V, COL_F, { transparent: true, depthWrite: false }), 3)
-  // クラゲ（傘と触手、すべての水槽で2回の描画）
-  const bellSrc = new T.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI * .56)
-  const bell = new T.InstancedBufferGeometry(); bell.index = bellSrc.index
-  bell.setAttribute('position', bellSrc.attributes.position); bell.setAttribute('normal', bellSrc.attributes.normal)
-  bell.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(jI), 4)); bell.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(jB), 4))
-  bell.instanceCount = jI.length / 4
-  add(bell, sh(BELL_V, BELL_F, { ...additive, side: T.DoubleSide }), 4)
-  const A = [], Tt = [], Kk = []
-  const strand = (a, kk) => { for (let s = 0; s < 18; s++) { A.push(a, a); Tt.push(s / 18, (s + 1) / 18); Kk.push(kk, kk) } }
-  for (let i = 0; i < 40; i++) strand(i / 40 * TAU, 0)
-  for (let arm = 0; arm < 4; arm++) for (let s = 0; s < 6; s++) strand(arm / 4 * TAU + .4 + s * .05, 1)
-  const tent = new T.InstancedBufferGeometry()
-  tent.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length * 3), 3))
-  tent.setAttribute('aA', new T.Float32BufferAttribute(A, 1)); tent.setAttribute('aT', new T.Float32BufferAttribute(Tt, 1)); tent.setAttribute('aK', new T.Float32BufferAttribute(Kk, 1))
-  tent.setAttribute('iA', bell.attributes.iA); tent.setAttribute('iB', bell.attributes.iB); tent.instanceCount = bell.instanceCount
-  const lines = new T.LineSegments(tent, sh(TENT_V, TENT_F, additive)); lines.renderOrder = 4; lines.frustumCulled = false; grp.add(lines)
+  drawJellies(add,sh,grp,jI,jB)
   // 浮遊物
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(snowP.length / 4 * 3), 3))
   sg.setAttribute('aP', new T.Float32BufferAttribute(snowP, 4)); sg.setAttribute('aQ', new T.Float32BufferAttribute(snowQ, 4))
@@ -430,6 +415,218 @@ function showHall(f, grp, U) {
 }
 
 /* ================= 組み立て ================= */
+function drawJellies(add,sh,grp,jI,jB) {
+  // クラゲ（傘と触手、すべての水槽で2回の描画）
+  const bellSrc = new T.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI * .56)
+  const bell = new T.InstancedBufferGeometry(); bell.index = bellSrc.index
+  bell.setAttribute('position', bellSrc.attributes.position); bell.setAttribute('normal', bellSrc.attributes.normal)
+  bell.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(jI), 4)); bell.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(jB), 4))
+  bell.instanceCount = jI.length / 4
+  add(bell, sh(BELL_V, BELL_F, { ...additive, side: T.DoubleSide }), 4)
+  const A = [], Tt = [], Kk = []
+  const strand = (a, kk) => { for (let s = 0; s < 18; s++) { A.push(a, a); Tt.push(s / 18, (s + 1) / 18); Kk.push(kk, kk) } }
+  for (let i = 0; i < 40; i++) strand(i / 40 * TAU, 0)
+  for (let arm = 0; arm < 4; arm++) for (let s = 0; s < 6; s++) strand(arm / 4 * TAU + .4 + s * .05, 1)
+  const tent = new T.InstancedBufferGeometry()
+  tent.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length * 3), 3))
+  tent.setAttribute('aA', new T.Float32BufferAttribute(A, 1)); tent.setAttribute('aT', new T.Float32BufferAttribute(Tt, 1)); tent.setAttribute('aK', new T.Float32BufferAttribute(Kk, 1))
+  tent.setAttribute('iA', bell.attributes.iA); tent.setAttribute('iB', bell.attributes.iB); tent.instanceCount = bell.instanceCount
+  const lines = new T.LineSegments(tent, sh(TENT_V, TENT_F, additive)); lines.renderOrder = 4; lines.frustumCulled = false; grp.add(lines)
+}
+
+// 写真1〜4の展示室。座標は部屋の中心を基準にし、同じジオメトリを両視点で描く。
+function galleryRoom(m,f,grp,U) {
+  const X=f.x+f.w/2,Z=f.z+f.d/2, plan=f.plan
+  const ink=0x0c1320, steel=0x556474, blue=0x152e59
+  const batches=new Map(), rand=rng(732+f.x*31+f.z)
+  const add=(g,mat,order=0)=>{
+    const o=new T.Mesh(g,mat);o.renderOrder=order;grp.add(o);return o
+  }
+  // 同じ材質の静止物をまとめ、照明器具ごとにライトを増やさない。
+  function batch(g,color,mode='solid'){
+    const key=mode+'-'+color
+    if(!batches.has(key))batches.set(key,{color,mode,list:[]})
+    batches.get(key).list.push(g)
+  }
+  function box(x,y,z,w,h,d,color=ink,mode='solid',yaw=0) {
+    batch(new T.BoxGeometry(w,h,d).rotateY(yaw).translate(X+x,y,Z+z),color,mode)
+  }
+  function tube(points,r,color=steel,mode='steel'){
+    const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x+X,y,z+Z)))
+    batch(new T.TubeGeometry(path,Math.max(2,points.length*2),r,8,false),color,mode)
+  }
+  function lamp(x,y,z,r,color) {
+    tube([[x,f.h-.05,z],[x,y+r,z]],.009,ink)
+    batch(new T.SphereGeometry(r,16,12).translate(x+X,y,z+Z),color,'lamp')
+  }
+  const sh=(v,frag,opts={})=>new T.ShaderMaterial({
+    vertexShader:v,fragmentShader:frag,uniforms:{uTime:TIME,uPx:U.uPx},...opts})
+  const vs=`varying vec2 vUV;void main(){vUV=uv;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
+  function shimmer(x,z,w,d,tint){
+    const mat=sh(vs,`uniform float uTime;uniform vec3 tint;varying vec2 vUV;
+      void main(){
+        vec2 q=vUV*2.-1.; float t=uTime*.56;
+        vec2 p=q*5.+.51*sin(q.yx*6.+t);
+        float bands=sin(2.3*p.x+t)+sin(3.*p.y-t)+sin(dot(p,vec2(1.7,-1.6))+t*.63);
+        float caustic=exp(-3.4*abs(bands));
+        float a=(1.-smoothstep(.08,1.,length(q)))*(.18+.52*caustic);
+        gl_FragColor=vec4(tint,a);
+        #include <colorspace_fragment>
+      }`,additive)
+    mat.uniforms.tint={value:new T.Color(tint)}
+    add(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2).translate(X+x,.026,Z+z),mat,2)
+  }
+  if(plan==='nightGlass'||plan==='rockWalk'){
+    const dark=plan==='nightGlass'
+    // 既存のガラス・魚・水面を再利用。覆うのは縁だけ。
+    for(const o of m.items.filter(t=>t.kind==='tank'&&t.front===plan&&
+        t.x>=f.x&&t.x+t.w<=f.x+f.w&&t.z>=f.z&&t.z+t.d<=f.z+f.d)){
+      const x=o.x+o.w/2-X,z=o.z+o.d-Z-.015
+      const cap=Math.max(.12,f.h-o.h+.12)
+      box(x,o.h-.12+cap/2,z,o.w,cap,.084)
+      box(x,.28,z,o.w,.56,.085)
+      for(const sign of [-1,1])box(x+sign*(o.w/2-.115),o.h/2,z,.23,o.h,.09)
+      box(x,.56,z,.95*o.w,.011,.095,dark?0x407df9:0x54bec7,'lamp')
+    }
+    box(0,.004,0,35.96,.017,17.96,dark?0x111523:blue,'floor')
+    if(dark){
+      for(let j=-17;j<=17;j++)box(j,5.86,3,.028,.05,11.8)
+      for(let j=-2;j<=8;j++)box(0,5.84,j,35.85,.045,.038)
+      for(let j=0;j<13;j++)lamp(-15+j*2.5,4.7+rand()*.6,.25+rand()*3.4,
+        .115+rand()*.055,[0xffaf72,0x818fff,0xe6dbff][j%3])
+      for(let j=0;j<4;j++)shimmer(-12+8*j,.75+(j%2)*1.6,7.2,4.5,
+        [0x537aff,0xc03cff,0x673aff,0x5571f9][j])
+    }else{
+      const parts=L.featureSolids(f),rail=parts.filter(s=>s.k==='rail')
+      const col=parts.find(s=>s.k==='column')
+      batch(new T.CylinderGeometry(col.r,col.r,f.h,40).translate(col.x,f.h/2,col.z),0x82909c)
+      const pts=[]
+      for(let i=0;i<rail.length;i++){
+        const s=rail[i],x=s.x0-X,x1=s.x1-X
+        const [za,zb]=i<rail.length/2?[s.z0+.085,s.z1-.085]:[s.z1-.085,s.z0+.085]
+        const dz=zb-za
+        box((x+x1)/2,.55,(za+zb)/2-Z,Math.hypot(.25,dz)+.002,.97,.021,
+          0x8ad0df,'glass',-Math.atan2(dz,.25))
+        if(i%8===0)tube([[x,.02,za-Z],[x,1.06,za-Z]],.026)
+        pts.push([x,1.06,za-Z])
+        if(i===rail.length-1)pts.push([x1,1.06,zb-Z])
+      }
+      tube(pts,.043,0x44312a);tube(pts.map(([x,y,z])=>[x,.09,z]),.023)
+      // 曲線の足元に濃紺の歩行帯。段差は作らない。
+      const lane=new T.PlaneGeometry(24,3.4,96,1).rotateX(-Math.PI/2)
+      const pos=lane.attributes.position
+      for(let i=0;i<pos.count;i++){
+        const [x,y,z]=pts[i%97]
+        pos.setXYZ(i,X+x,.016,Z+z+1.85+pos.getZ(i))
+      }
+      batch(lane,0x1e4386,'floor')
+      shimmer(3,-.5,16,3.1,0x1f9eac)
+    }
+  }
+  if(plan==='sunArena'){
+    // 既設の水幕・ライト・段床席は showHall に任せ、明るいハイサイド窓と点検通路を重ねる。
+    const R=9.65, y=9.55, z=-5
+    for(let i=-7;i<=7;i++){
+      box(i*2.75,6.35,-23.77,2.63,10.6,.055,0xd4effd,'lamp')
+      box(i*2.75,4.5,-23.71,2.68,.07,.05,steel)
+      box(i*2.75+1.35,6.32,-23.69,.095,11,.14,0xc4ced5)
+    }
+    for(const r of [R-.6,R+.6]){
+      for(const h of [y,y+.95])batch(new T.TorusGeometry(r,.046,8,96)
+        .rotateX(Math.PI/2).translate(X,h,Z+z),steel,'steel')
+    }
+    for(let i=0;i<72;i++){
+      const a=i*TAU/72,c=Math.cos(a),s=Math.sin(a)
+      box(R*c,y,z+R*s,1.25,.095,.824,0x5a6e80,'steel',-a)
+      if(i%3===0){
+        for(const r of [R-.6,R+.6])box(r*c,y+.48,z+r*s,.048,.96,.048,steel)
+        batch(new T.CylinderGeometry(.145,.19,.41,16).translate(X+R*c,y-.34,Z+z+R*s),ink)
+        batch(new T.CylinderGeometry(.14,.14,.017,16).translate(X+R*c,y-.55,Z+z+R*s),0xc3eaff,'lamp')
+      }
+    }
+    for(const a of [-1,0,1])box(a*4,9.93,z,.11,.16,2*Math.sqrt(R*R-16*a*a),steel,'steel')
+    for(let i=-2;i<=2;i++)lamp(i*2.35,7.25+.32*Math.abs(i),z,.235,i?0xfa5146:0xffc63e)
+  }
+  if(plan==='jellyArc'){
+    box(0,.004,0,35.96,.017,17.96,0x090814,'floor')
+    const jI=[],jB=[], count=lite()?32:72
+    const z0=-8.85, y0=.58, height=3.95, w=7.15
+    const bend=t=>-6.06+1.06*Math.pow(t,2.6)
+    // 四枚の板を横に並べ、縦方向を弓なりに変形する。上端は約1 mせり出す。
+    for(let k=0;k<4;k++){
+      const x=(k-1.5)*7.5
+      const mat=sh(vs,`varying vec2 vUV; uniform float uTime, offset;
+        void main(){
+          vec2 q=vUV;
+          float t=uTime*.12+offset;
+          float w=.5+.5*sin(q.x*4.+t+q.y);
+          vec3 col=mix(vec3(.048,.012,.22),vec3(.48,.018,.33),w);
+          col=mix(col,vec3(.015,.24,.55),.4*(1.+sin(t*.8+q.y*2.)));
+          col+=vec3(.26,.17,.31)*exp(-14.*q.y);
+          col+=vec3(.06,.085,.15)*exp(-8.*(1.-q.y));
+          gl_FragColor=vec4(col,1.);
+          #include <colorspace_fragment>
+        }`)
+      mat.uniforms.offset={value:k*.75}
+      add(new T.PlaneGeometry(w,height).translate(X+x,y0+height/2,Z+z0),mat)
+      // 水槽の上面を下から見た揺らぎ。上端の光を真下からも読めるようにする。
+      const cap=sh(vs,`uniform float uTime; varying vec2 vUV;
+        void main(){
+          vec2 p=vUV*vec2(19.,41.);
+          float t=uTime*.84;
+          float q=sin(.8*p.x+t)+sin(1.3*p.y-t)+.28*sin(3.4*p.y+.7*p.x+t);
+          float k=exp(-5.*abs(q));
+          vec3 tint=mix(vec3(.18,.13,.47),vec3(.72,.96,1.),k);
+          gl_FragColor=vec4(tint,.32+.46*k);
+          #include <colorspace_fragment>
+        }`,{transparent:true,depthWrite:false,side:T.DoubleSide})
+      const waterY=4.32, end=bend((waterY-y0)/height)
+      add(new T.PlaneGeometry(w,end-z0).rotateX(-Math.PI/2)
+        .translate(X+x,waterY,Z+(z0+end)/2),cap,3)
+      const pane=new T.PlaneGeometry(w,height,1,32)
+      const v=pane.attributes.position
+      for(let j=0;j<v.count;j++){
+        const t=pane.attributes.uv.getY(j)
+        v.setXYZ(j,X+x+v.getX(j),y0+height*t,Z+bend(t))
+      }
+      pane.computeVertexNormals()
+      batch(pane,0xbdcaff,'glass')
+      box(x,y0/2,-7.51,w,y0,2.96)
+      box(x,y0+height+.72,-6.97,w,1.44,4.06)
+      box(x,y0,-7.46,w,.045,2.81,0xe6baff,'lamp')
+      box(x,4.49,-7.13,w,.043,4.14,0xb9d7ff,'lamp')
+      // 各個体は専用の小さい遊泳域で動く。柱の隙間へ泳ぎ抜けない。
+      for(let j=0;j<count;j++){
+        const r=.092+.086*rand()
+        jI.push(X+x+(rand()-.5)*(w-1.1),Z-8.17+1.37*rand(),.51,y0+.07)
+        jB.push(height-.32,r,rand()*TAU*6,.5+rand()*.36)
+      }
+      shimmer(x,-4.5,8,6,[0xaa48cd,0x834cff,0x337bdd,0xeb67dd][k])
+    }
+    for(let i=0;i<=4;i++){
+      const x=(i-2)*7.5
+      box(x,3,-7.55,.35,6,2.86)
+      const p=Array.from({length:25},(_,j)=>[x,y0+j*height/24,bend(j/24)])
+      tube(p,.185,ink,'solid')
+      for(let j=0;j<24;j++){
+        const z=bend((j+.5)/24)
+        box(x,y0+(j+.5)*height/24,(-6.2+z)/2,.35,height/24+.002,z+6.2)
+      }
+      box(x,5.23,-6.97,.35,1.48,4.05)
+    }
+    drawJellies(add,sh,grp,jI,jB)
+  }
+  for(const {color,mode,list} of batches.values()){
+    const mat=mode==='lamp'?new T.MeshBasicMaterial({color,toneMapped:false}):
+      new T.MeshStandardMaterial({color,roughness:mode==='floor' ? .23:.38,
+        metalness:mode==='steel' ? .62:.08,
+        ...(mode==='glass'?{transparent:true,depthWrite:false,opacity:.135,side:T.DoubleSide}:{})})
+    const obj=add(merge(list),mat,mode==='glass'?5:0)
+    obj.receiveShadow=mode==='floor'
+  }
+}
+
 export function makeFeatures(m) {
   if (!m.features?.length) return null
   const group = new T.Group(); group.name = 'features'
@@ -437,7 +634,7 @@ export function makeFeatures(m) {
   const parts = []
   for (const f of m.features) {
     const g = new T.Group(); g.name = f.type
-    try { if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    try { if (f.type==='gallery') galleryRoom(m,f,g,U); else if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
     parts.push({ g, f, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }

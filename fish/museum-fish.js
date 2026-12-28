@@ -508,11 +508,11 @@ function sync(s, m) {
   const pk = JSON.stringify([m.items.map(o => [o.id, o.kind, o.x, o.z, o.w, o.d, o.h, o.fish]), m.features, m.walls === s.panelWalls])
   if (s.panelKey !== pk) {
     s.panels?.dispose(); s.panels = null
-    try { s.panels = makePanels(m, { tank: o => { const k = themeOf(o); return k === 'none' ? null : { name: THEMES[k].name, keys: Object.keys(THEMES[k].fish) } }, pool: o => { const k = poolThemeOf(o); return k === 'whales' ? 'beluga' : k } }) } catch (e) { console.warn('解説パネルを作れませんでした', e) }
+    try { s.panels = makePanels(m, { tank: o => { const k = themeOf(o); return k === 'none' ? null : { name: THEMES[k].name, keys: [...Object.keys(THEMES[k].fish), ...Object.keys(THEMES[k].pods || {})] } }, pool: o => { const k = poolThemeOf(o); return k === 'whales' ? 'beluga' : k } }) } catch (e) { console.warn('解説パネルを作れませんでした', e) }
     if (s.panels) s.fishRoot.add(s.panels.group); s.panelKey = pk; s.panelWalls = m.walls
   }
   // クラゲの部屋・イルカのショー会場
-  const fk = JSON.stringify(m.features || [])
+  const fk = JSON.stringify([m.features || [], m.items.filter(o=>o.front).map(o=>[o.x,o.z,o.w,o.d,o.h,o.front])])
   if (s.featureKey !== fk) { s.features?.dispose(); s.features = makeFeatures(m); if (s.features) s.fishRoot.add(s.features.group); s.featureKey = fk }
   // 上の階の床と階段
   const dk = JSON.stringify([m.decks || [], m.backstage || []])
@@ -532,7 +532,7 @@ function sync(s, m) {
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     const schools = spawn(plan(o), box, s.fishRoot, tank.U)
     // クジラなど海獣の大水槽：水面は水槽のてっぺん
-    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: null, surf: box.max.y }, s.fishRoot, tank.U))
+    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: null, surf: tank.wbox.max.y }, s.fishRoot, tank.U))
     s.fish.set(o.id, { key, box, tank, schools })
   }
   // アクリルトンネルの水槽
@@ -562,7 +562,7 @@ function sync(s, m) {
 function syncPool(s, o) {
   const outdoor = s.rooms?.at(o.x + o.w / 2, o.z + o.d / 2)?.mood === 'open'
   const win = s.model ? L.poolWindow(s.model, o) : null
-  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.beach || 0, o.profile, poolThemeOf(o), outdoor, o.show || 0, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
+  const key = [o.x, o.z, o.w, o.d, o.rot, o.depth, o.shelf, o.beach || 0, o.round || 0, o.profile, poolThemeOf(o), outdoor, o.show || 0, win ? [win.side, win.a0, win.a1, win.y0].join(':') : ''].join(','), old = s.fish.get(o.id)
   if (old && old.key === key) return
   if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
   const water = makePool(o, outdoor, win), geo = poolGeom(o)
@@ -692,7 +692,10 @@ globalThis.shiosaiFish = {
       const p = poolPlan(o)
       return p.length ? p.map(([k, n]) => `${ANIMALS[k].name} ${n}`).join('、') : (POOL_THEMES[poolThemeOf(o)].name === '生き物を入れない' ? '（生き物はいません）' : '（この大きさ・深さでは暮らせません）')
     }
-    const p = plan(o)
-    return p.length ? p.map(([k, n]) => `${SP[k].name} ${n}`).join('、') : '（この大きさに合う魚がいません）'
+    const p=plan(o).map(([k,n])=>SP[k].name+' '+n)
+    for(const [k,n] of Object.entries(THEMES[themeOf(o)]?.pods || {})){
+      p.push(ANIMALS[k].name+' '+n+'頭')
+    }
+    return p.length ? p.join('、') : '（この大きさに合う魚がいません）'
   }
 }

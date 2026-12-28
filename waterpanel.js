@@ -12,9 +12,14 @@ const label=t=>'<div class="label">'+t+'</div>'
 const legend='<div class="key"><b class="out"></b>取水管　<b></b>戻り管　<b class="off"></b>停止</div>'
 export function poolTools(o,dimension){
  return (!o.id?grid(profiles.map(([n,w,d,depth],i)=>button('pool:'+i,n+'<small>'+w+' × '+d+' m</small>','',i===o.profile?'on':''))):'')+
- dimension(o,'w','幅',4,200)+dimension(o,'d','奥行き',4,200)+dimension(o,'depth','水深',1,30,'m',.5)+dimension(o,'shelf','上陸場',0,40,'%',5)+
- metrics(metric('概算水量',fmt(H.volume(o)),'m³'),metric('水面積',dec(o.w*o.d*(1-o.shelf/100)),'m²'))+
- hint(o.shelf?'上陸場は回転で向きを変えられます。':'水深は床の下へ広がります。')
+ (o.show?hint('ショーの設備は固定寸法です。'):
+  rows(button('outline:rect','長方形','',!o.round?'on':''),
+       button('outline:circle','円形','',o.round?'on':'',!!o.shelf||!!o.beach||o.w!==o.d))+
+  (o.round?dimension(o,'w','直径',4,200):
+    dimension(o,'w','幅',4,200)+dimension(o,'d','奥行き',4,200)+dimension(o,'shelf','上陸場',0,40,'%',5)))+
+ dimension(o,'depth','水深',1,30,'m',.5)+
+ metrics(metric('概算水量',fmt(H.volume(o)),'m³'),metric('水面積',dec(H.surfaceArea(o)),'m²'))+
+ hint(o.shelf?'上陸場は回転で向きを変えられます。':o.round?'直径に合わせて遊泳範囲とろ過が変わります。':'円形にするには幅と奥行きを同じにしてください。')
 }
 export function linkSummary(m,l){
  let o=l.o

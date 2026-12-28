@@ -538,7 +538,10 @@ export class Pod {
       if (pool.shelf && (d.stand || d.haul) && Math.random() < (d.stand || d.haul)) this.toLand(i, true)
     }
     this.meshes = []; this.dead = false
-    if (d.leap || d.porpoise) { this.spl = new Splash(root, d.L, this.surf); this.splash = (x, z, L) => this.spl.emit(x, z, L) }
+    if (d.leap || d.porpoise || key==='bluewhale') {
+      this.spl = new Splash(root, pool, U)
+      this.contact = new Contact(this)
+    }
     const parts = animalParts(key)
     this.attach(parts)
   }
@@ -600,6 +603,11 @@ export class Pod {
   }
   // lite：遠くて小さく見えるときは、まばらに動かす（呼ぶ側が間引く）
   step(dt, t) {
+    const n = this.contact ? Math.max(1,Math.ceil(Math.min(dt,.25)*60)) : 1
+    for (let j=0;j<n;j++) this.integrate(dt/n,t)
+    this.write()
+  }
+  integrate(dt, t) {
     const d = this.d, n = this.n, P = this.p
     this.spl?.step(dt)
     for (let i = 0; i < n; i++) {
@@ -635,8 +643,19 @@ export class Pod {
         }
       }
       // ---- 息つぎ（クジラ・イルカ）：水面へ上がり、背中を水面に出してから潜る ----
-      if (d.breath && st === SWIM && this.br[i] < 0) { st = this.st[i] = BREATHE; this.tm[i] = 9 }
-      if (st === BREATHE) {
+      if (d.breath && st === SWIM && this.br[i] < 0) { st = this.st[i] = BREATHE; this.tm[i] = this.key === "bluewhale" ? 22 : 9 }
+      if (st===BREATHE && this.key==='bluewhale') {
+        // 背を水面へ持ち上げる。噴気はContactが噴気孔の上向きの交差を検知した瞬間だけ。
+        const target=this.surf-.055*L
+        if(py>target-.01*L || this.vy[i]>0)this.vy[i]+=dt
+        const phase=clamp(this.vy[i]/4.5,0,1)
+        holdPitch=.108-.265*phase*phase*(3-2*phase)
+        gy=target-py-.045*L*phase*phase
+        if(phase>=1||this.tm[i]<0){
+          this.st[i]=SWIM;this.vy[i]=0;this.br[i]=rnd(...d.breath)
+          this.goal[i3+1]=this.depthY(i,rnd(.28,.56))
+        }
+      } else if (st === BREATHE) {
         const ty = this.surf - L * .07
         gy = ty - py
         if (py > ty - L * .06) {
@@ -645,9 +664,9 @@ export class Pod {
           this.vy[i] += dt
           holdPitch = .18 - this.vy[i] * .35
           // イルカ・シャチは、ときどき水面から跳ぶ
-          const ahead = this.room(px, pz, this.th[i], r)
+          const ahead = this.room(px, pz, this.th[i], r, L)
           const h = d.leap ? rnd(...d.leapH) : 0, sp = Math.max(this.s[i], cr * 1.5)
-          if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * (this.pool.show ? 4 : 1) * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5); this.splash?.(px, pz, L * .5)
+          if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * (this.pool.show ? 4 : 1) * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5)
             this.st[i] = LEAP; continue
           }
           if (this.vy[i] > 1.6) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, rnd(.2, .6)) }
@@ -660,9 +679,22 @@ export class Pod {
         const s = this.s[i], c = Math.cos(this.th[i])
         px += c * s * dt; pz += -Math.sin(this.th[i]) * s * dt; py += this.vy[i] * dt
         this.ps[i] = Math.atan2(this.vy[i], s) * .95
+        const circle=this.pool.round
+        if(circle){
+          const dx=px-circle.cx, dz=pz-circle.cz
+          const k=Math.max(1,Math.hypot(dx,dz)/Math.max(.01,circle.R-.5*L))
+          px=circle.cx+dx/k; pz=circle.cz+dz/k
+        }
         P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = py; P[i3 + 2] = clamp(pz, r.z0, r.z1)
-        if (this.vy[i] < 0 && py < this.surf - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35); this.splash?.(px, pz, L) }
+        if (this.vy[i] < 0 && py < this.surf - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35) }
         this.A[i] = .6; this.anim(i, dt, s); continue
+      }
+      if(st===SWIM && this.key==='bluewhale'){
+        // 巡航時に頭が何mも空へ突き出るのを防ぎ、浅いピッチで潜る。
+        const target=Math.min(this.goal[i3+1],this.surf-.135*L)
+        gy=target-py
+        holdPitch=clamp(gy*.085,-.16,.14)
+        gy=clamp(gy,-.42,.42)
       }
       // ---- 水面で立ち泳ぎ（アザラシ・セイウチ）・浮かぶ（ペンギン） ----
       if (st === SWIM && this.tm[i] < 0) {
@@ -729,11 +761,17 @@ export class Pod {
       if (d.glide && st === SWIM) { const g = Math.sin(t * d.glide * TAU + i * 2.3); if (g > .55) { A *= .25; this.s[i] = Math.max(this.s[i] - dt * .04 * cr, cr * .75) } }
       this.A[i] = A; this.anim(i, dt, s)
     }
-    this.write()
+    this.contact?.read(this,dt)
   }
   // 前方の壁までの距離（ジャンプしてよいか）
-  room(px, pz, th, r) {
+  room(px, pz, th, r, L=this.d.L) {
     const fx = Math.cos(th), fz = -Math.sin(th)
+    const circle=this.pool.round
+    if(circle){
+      const dx=px-circle.cx, dz=pz-circle.cz, b=fx*dx+fz*dz
+      const c=dx*dx+dz*dz-(circle.R-.55*L)**2
+      return c>0 ? 0 : Math.max(0,-b+Math.sqrt(Math.max(0,b*b-c)))
+    }
     const tx = fx > 1e-3 ? (r.x1 - px) / fx : fx < -1e-3 ? (r.x0 - px) / fx : 1e9
     const tz = fz > 1e-3 ? (r.z1 - pz) / fz : fz < -1e-3 ? (r.z0 - pz) / fz : 1e9
     return Math.min(tx, tz)
@@ -758,20 +796,81 @@ export class Pod {
     }
     this.im.needsUpdate = true; this.swA.needsUpdate = true
   }
-  show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v; if (this.spl) this.spl.pts.visible = v }
+  show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v; if (this.spl) this.spl.layer.visible = v }
   dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.material?.dispose?.() } this.meshes = []; this.spl?.dispose() }
 }
 
 /* ================= 着水のしぶき =================
    水の粒（大きさがばらばら。光を受けて白く光り、落ちながら薄れる）、細かい霧、
    水面に広がって消える泡の輪。体が大きいほど高く、多く */
-const SPRAY_VS = `attribute float aSize; attribute float aLife; varying float vLife;
-  void main(){ vLife = aLife; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-    gl_PointSize = aSize * 420.0 / max(-mv.z, .1) * step(.001, aLife); }`
-const SPRAY_FS = `varying float vLife;
-  void main(){ vec2 c = gl_PointCoord - .5; float r = length(c); if (r > .5) discard;
-    float a = smoothstep(.5, .12, r) * clamp(vLife * 1.6, 0.0, 1.0) * .8;
-    gl_FragColor = vec4(mix(vec3(.82, .94, 1.0), vec3(1.0), smoothstep(.3, 0.0, r)), a);
+// 体軸上の3点を追い、空中→水中の交差位置で1回だけ発火する。
+const markers = [[.43,.025,.5],[.11,.09,1],[-.40,.025,.38]]
+class Contact {
+  constructor(p) {
+    this.last = []
+    this.read(p,0)
+  }
+  read(p,dt) {
+    for(let i=0;i<p.n;i++) {
+      const j=i*3, L=p.size[i], yaw=p.th[i], pitch=p.ps[i]
+      const fx=Math.cos(yaw), fz=-Math.sin(yaw), c=Math.cos(pitch), s=Math.sin(pitch)
+      const leap=p.st[i]===LEAP, old=this.last[i]
+      const fresh=leap && !old?.leap
+      const a=this.last[i]={leap, ttl:leap ? .85 : Math.max(0,(old?.ttl||0)-dt),
+        wet:fresh ? 0 : old?.wet||0, exit:!fresh && !!old?.exit, points:[]}
+      function point(u,r) {
+        const t=L*(u*c+r*s)
+        return [p.p[j]+fx*t, p.p[j+1]+L*(u*s-r*c)-p.surf, p.p[j+2]+fz*t]
+      }
+      const send=(type,P,Q,weight)=>{
+        const f=clamp(P[1]/(P[1]-Q[1]||1),0,1)
+        const x=P[0]+f*(Q[0]-P[0]), z=P[2]+f*(Q[2]-P[2])
+        const vn=clamp(Math.abs(Q[1]-P[1])/dt,.2,12)
+        p.spl.emit(x,z,L,{type,fx,fz,vn,weight,age:(1-f)*dt})
+      }
+      for(let k=0;k<markers.length;k++) {
+        const [u,r,w]=markers[k], Q=point(u,r), P=old?.points[k]
+        a.points.push(Q)
+        if(!P||!dt||a.ttl<=0)continue
+        if(!a.exit && leap && Q[1]>0 && (P[1]<=0||fresh)){
+          a.exit=true
+          send('exit',P[1]>0 ? [Q[0],0,Q[2]] : P,Q,.28)
+        }
+        if(!(a.wet & (1<<k)) && P[1]>0 && Q[1]<=0){
+          a.wet|=1<<k
+          send('hit',P,Q,w)
+        }
+      }
+      if(p.key==='bluewhale'){
+        a.hole=point(.29,-.048)
+        a.blown=p.st[i]===BREATHE && !!old?.blown
+        if(dt && old?.hole && !a.blown && p.st[i]===BREATHE &&
+           old.hole[1]<=0 && a.hole[1]>0){
+          a.blown=true; send('breath',old.hole,a.hole,.2)
+        }
+      }
+    }
+  }
+}
+
+const SPRAY_VS = `attribute float aSize,aLife,aType; varying float vLife,vType;
+  void main(){
+    vLife=aLife; vType=aType;
+    vec4 mv=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*mv;
+    gl_PointSize=clamp(aSize*480./max(-mv.z,.1),1.,74.);
+  }`
+const SPRAY_FS = `varying float vLife,vType;
+  void main(){
+    vec2 q=gl_PointCoord-.5; float r=2.*length(q);
+    if(vLife<=0. || r>1.)discard;
+    float fade=clamp(vLife*2.,0.,1.);
+    float edge=1.-smoothstep(.64,1.,r);
+    float rim=smoothstep(.35,.8,r)*edge;
+    float sheen=1.-smoothstep(0.,.22,length(q-vec2(-.15,-.17)));
+    float a=vType<0. ? .12*edge+.58*rim+.54*sheen :
+      vType>1. ? .18*(1.-smoothstep(.03,1.,r)) : .58*edge+.32*sheen;
+    gl_FragColor=vec4(mix(vec3(.64,.86,1.),vec3(1.),min(1.,sheen+.45)),fade*a);
     #include <colorspace_fragment>
   }`
 let ringTex = null
@@ -789,66 +888,154 @@ function foamTex() {
   ringTex = new T.CanvasTexture(c); ringTex.colorSpace = T.SRGBColorSpace
   return ringTex
 }
+// 胸の接水直後だけ、縁がちぎれる薄い水膜を描く。変形は頂点側。
+function makeSheet(root) {
+  const g=new T.CylinderGeometry(1,1,1,64,4,true)
+  const mat=new T.ShaderMaterial({
+    uniforms:{phase:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      uniform float phase; varying vec2 vSheet;
+      void main(){
+        vec3 p=position; float t=phase, v=uv.y;
+        float tooth=.73+.18*sin(uv.x*43.9823+1.)+.09*sin(uv.x*106.814-2.);
+        p.xz*=.20+.47*t+.30*v*(.4+t*.6);
+        p.y=v*tooth*(4.*t*(1.-t))*(1.+.14*p.x);
+        vSheet=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform float phase; varying vec2 vSheet;
+      void main(){
+        float t=phase,v=vSheet.y;
+        float l=.5+.5*sin(vSheet.x*138.23+sin(v*13.+t*6.));
+        float edge=smoothstep(.76,1.,v);
+        float film=1.-smoothstep(.57,.92,t*v+l*t*.64);
+        float a=(.20+.34*edge+.18*l)*film*(1.-smoothstep(.38,1.,t));
+        gl_FragColor=vec4(mix(vec3(.40,.76,.93),vec3(1.),edge),a);
+        #include <colorspace_fragment>
+      }`
+  })
+  const m=new T.Mesh(g,mat)
+  m.visible=false; m.frustumCulled=false; m.renderOrder=2.8; root.add(m)
+  return m
+}
 class Splash {
-  constructor(root, L, surf = SURF) {
-    this.surf = surf
-    const N = this.N = 520
+  constructor(parent,pool,U) {
+    const root=this.layer=new T.Group()
+    parent.add(root); this.pool=pool; this.U=U; this.surf=pool.surf ?? SURF
+    const N=this.N=globalThis.shiosaiLite?260:520
     this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.size = new Float32Array(N); this.drag = new Float32Array(N); this.k = 0; this.root = root
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage))
     g.setAttribute('aSize', new T.BufferAttribute(this.size, 1))
+    g.setAttribute('aType',new T.BufferAttribute(this.drag,1).setUsage(T.DynamicDrawUsage))
     g.setAttribute('aLife', new T.BufferAttribute(this.life, 1).setUsage(T.DynamicDrawUsage))
     this.pts = new T.Points(g, new T.ShaderMaterial({ vertexShader: SPRAY_VS, fragmentShader: SPRAY_FS, transparent: true, depthWrite: false }))
     this.pts.frustumCulled = false; this.pts.renderOrder = 3; root.add(this.pts); this.live = 0
     // 泡の輪（同時に 4 つまで）
     this.rings = []
     for (let i = 0; i < 4; i++) {
-      const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: foamTex(), transparent: true, depthWrite: false, opacity: 0 }))
+      const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: foamTex(), side:T.DoubleSide, transparent: true, depthWrite: false, opacity: 0 }))
       m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2.6; root.add(m)
       this.rings.push({ m, t: 9, L: 1 })
     }
     this.rk = 0
+    this.sheets=globalThis.shiosaiLite?[]:[makeSheet(root),makeSheet(root)]
+    this.sk=0
   }
-  emit(x, z, L) {
-    const n = Math.min(this.N, Math.round(70 + L * 55))
-    for (let j = 0; j < n; j++) {
-      const i = this.k = (this.k + 1) % this.N, a = Math.random() * TAU, r = Math.random() * L * .3
-      const mist = Math.random() < .35
-      // 縦に高く上がる柱と、横へ広がる冠
-      const crown = Math.random() < .55, up = crown ? 1.2 + Math.random() * (1.4 + L * .35) : 2.5 + Math.random() * (2 + L * .6)
-      this.p[i * 3] = x + Math.cos(a) * r; this.p[i * 3 + 1] = this.surf + .02; this.p[i * 3 + 2] = z + Math.sin(a) * r
-      const out = crown ? .9 + Math.random() * (1 + L * .25) : .2 + Math.random() * .5
-      this.v[i * 3] = Math.cos(a) * out; this.v[i * 3 + 1] = up; this.v[i * 3 + 2] = Math.sin(a) * out
-      this.life[i] = mist ? 1 + Math.random() * .8 : 1.2 + Math.random() * .6
-      this.size[i] = mist ? .05 + Math.random() * .08 : .012 + Math.random() * Math.random() * (.03 + L * .006)
-      this.drag[i] = mist ? 2.2 : .15
+  // 噴気は霧だけ。離水より入水を強め、向き・接水速度・部位で広がりを変える。
+  emit(x,z,L,{type,fx,fz,vn,weight,age=0}) {
+    const gap=this.gap(x,z)
+    if(gap<=0)return
+    const breath=type==='breath', hit=type==='hit'
+    const power=breath ? .45 : weight*clamp(vn/6,.12,1.6)
+    const radius=breath ? .36 : Math.min(2,.28*Math.sqrt(L)*(.55+power))
+    const n=Math.min(this.N>>1, Math.round((30+130*power)*this.N/520))
+    const strength=clamp(.28+power,.15,1.45)
+    for(let j=0;j<n;j++){
+      const i=this.k=(this.k+1)%this.N, a=Math.random()*TAU, h=i*3
+      const bubble=hit && Math.random()<.34
+      const mist=!bubble && (breath||Math.random()<.24)
+      const r=Math.random()*Math.min(radius,.85*gap)
+      const ca=Math.cos(a), sa=Math.sin(a)
+      const side=.8+Math.random()*1.4
+      const fwd=.5+ca*.75
+      this.p[h]=x+r*ca; this.p[h+1]=this.surf+(bubble?-.04:.035); this.p[h+2]=z+r*sa
+      const gain=breath ? .22:strength
+      this.v[h]=(fwd*fx-side*sa*fz)*gain
+      this.v[h+2]=(fwd*fz+side*sa*fx)*gain
+      this.v[h+1]=bubble ? -rnd(1.5,5)*strength :
+        breath ? rnd(4,10) : rnd(1.6,6.5)*strength*(1-.3*Math.abs(sa))
+      this.life[i]=bubble ? rnd(1.4,2.8) : mist ? rnd(.45,1.4) : 2
+      this.size[i]=mist ? rnd(.065,.2) : bubble ? rnd(.022,.085) : rnd(.012,.052)
+      this.drag[i]=bubble ? -1 : mist ? 1.75 : .12
     }
-    this.pts.geometry.attributes.aSize.needsUpdate = true
-    const rg = this.rings[this.rk = (this.rk + 1) % this.rings.length]
-    rg.t = 0; rg.L = L; rg.m.position.set(x, this.surf + .015, z); rg.m.visible = true
-    this.live = 2.8
+    this.pts.geometry.attributes.aSize.needsUpdate=true
+    this.pts.geometry.attributes.aType.needsUpdate=true
+    this.pts.geometry.attributes.position.needsUpdate=true
+    this.pts.geometry.attributes.aLife.needsUpdate=true
+    this.live=3
+    if(breath)return
+    const rg=this.rings[this.rk=(this.rk+1)%this.rings.length]
+    rg.t=0; rg.L=radius; rg.gap=gap; rg.power=power
+    rg.m.position.set(x,this.surf+.016,z); rg.m.rotation.order='YXZ'
+    rg.m.rotation.y=Math.atan2(-fz,fx); rg.m.scale.setScalar(.001)
+    rg.m.material.opacity=0; rg.m.visible=true
+    if(hit && weight===1 && this.sheets.length && gap>.18){
+      const m=this.sheets[this.sk++%this.sheets.length]
+      m.visible=true; m.material.uniforms.phase.value=0
+      m.position.set(x,this.surf+.01,z);m.rotation.y=Math.atan2(-fz,fx)
+      const r=Math.min(.95*gap,2.25*radius)
+      m.scale.set(r,Math.min(3.8,.045*vn*vn)*Math.min(1.3,Math.sqrt(L/3)),r*.78)
+    }
+    const hits=this.U.uHits
+    if(hits && weight>=.5){
+      const k=hits.cursor=((hits.cursor??-1)+1)%hits.value.length
+      hits.value[k].set(x,z,this.U.uTime.value-age,power)
+    }
+  }
+  gap(x,z){
+    const {box:b,round}=this.pool
+    if(round)return round.R-Math.hypot(x-round.cx,z-round.cz)
+    const a=(b.max.x-b.min.x)/2, d=(b.max.z-b.min.z)/2
+    const dx=x-b.min.x-a,dz=z-b.min.z-d
+    return Math.min(a-Math.abs(dx),d-Math.abs(dz))
   }
   step(dt) {
     if (this.live <= 0) return
     this.live -= dt
+    for(const m of this.sheets)if(m.visible){
+      const u=m.material.uniforms.phase
+      u.value=Math.min(1,u.value+dt/.52)
+      if(u.value>=1)m.visible=false
+    }
     for (let i = 0; i < this.N; i++) {
       if (this.life[i] <= 0) continue
       this.life[i] -= dt
-      const k = Math.exp(-this.drag[i] * dt)
-      this.v[i * 3] *= k; this.v[i * 3 + 2] *= k; this.v[i * 3 + 1] = this.v[i * 3 + 1] * k - 9.8 * dt * (this.drag[i] > 1 ? .25 : 1)
-      this.p[i * 3] += this.v[i * 3] * dt; this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt; this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt
-      if (this.p[i * 3 + 1] < this.surf || this.life[i] <= 0) { this.life[i] = 0; this.p[i * 3 + 1] = -999 }
+      const bubble=this.drag[i]<0, h=i*3
+      const k=Math.exp(-(bubble ? 2.1 : this.drag[i])*dt)
+      this.v[h]*=k; this.v[h+2]*=k
+      this.v[h+1]=bubble ? .62+(this.v[h+1]-.62)*k :
+        this.v[h+1]*k-(this.drag[i]>1 ? 2.3 : 9.81)*dt
+      for(let j=0;j<3;j++)this.p[h+j]+=this.v[h+j]*dt
+      const y=this.p[h+1]
+      if(this.life[i]<=0 || (bubble ? y>=this.surf || y<this.pool.box.min.y : y<this.surf) ||
+         this.gap(this.p[h],this.p[h+2])<=0){
+        this.life[i]=0; this.p[h+1]=-999
+      }
     }
     this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.aLife.needsUpdate = true
     for (const r of this.rings) {
       if (!r.m.visible) continue
       r.t += dt
-      const k = r.t / 2.6, sz = r.L * (.6 + 2.4 * Math.sqrt(k))
-      r.m.scale.set(sz, sz, 1); r.m.material.opacity = Math.max(0, 1 - k) * .85
+      const k=r.t/2.6, sz=Math.min(2*r.gap,r.L*(.55+5*Math.sqrt(k)))
+      r.m.scale.set(sz,sz*.67,1)
+      r.m.material.opacity=Math.min(.84,r.power)*Math.min(1,k*28)*Math.max(0,1-k)
       if (k >= 1) r.m.visible = false
     }
   }
-  dispose() { this.root.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose(); for (const r of this.rings) { this.root.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose() } }
+  dispose() { this.layer.removeFromParent()
+    for(const m of this.sheets){m.geometry.dispose();m.material.dispose()}
+    this.root.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose(); for (const r of this.rings) { this.root.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose() } }
 }
 
 /* ================= プールの生き物（プールごとに選べる） ================= */
@@ -875,7 +1062,7 @@ export function poolPlan(o) {
   for (const [k, n0] of Object.entries(POOL_THEMES[poolThemeOf(o)].a)) {
     const a = ANIMALS[k]
     if (Math.min(w, dd) < a.L * 1.6 || Math.max(w, dd) < a.L * 3 || dep < a.L * (a.mode === 2 ? .3 : .45)) continue
-    const n = Math.max(1, Math.min(n0, Math.floor(w * dd / (a.L * a.L * (a.mode === 2 ? 1.5 : 4)))))
+    const n = Math.max(1, Math.min(n0, Math.floor(w * dd * (o.round ? Math.PI/4 : 1) / (a.L * a.L * (a.mode === 2 ? 1.5 : 4)))))
     out.push([k, n])
   }
   return out

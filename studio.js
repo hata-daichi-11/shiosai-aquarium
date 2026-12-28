@@ -388,6 +388,12 @@ function showMenu(page='menu'){
   {const t=touchUI?'指':'マウス',up=(touchUI?!lookFlip:lookFlip)?'上を向く':'下を向く',right=(touchUI?!lookFlipX:lookFlipX)?'右を向く':'左を向く'
    text+='<div class="label">一人称の操作</div>'+button('lookflip',(lookFlip?'視点の上下：反転中':'視点の上下：標準')+'<small>'+t+'を上に動かすと'+up+'</small>','rotate','',false)+button('lookflipx',(lookFlipX?'視点の左右：反転中':'視点の左右：標準')+'<small>'+t+'を右に動かすと'+right+'</small>','rotate','',false)}
   text+='<div class="label">大型施設</div><div class="grid bigPlans">'+[['arena','海獣スタジアム','32 m プール・観客席'],['rescue','海獣ケア館','上陸場・隔離プール'],['abyss','大回遊ホール','48 m プール・天井高 18 m'],['atrium','空の大ホール','64 × 50 m']].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
+  text+='<div class="label">展示室の試作</div><div class="grid bigPlans">'+[
+   ['nightGlass','夜の大窓','青い連窓と紫の水紋'],
+   ['sunArena','光のアリーナ','直径24 m・天井リング'],
+   ['rockWalk','岩礁の回廊','曲線の手すりと青い床'],
+   ['jellyArc','クラゲの光廊','せり出す4面の展示窓']
+  ].map(([k,n,s])=>button('new:'+k,n+'<small>'+s+'</small>')).join('')+'</div>'
   text+=`<div class="label">間取りを選択</div><div class="grid">${[['world','しおさい全館','5 棟を廊下でつなぐ・浜辺と海'],['land','更地','自由に建築'],['empty','空の建物','20 × 14 m'],['trial','試作の展示室','水槽 2 基'],['compact','小さな展示室','水槽 5 基'],['gallery','中央ホール','水槽 11 基'],['loop','回遊ホール','水槽 25 基']].map(([k,n,s])=>button('new:'+k,n+`<small>${s}</small>`)).join('')}</div>`+
   row(button('export','設計図の書き出し','download'),button('import','読み込み','upload'))+button('snap','現在の景色を画像で保存','camera')+button('fullscreen','全画面表示を切り替える','focus')+button('help','操作ガイド','help')+info('このブラウザに自動保存します。ほかの端末に移すときは、設計図のファイルをお使いください。')
  }
@@ -554,6 +560,11 @@ function act(name){
   case 'surface':floor=k;break
   case 'wall':wall=k;break
   case 'decor':decor=k;planned=L.newItem(k,0,0);break
+  case 'outline':mutateItem(o=>{
+   if(o.kind!=='pool'||o.show)return
+   if(k==='rect')delete o.round
+   else if(k==='circle'&&o.w===o.d&&!o.shelf&&!o.beach)o.round=1
+  });return
   case 'turn':mutateItem(rotate);return
   case 'tone':mutateItem(o=>o.tone=+k);return
   case 'air':mutateItem(o=>{if(+k)o.air=+k;else delete o.air});return
@@ -627,7 +638,7 @@ box.addEventListener('change',e=>{
    change(d=>{const old=d.ceiling;d.ceiling=v;for(const o of d.items){const r=L.verify(d,o);if(r){d.ceiling=old;return `天井 ${v} m では ${H.name(d,o)} が入りません`}}})
    refresh();return
   }
-  mutateItem(o=>{o[k]=v});return
+  mutateItem(o=>{o[k]=v;if(o.round&&k==='w')o.d=v});return
  }
  if(t.id==='name')change(d=>{d.name=e.target.value.trim()||'しおさい水族館'})
  if(e.target.id==='lighting')change(d=>{d.light=Number(e.target.value)/100})

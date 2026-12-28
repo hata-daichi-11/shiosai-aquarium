@@ -25,7 +25,7 @@ export function panelSpots(m, info) {
       const x = along ? o.x + a : (side === 'e' ? o.x + o.w : o.x) + nx * .62
       const z = along ? (side === 's' ? o.z + o.d : o.z) + nz * .62 : o.z + a
       if (!ok(x, z, .12)) continue
-      out.push({ x, z, nx, nz, w: wid, h: wid * .625, y: .92, tilt: .62, stand: .78, data: tankPanel(t.name, t.keys), key: 'tank:' + o.id })
+      out.push({ x, z, nx, nz, w: wid, h: wid * .625, y: .92, tilt: .62, stand: .78, data: (t.keys.length===1 && mammalPanel(t.keys[0])) || tankPanel(t.name, t.keys), key: 'tank:' + o.id })
     }
     if (o.kind === 'pool') {
       const key = info.pool(o); const data = mammalPanel(key); if (!data) continue

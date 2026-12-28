@@ -240,6 +240,19 @@ function restSpots(f,P,R){
 function featureSolids(f){
  if(solidCache.has(f))return solidCache.get(f)
  const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
+ if(f.type==='gallery'&&f.plan==='rockWalk'){
+  // 見える手すりと同じ曲線を短い区間に分ける。
+  for(let i=0;i<96;i++){
+   const u=i/96, v=(i+1)/96
+   const at=t=>cz-.25+2.05*Math.sin(Math.PI*t)
+   out.push({k:'rail',x0:cx-11+24*u,x1:cx-11+24*v,
+    z0:Math.min(at(u),at(v))-.085,z1:Math.max(at(u),at(v))+.085})
+  }
+  out.push({k:'column',c:1,x:cx-13,z:cz+1.55,r:.76})
+ }
+ if(f.type==='gallery'&&f.plan==='jellyArc'){
+  out.push({k:'bow',x0:cx-15.2,x1:cx+15.2,z0:f.z,z1:f.z+4.3})
+ }
  if(f.type==='jelly'){
   out.push({c:1,x:cx,z:cz,r:2.2,h:f.h,k:'pillar'})
   // まん中の柱を囲む円柱水槽
@@ -312,6 +325,10 @@ function featureHit(m,x,z,r=0){
 }
 function verify(m,o){
  if(!o||o.w<1||o.d<1)return '寸法を確認してください'
+ if(o.kind==='pool'&&o.round){
+  if(o.w!==o.d||o.shelf||o.beach)return '円形は幅と奥行きを揃え、上陸場のないプールに使えます'
+  if(poolWindow(m,{...o,rot:0}))return '地下窓のあるプールは長方形を維持してください'
+ }
  if(o.kind==='tank'&&!isTabletop(o)&&!againstWall(m,o))return '水槽は壁に付けて置きます（部屋のまん中に置けるのは卓上水槽だけです）'
  if(o.h>ceilFor(m,o)-.29)return '建物の設定で天井を高くしてください'
  for(let x=o.x;x<o.x+o.w;x++)for(let z=o.z;z<o.z+o.d;z++){
@@ -621,7 +638,10 @@ function validateProject(m){
  if(!m.items.every(o=>o.beach==null||(o.beach===1||o.beach===2)&&o.kind==='pool'&&o.shelf>=10))return false
  if(!m.items.every(o=>o.round==null||(o.round===1&&o.kind==='pool'&&o.w===o.d&&!o.shelf)))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>20||!m.features.every(f=>f&&['jelly','show','plant','yard','bones','garden'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&(f.rest==null||f.rest===1&&f.type==='garden')&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.rows==null||Number.isInteger(f.rows)&&f.rows>=2&&f.rows<=12)&&(f.type!=='show'||f.plain===1&&Array.isArray(f.seatRing)&&f.seatRing.length===4||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>20||!m.features.every(f=>f&&['jelly','show','plant','yard','bones','garden','gallery'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&(f.rest==null||f.rest===1&&f.type==='garden')&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.rows==null||Number.isInteger(f.rows)&&f.rows>=2&&f.rows<=12)&&(f.type!=='show'||f.plain===1&&Array.isArray(f.seatRing)&&f.seatRing.length===4||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
+ if((m.features||[]).some(f=>f.type==='gallery'&&!(
+    f.plan==='sunArena'&&f.w===44&&f.d===48&&f.h===14 ||
+    ['nightGlass','rockWalk','jellyArc'].includes(f.plan)&&f.w===36&&f.d===18&&f.h===6)))return false
  if(m.tunnels!=null&&(!Array.isArray(m.tunnels)||m.tunnels.length>8||!m.tunnels.every(t=>t&&[t.x,t.z,t.w,t.d].every(Number.isInteger)&&Math.min(t.w,t.d)>=3&&Math.max(t.w,t.d)<=210)))return false
  if(m.moods!=null&&(m.moods.constructor!==Object||Object.entries(m.moods).some(([k,v])=>!/^-?\d+,-?\d+$/.test(k)||!['normal','sun','dark','fantasy','open','tunnel'].includes(v))))return false
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false

@@ -23,8 +23,10 @@ export const plant=(level,x=0,z=0)=>{
  let [,w,d,h]=units[level]
  return L.newItem('plant',x,z,{w,d,h,level,dirt:0,speed:100})
 }
+// 表示・ろ過は両方とも公称寸法で換算
+export const surfaceArea=o=>o.round ? Math.PI*o.w*o.d/4 : o.w*o.d*(1-o.shelf/100)
 export function volume(o){
- if(o.kind==='pool')return o.w*o.d*o.depth*(1-o.shelf/100)
+ if(o.kind==='pool')return surfaceArea(o)*o.depth
  const base=Math.min(.49,o.h*.28)
  return Math.max(.05,(o.w-.14)*(o.d-.14)*(o.h-base-.15))
 }
@@ -381,7 +383,44 @@ export function design(kind){
  for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
  return m
 }
+// 既存のワールドに手を加えず、新しい間取りの候補を返す。
+const roomNames={
+ nightGlass:'夜の大窓',sunArena:'光のアリーナ',rockWalk:'岩礁の回廊',jellyArc:'クラゲの光廊'
+}
+function studyRoom(plan){
+ const m=L.blueprint('land'), show=plan==='sunArena', w=show?44:36,d=show?48:18,h=show?14:6
+ m.name=roomNames[plan]; m.ceiling=h; m.wing=plan
+ m.light=show?1.18:plan==='rockWalk' ? .89:.72
+ L.rect(m,-w/2,-d/2,w,d,'slate')
+ const sx=show?18:0
+ L.partition(m,'h',sx-2,d/2,4,'door'); m.spawn=[sx,d/2-2.5]
+ m.moods={[L.key(sx,d/2-3)]:show?'sun':'dark'}
+ const f={type:'gallery',plan,x:-w/2,z:-d/2,w,d,h}
+ m.features=[f]
+ const put=o=>L.part(m,o)
+ const wall=(x,width,height,fish,tone)=>put(L.newItem('tank',x,-9,
+  {w:width,d:7,h:height,fish,tone,front:plan}))
+ if(plan==='nightGlass'){
+  wall(-17,18,4.6,'kuroshio',2)
+  wall(2,13,4.6,'kuroshio',2)
+ }
+ if(plan==='rockWalk'){
+  wall(-8,21,4.4,'reef',0)
+  put(L.newItem('tree',-16,-2))
+ }
+ if(show){
+  put({...pool(1,-12,-17),w:24,d:24,depth:6,shelf:0,fish:'dolphin',show:1,round:1})
+  m.features.push({type:'show',x:-22,z:-24,w:44,d:48,h,
+   ring:[0,-5,9],curtain:[-7,7,-12],seat:[-16,10,16,19]})
+ }
+ if(plan!=='jellyArc'){
+  put(plant(2,show?-21:-17,show?-23:4))
+  connectAll(m)
+ }
+ return m
+}
 function build(kind){
+ if(Object.hasOwn(roomNames,kind))return studyRoom(kind)
  if(kind==='world')return campus()
  if(!['arena','abyss','rescue','atrium','bluewhale'].includes(kind))return L.blueprint(kind)
  const m=L.blueprint('land'),put=o=>L.part(m,o)
@@ -402,6 +441,7 @@ function build(kind){
   // シロナガスクジラ館：長さ 200 m・水深 24 m の大プール。南の岸から長い階段でプールの底の高さまで下りると、
   // 底から水面まで高さ 24 m・長さ 120 m の窓で、泳ぐクジラを真横から見られる（水面の上は空）
   tiles(-110,-64,220,96);entry(32,8)
+  L.setRoomHeight(m,0,0,24)
   const a=filter(3,98,24)
   // 1階の床から高さ 21 m の大水槽：お客さんは1階で横から見上げる。水槽の上は空の下の飼育員の屋上（2階）
   add('tank',-100,-60,{w:200,d:60,h:21,tone:2,fish:'bluewhale'})

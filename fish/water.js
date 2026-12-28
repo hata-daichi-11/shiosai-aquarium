@@ -186,11 +186,12 @@ export function volumeMaterials(U) {
 // さざ波は規則的な波（sin の重ね合わせ）ではなく、流れていく雑音の重ね合わせ：同じ模様の繰り返しが見えない
 // 上から見ると、屋外は空、屋内は天井（暗め）と照明を映す。浅い角度ほどよく映し、真上からは透けて中が見える
 function surfaceMaterial(U) {
+  U.uHits={value:Array.from({length:4},()=>new T.Vector4(0,0,-5,0))}
   if (!U.uSky) U.uSky = { value: 0 }
   return new T.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
     vertexShader: `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uTime, uCausS, uSky; uniform vec3 uLampCol, uLDir; varying vec3 vWP; ${CAUSTIC}${VNOISE}${WATER}
+    fragmentShader: `uniform vec4 uHits[4]; uniform float uTime, uCausS, uSky; uniform vec3 uLampCol, uLDir; varying vec3 vWP; ${CAUSTIC}${VNOISE}${WATER}
       float hgt(vec2 p, float t, float fine){
         float h = vnoise(vec3(p * .55 + vec2(t * .09, t * .05), t * .12)) * .9;
         h += vnoise(vec3(p * 1.6 + vec2(-t * .16, t * .11), t * .2 + 3.0)) * .45;
@@ -208,6 +209,15 @@ function surfaceMaterial(U) {
         // 遠くの水面は細かいさざ波を弱める（細かい模様がちらつかないように）
         float far = clamp(6.0 / dist, .15, 1.0);
         vec3 n = rip(vWP.xz, uTime, far);
+        // 各プールの最後の4接触。波頭を移動させ、水面の法線と反射を一緒に揺らす
+        for(int i=0;i<4;i++){
+          vec4 h=uHits[i]; float age=uTime-h.z;
+          if(h.w>0. && age>=0. && age<3.){
+            vec2 delta=vWP.xz-h.xy; float r=length(delta), q=r-age*2.85;
+            n.xz+=delta/max(.05,r)*h.w*.45*cos(q*10.)*
+              exp(-3.*q*q-.95*age)*(1.-smoothstep(2.,3.,age));
+          }
+        }
         n = normalize(vec3(n.x * mix(.35, 1.0, far), n.y, n.z * mix(.35, 1.0, far)));
         vec3 v = normalize(cameraPosition - vWP);
         bool below = cameraPosition.y < vWP.y;
