@@ -168,7 +168,7 @@ function skinNormal(sk, W = 1024, H = 512) {
   }
   // ひれの模様は背（v＝0）と腹（v＝.5）の1行から取るので、その行のまわりは平らにする
   for (let y = 0; y < H; y++) {
-    const v = y / H, dd = Math.min(Math.abs(v), Math.abs(v - .5), Math.abs(1 - v)), f = Math.min(1, dd / .025)
+    const v = y / H, dd = Math.min(Math.abs(v), Math.abs(v - .5), Math.abs(1 - v)), f = clamp((dd - .02) / .025, 0, 1)
     if (f < 1) for (let x = 0; x < W; x++) h[y * W + x] *= f
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H
@@ -200,12 +200,11 @@ export const ANIMALS = {
       add(fin([[.03, 0], [.025, -.04], [-.02, -.12], [-.06, -.165], [-.1, -.15], [-.07, -.05], [-.085, 0], [-.07, .05], [-.1, .15], [-.06, .165], [-.02, .12], [.025, .04]], .011, M(-.46, .005, 0, -Math.PI / 2), 'auto'))  // 尾びれ
     },
     paint(g, w, h) {
-      g.fillStyle = '#0d0f12'; g.fillRect(0, 0, w, h)
-      // 腹の白：あごから腹、体側の後ろへ伸びる白
-      patch(g, w, h, .01, .62, u => u < .05 ? .55 * u / .05 : u < .38 ? .55 : u < .5 ? .55 - (u - .38) * 2.3 : .27 - (u - .5) * 1.6, '#f1f1ee')
-      patch(g, w, h, .46, .7, u => .2 + .38 * Math.sin(Math.PI * (u - .46) / .24) , '#f1f1ee')
-      // 目の後ろの白い斑（アイパッチ）
-      both(g, h, Y => { g.fillStyle = '#f4f4f1'; g.beginPath(); g.ellipse(.135 * w, Y(.31), .05 * w, .022 * h, -.12, 0, TAU); g.fill() })
+      g.fillStyle = '#0b0d10'; g.fillRect(0, 0, w, h)
+      // あご・のどの白（目の高さより下）。胸びれのあたりでくびれ、腹で広がり、背びれの後ろで体側へ大きく切れ上がる（フランクパッチ）
+      patch(g, w, h, .004, .82, u => u < .04 ? .36 * Math.sqrt(u / .04) : u < .2 ? .36 : u < .3 ? .36 - (u - .2) * 1.6 : u < .44 ? .2 : u < .5 ? .2 + (u - .44) * 3 : u < .62 ? .38 + .2 * Math.sin(Math.PI * (u - .5) / .24) : u < .7 ? .54 - (u - .62) * 5 : Math.max(.05, .14 - (u - .7)), '#f2f2ef')
+      // 目の上うしろの白い楕円（アイパッチ）：黒い地の中に、のどの白とは離して
+      both(g, h, Y => { g.fillStyle = '#f3f3f0'; g.beginPath(); g.ellipse(.178 * w, Y(.195), .048 * w, .027 * h, -.22, 0, TAU); g.fill() })
       // 背びれの後ろの灰色（サドルパッチ）
       both(g, h, Y => { const gr = g.createRadialGradient(.47 * w, Y(.03), 2, .47 * w, Y(.03), .08 * w); gr.addColorStop(0, 'rgba(150,152,158,.75)'); gr.addColorStop(1, 'rgba(150,152,158,0)'); g.fillStyle = gr; g.fillRect(.36 * w, Y(.12) - .1 * h, .22 * w, .2 * h) })
       grain(g, w, h, .025)
@@ -239,16 +238,18 @@ export const ANIMALS = {
     skin: { wr: .35, rake: 40, scar: 4 },
     name: 'バンドウイルカ', glide: .18, L: 2.7, v: 2.8, stride: .8, mode: 0, amp: .08, wave: 2.6, env: [0, .05, 1.1], rmin: .6, piv: .35,
     breath: [14, 30], leap: .75, leapH: [1.2, 3.2], wet: .6,
-    top: [[0, .006], [.035, .012], [.06, .018], [.085, .045], [.12, .07], [.18, .085], [.4, .095], [.62, .075], [.82, .035], [.94, .016], [1, .01]],
-    bot: [[0, .006], [.035, .011], [.06, .016], [.1, .045], [.2, .075], [.42, .085], [.65, .055], [.85, .022], [1, .008]],
-    wid: [[0, .006], [.04, .014], [.08, .035], [.14, .065], [.35, .085], [.6, .06], [.78, .028], [.88, .014], [1, .007]],
+    top: [[0, .006], [.035, .012], [.06, .018], [.08, .042], [.11, .072], [.18, .09], [.4, .1], [.62, .078], [.82, .035], [.94, .016], [1, .01]],
+    bot: [[0, .006], [.035, .011], [.06, .016], [.1, .046], [.2, .08], [.42, .092], [.65, .058], [.85, .022], [1, .008]],
+    wid: [[0, .006], [.04, .014], [.08, .036], [.14, .068], [.35, .092], [.6, .064], [.78, .028], [.88, .014], [1, .007]],
     extras(add) {
       add(fin([[0, 0], [.1, 0], [.03, .065], [-.04, .1], [-.02, .05]], .01, M(.03, .085, 0), 'top'))
       for (const s of [-1, 1]) add(flipper([[.035, 0], [-.03, 0], [-.07, .06], [-.1, .1], [-.06, .085], [.0, .04]], .01, .3, -.045, .06, s, .7))
       add(fin([[.025, 0], [.02, -.035], [-.02, -.1], [-.05, -.135], [-.085, -.125], [-.06, -.04], [-.07, 0], [-.06, .04], [-.085, .125], [-.05, .135], [-.02, .1], [.02, .035]], .009, M(-.455, .004, 0, -Math.PI / 2), 'auto'))
     },
     paint(g, w, h) {
-      bands(g, w, h, [[0, '#46525c'], [.35, '#5d6a74'], [.62, '#9aa6ae'], [.82, '#d9dcdc'], [1, '#ece7e4']])
+      bands(g, w, h, [[0, '#38434d'], [.28, '#4a5660'], [.44, '#76828b'], [.6, '#b8bfc3'], [.74, '#e2e2df'], [1, '#efebe8']])
+      // 目から胸びれへの、うすい筋
+      both(g, h, Y => { g.strokeStyle = 'rgba(70,80,88,.35)'; g.lineWidth = 5; g.beginPath(); g.moveTo(.13 * w, Y(.27)); g.quadraticCurveTo(.2 * w, Y(.35), .3 * w, Y(.36)); g.stroke() })
       both(g, h, Y => { g.strokeStyle = 'rgba(60,70,78,.35)'; g.lineWidth = 6; g.beginPath(); g.moveTo(.1 * w, Y(.3)); g.quadraticCurveTo(.2 * w, Y(.35), .3 * w, Y(.27)); g.stroke() })
       speckle(g, w, h, 160, 'rgba(255,255,255,.05)', 2, 9); grain(g, w, h, .03)
     },
@@ -258,7 +259,7 @@ export const ANIMALS = {
     skin: { wr: .85, bump: .3, scar: 14, rough: .6 },
     name: 'シロイルカ', glide: .1, L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
     breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45,
-    top: [[0, .012], [.025, .035], [.06, .085], [.1, .105], [.14, .1], [.2, .105], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
+    top: [[0, .012], [.022, .04], [.055, .1], [.095, .118], [.15, .097], [.21, .108], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
     bot: [[0, .012], [.03, .04], [.08, .08], [.18, .11], [.42, .13], [.68, .08], [.88, .03], [1, .01]],
     wid: [[0, .012], [.03, .045], [.08, .09], [.15, .1], [.4, .13], [.66, .09], [.86, .035], [1, .01]],
     extras(add) {
@@ -404,9 +405,9 @@ export const ANIMALS = {
     skin: { fur: .45, wr: .2, rough: .55 },
     name: 'カリフォルニアアシカ', L: 2.0, v: 2.1, stride: .8, mode: 2, amp: .03, wave: 2.2, env: [0, .05, .6], rmin: .45, piv: 1.3,
     haul: .45, porpoise: .3, leap: .2, leapH: [.4, 1.1], wet: .75,
-    top: [[0, .01], [.03, .04], [.07, .06], [.12, .064], [.18, .056], [.26, .075], [.42, .12], [.62, .12], [.8, .07], [.92, .035], [1, .01]],
-    bot: [[0, .01], [.03, .034], [.08, .048], [.16, .05], [.26, .08], [.44, .13], [.64, .11], [.83, .05], [1, .01]],
-    wid: [[0, .01], [.03, .04], [.08, .058], [.16, .055], [.26, .08], [.44, .12], [.64, .1], [.83, .05], [1, .015]],
+    top: [[0, .008], [.025, .02], [.05, .042], [.09, .062], [.13, .062], [.19, .05], [.28, .074], [.42, .12], [.62, .12], [.8, .07], [.92, .035], [1, .01]],
+    bot: [[0, .008], [.025, .018], [.06, .036], [.1, .046], [.17, .046], [.27, .08], [.44, .13], [.64, .11], [.83, .05], [1, .01]],
+    wid: [[0, .008], [.025, .02], [.06, .046], [.1, .058], [.17, .048], [.27, .08], [.44, .12], [.64, .1], [.83, .05], [1, .015]],
     extras(add) {
       for (const s of [-1, 1]) {
         add(flipper([[.06, 0], [-.05, 0], [-.13, .1], [-.21, .23], [-.15, .24], [.0, .085]], .012, .3, -.06, .075, s, .55, 'top', 1))
@@ -524,7 +525,9 @@ function swimMat(src, d, U) {
         }
         float env = max(uEnv.x + uEnv.y * aU + uEnv.z * aU * aU, 0.0);
         float wv = sin(ph - aU * uWave) * uAmp * A * env;
-        if (uMode < .5) transformed.y += wv; else transformed.z += wv;
+        // 尾を打つたびに、頭はわずかに逆へ（体全体が上下にしなる）
+        float hd = (1.0 - aU) * (1.0 - aU);
+        if (uMode < .5) transformed.y += wv - sin(ph) * uAmp * A * .16 * hd; else transformed.z += wv - sin(ph) * uAmp * A * .1 * hd;
         float xc = aU - .5;
         transformed.z += aSw.y * xc * xc * .45;`)
   }
@@ -564,6 +567,7 @@ export class Pod {
     this.st = new Uint8Array(n); this.tm = new Float32Array(n); this.br = new Float32Array(n); this.goal = new Float32Array(n * 3)
     this.ang = new Float32Array(n); this.size = new Float32Array(n); this.cr = new Float32Array(n); this.A = new Float32Array(n)
     this.home = new Float32Array(n * 3); this.sw = new Float32Array(n * 3)
+    this.side = new Float32Array(n); this.sideDir = new Float32Array(n); this.burst = new Float32Array(n)
     const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
     this.dir = Math.random() < .5 ? 1 : -1; const a0 = Math.random() * TAU
     for (let i = 0; i < n; i++) {
@@ -660,6 +664,7 @@ export class Pod {
       this.tm[i] -= dt; this.br[i] -= dt
       let want = cr, gx = this.goal[i3] - px, gy = this.goal[i3 + 1] - py, gz = this.goal[i3 + 2] - pz
       let A = 1, holdPitch = null
+      this.side[i] -= dt; this.burst[i] -= dt
       // ---- 陸の上（上陸場）：休む ----
       if (st === REST) {
         this.s[i] = 0; A = d.mode === 2 ? .04 : 0
@@ -757,6 +762,12 @@ export class Pod {
         want = cr * (d.back ? .04 : .12); gy = this.surf - L * (d.back ? .02 : .1) - py; holdPitch = 0; A = d.back ? .05 : .3
         if (this.tm[i] < 0) { this.st[i] = SWIM; this.tm[i] = d.back ? rnd(3, 7) : rnd(5, 12) }
       }
+      // ---- ときどき体を横に倒して泳ぐ（まわりを見る）、急に速く泳ぐ（イルカ・シャチ・シロイルカ） ----
+      if (st === SWIM && d.mode === 0 && !d.solo) {
+        if (this.side[i] <= -3 && Math.random() < dt * .04) { this.side[i] = rnd(2, 5); this.sideDir[i] = Math.random() < .5 ? -1 : 1 }
+        if (d.leap && this.burst[i] <= -6 && Math.random() < dt * .03) this.burst[i] = rnd(1.5, 3.5)
+        if (this.burst[i] > 0) want *= 1.7
+      }
       // ---- 泳ぐ：輪をめぐる行き先へ。壁の手前で向きを変える ----
       if (st === SWIM && Math.hypot(gx, gz) < L * 1.5) this.nextGoal(i)
       const gl = Math.hypot(gx, gy, gz) || 1
@@ -790,7 +801,7 @@ export class Pod {
         const pt = clamp(Math.atan2(Dy, Math.max(dl, 1e-3)), -.6, .6)
         this.ps[i] += (pt - this.ps[i]) * Math.min(1, dt * 1.5)
       } else this.ps[i] += (holdPitch - this.ps[i]) * Math.min(1, dt * 2.5)
-      const roll = d.back && st === FLOAT ? Math.PI + Math.sin(this.ph[i] * .3) * .12 : -this.w[i] * .35 * clamp(s0 / cr, 0, 1.2)
+      const roll = d.back && st === FLOAT ? Math.PI + Math.sin(this.ph[i] * .3) * .12 : -this.w[i] * .35 * clamp(s0 / cr, 0, 1.2) + (this.side[i] > 0 && st === SWIM ? this.sideDir[i] * 1.35 * Math.min(1, this.side[i]) : 0)
       this.rl[i] += (roll - this.rl[i]) * Math.min(1, dt * (d.back ? 1.2 : 2))
       want *= 1 - .4 * Math.min(Math.abs(e) / Math.PI, 1); if (urg > .3) want *= .7
       this.s[i] += (want - s0) * Math.min(1, dt * (want > s0 ? 1.2 : .8))
@@ -902,7 +913,7 @@ const SPRAY_VS = `attribute float aSize,aLife,aType; varying float vLife,vType;
     vLife=aLife; vType=aType;
     vec4 mv=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*mv;
-    gl_PointSize=clamp(aSize*480./max(-mv.z,.1),1.,74.);
+    gl_PointSize=clamp(aSize*480./max(-mv.z,.1),1.6,74.);
   }`
 const SPRAY_FS = `varying float vLife,vType;
   void main(){
@@ -917,6 +928,22 @@ const SPRAY_FS = `varying float vLife,vType;
     gl_FragColor=vec4(mix(vec3(.64,.86,1.),vec3(1.),min(1.,sheen+.45)),fade*a);
     #include <colorspace_fragment>
   }`
+let patchTex = null
+// 着水のあとに残る白い泡のかたまり（中ほど濃く、ふちはちぎれた泡）
+function whiteWaterTex() {
+  if (patchTex) return patchTex
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')
+  for (let i = 0; i < 2600; i++) {
+    const a = Math.random() * TAU, r = 120 * Math.pow(Math.random(), .75), fade = 1 - r / 125
+    g.fillStyle = `rgba(255,255,255,${(.08 + Math.random() * .35) * fade})`
+    g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r * .85, .8 + Math.random() * 4.5 * fade, 0, TAU); g.fill()
+  }
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 110)
+  gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.5, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256)
+  patchTex = new T.CanvasTexture(c); patchTex.colorSpace = T.SRGBColorSpace
+  return patchTex
+}
 let ringTex = null
 function foamTex() {
   if (ringTex) return ringTex
@@ -941,20 +968,26 @@ function makeSheet(root) {
       uniform float phase; varying vec2 vSheet;
       void main(){
         vec3 p=position; float t=phase, v=uv.y;
-        float tooth=.73+.18*sin(uv.x*43.9823+1.)+.09*sin(uv.x*106.814-2.);
+        float a1=uv.x*6.2832;
+        float tooth=.62+.22*sin(a1*7.+1.3)*sin(a1*3.+.4)+.12*sin(a1*19.-2.)+.08*sin(a1*31.+.7);
         p.xz*=.20+.47*t+.30*v*(.4+t*.6);
         p.y=v*tooth*(4.*t*(1.-t))*(1.+.14*p.x);
         vSheet=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
       uniform float phase; varying vec2 vSheet;
+      float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
       void main(){
         float t=phase,v=vSheet.y;
-        float l=.5+.5*sin(vSheet.x*138.23+sin(v*13.+t*6.));
-        float edge=smoothstep(.76,1.,v);
-        float film=1.-smoothstep(.57,.92,t*v+l*t*.64);
-        float a=(.20+.34*edge+.18*l)*film*(1.-smoothstep(.38,1.,t));
-        gl_FragColor=vec4(mix(vec3(.40,.76,.93),vec3(1.),edge),a);
+        // 水の幕：上へ行くほど、時間がたつほど、ちぎれて粒になる
+        vec2 q=vec2(vSheet.x*40.,v*7.-t*3.);
+        float n=vn(q)*.6+vn(q*2.3+7.)*.4;
+        float breakup=smoothstep(.08+.62*t+.2*v, .3+.62*t+.2*v, n);
+        float edge=smoothstep(.7,1.,v);
+        float a=(.5+.4*edge)*breakup*(1.-smoothstep(.5,1.,t));
+        gl_FragColor=vec4(mix(vec3(.72,.88,.96),vec3(1.),.55+.45*edge),a);
         #include <colorspace_fragment>
       }`
   })
@@ -966,7 +999,7 @@ class Splash {
   constructor(parent,pool,U) {
     const root=this.layer=new T.Group()
     parent.add(root); this.pool=pool; this.U=U; this.surf=pool.surf ?? SURF
-    const N=this.N=globalThis.shiosaiLite?260:520
+    const N=this.N=globalThis.shiosaiLite?320:900
     this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.size = new Float32Array(N); this.drag = new Float32Array(N); this.k = 0; this.root = root
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage))
@@ -983,6 +1016,13 @@ class Splash {
       this.rings.push({ m, t: 9, L: 1 })
     }
     this.rk = 0
+    this.patches = []
+    for (let i = 0; i < 3; i++) {
+      const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: whiteWaterTex(), side: T.DoubleSide, transparent: true, depthWrite: false, opacity: 0 }))
+      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2.65; root.add(m)
+      this.patches.push({ m, t: 9, L: 1 })
+    }
+    this.pk = 0
     this.sheets=globalThis.shiosaiLite?[]:[makeSheet(root),makeSheet(root)]
     this.sk=0
   }
@@ -993,7 +1033,7 @@ class Splash {
     const breath=type==='breath', hit=type==='hit'
     const power=breath ? .45 : weight*clamp(vn/6,.12,1.6)
     const radius=breath ? .36 : Math.min(2,.28*Math.sqrt(L)*(.55+power))
-    const n=Math.min(this.N>>1, Math.round((30+130*power)*this.N/520))
+    const n=Math.min(this.N>>1, Math.round((40+190*power)*this.N/900))
     const strength=clamp(.28+power,.15,1.45)
     for(let j=0;j<n;j++){
       const i=this.k=(this.k+1)%this.N, a=Math.random()*TAU, h=i*3
@@ -1010,7 +1050,7 @@ class Splash {
       this.v[h+1]=bubble ? -rnd(1.5,5)*strength :
         breath ? rnd(4,10) : rnd(1.6,6.5)*strength*(1-.3*Math.abs(sa))
       this.life[i]=bubble ? rnd(1.4,2.8) : mist ? rnd(.45,1.4) : 2
-      this.size[i]=mist ? rnd(.065,.2) : bubble ? rnd(.022,.085) : rnd(.012,.052)
+      this.size[i]=mist ? rnd(.09,.3) : bubble ? rnd(.022,.085) : rnd(.02,.075)
       this.drag[i]=bubble ? -1 : mist ? 1.75 : .12
     }
     this.pts.geometry.attributes.aSize.needsUpdate=true
@@ -1024,6 +1064,11 @@ class Splash {
     rg.m.position.set(x,this.surf+.016,z); rg.m.rotation.order='YXZ'
     rg.m.rotation.y=Math.atan2(-fz,fx); rg.m.scale.setScalar(.001)
     rg.m.material.opacity=0; rg.m.visible=true
+    if(hit && power>.25){
+      const pa=this.patches[this.pk=(this.pk+1)%this.patches.length]
+      pa.t=0; pa.L=Math.min(radius*1.9,gap*1.6); pa.power=power
+      pa.m.position.set(x,this.surf+.02,z); pa.m.rotation.z=Math.random()*TAU; pa.m.scale.setScalar(.001); pa.m.visible=true
+    }
     if(hit && weight===1 && this.sheets.length && gap>.18){
       const m=this.sheets[this.sk++%this.sheets.length]
       m.visible=true; m.material.uniforms.phase.value=0
@@ -1068,6 +1113,14 @@ class Splash {
       }
     }
     this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.aLife.needsUpdate = true
+    for (const r of this.patches) {
+      if (!r.m.visible) continue
+      r.t += dt
+      const k = r.t / 3.6, sz = r.L * (.6 + .7 * Math.sqrt(k))
+      r.m.scale.set(sz, sz, 1)
+      r.m.material.opacity = Math.min(.95, .4 + r.power * .5) * Math.min(1, k * 20) * Math.pow(Math.max(0, 1 - k), 1.6)
+      if (k >= 1) r.m.visible = false
+    }
     for (const r of this.rings) {
       if (!r.m.visible) continue
       r.t += dt
@@ -1079,6 +1132,7 @@ class Splash {
   }
   dispose() { this.layer.removeFromParent()
     for(const m of this.sheets){m.geometry.dispose();m.material.dispose()}
+    for(const r of this.patches){r.m.geometry.dispose();r.m.material.dispose()}
     this.root.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose(); for (const r of this.rings) { this.root.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose() } }
 }
 
