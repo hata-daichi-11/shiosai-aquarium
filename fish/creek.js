@@ -8,7 +8,7 @@ import { TIME } from './water.js'
 const WY = -.24   // 水面の高さ
 // 川の横断面（岸の外 → 中央）：[水面の幅からの距離, 高さ]。外側の端が地面（y=0）
 const PROF = hw => [[hw + .6, 0], [hw + .28, -.12], [hw, -.34], [hw * .55, -.5], [0, -.56]]
-const NOISE = `
+export const NOISE = `
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`
@@ -68,7 +68,7 @@ function waterGeometry(F) {
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('aF', new T.Float32BufferAttribute(A, 4)); g.setAttribute('aT', new T.Float32BufferAttribute(T2, 2))
   g.setIndex(I); return faceUp(g)
 }
-const waterMat = () => new T.ShaderMaterial({
+export const waterMat = () => new T.ShaderMaterial({
   uniforms: { uTime: TIME }, transparent: true, depthWrite: false,
   vertexShader: `attribute vec4 aF; attribute vec2 aT; varying vec4 vF; varying vec2 vT; varying vec3 vW;
     void main(){ vF = aF; vT = aT; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -117,11 +117,16 @@ function bedMat(tex) {
 }
 // 滝：岩の上の縁から、白く筋の入った水の幕が落ちる。下は白い泡の輪、しぶきの粒
 function waterfall(grp, F, lite) {
-  const f0 = F[0], tx = f0.tx, tz = f0.tz, nx = f0.nx, nz = f0.nz, top = 1.05, ww = f0.hw * 1.1
-  const lip = [f0.x - tx * .55, f0.z - tz * .55]
+  const f0 = F[0], lip = [f0.x - f0.tx * .55, f0.z - f0.tz * .55]
+  fallAt(grp, { lip, top: 1.05, bottom: WY, tx: f0.tx, tz: f0.tz, ww: f0.hw * 1.1, lite })
+  return { lip, top: 1.05 }
+}
+// 滝の本体：lip（落ち口）から、向き (tx,tz) へ少し飛び出して bottom の水面へ落ちる
+export function fallAt(grp, { lip, top, bottom, tx, tz, ww, lite, reach = .38, mist: mk = 1 }) {
+  const WY = bottom, nx = -tz, nz = tx
   const P = [], A = [], I = [], cols = 8, rows = 14
   for (let r = 0; r <= rows; r++) {
-    const t = r / rows, fwd = .12 + .38 * Math.sqrt(t), y = top - (top - WY) * Math.pow(t, 1.35), w = ww * (1 + .25 * t)
+    const t = r / rows, fwd = .12 + reach * Math.sqrt(t), y = top - (top - WY) * Math.pow(t, 1.35), w = ww * (1 + .25 * t)
     for (let c = 0; c <= cols; c++) { const u = c / cols * 2 - 1; P.push(lip[0] + tx * fwd + nx * u * w, y, lip[1] + tz * fwd + nz * u * w); A.push(u, t) }
   }
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c, b = a + cols + 1; I.push(a, b, a + 1, b, b + 1, a + 1) }
@@ -149,10 +154,10 @@ function waterfall(grp, F, lite) {
   }))
   foam.position.set(base[0], WY + .012, base[1]); foam.renderOrder = 3; grp.add(foam)
   // しぶき：滝つぼから上がって、下流へ流れて消える粒
-  const n = lite ? 90 : 220, seed = new Float32Array(n), pos = new Float32Array(n * 3)
+  const n = Math.round((lite ? 90 : 220) * mk), seed = new Float32Array(n), pos = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) seed[i] = Math.random()
   const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('aS', new T.BufferAttribute(seed, 1))
-  pg.boundingSphere = new T.Sphere(new T.Vector3(base[0], .5, base[1]), 4)
+  pg.boundingSphere = new T.Sphere(new T.Vector3(base[0], WY + .7, base[1]), 4)
   const mist = new T.Points(pg, new T.ShaderMaterial({
     uniforms: { uTime: TIME, uPx: { value: 900 }, uB: { value: new T.Vector3(base[0], WY, base[1]) }, uD: { value: new T.Vector2(tx, tz) }, uN: { value: new T.Vector2(nx, nz) } },
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -166,10 +171,9 @@ function waterfall(grp, F, lite) {
   }))
   mist.onBeforeRender = r => { const v = new T.Vector2(); r.getDrawingBufferSize(v); mist.material.uniforms.uPx.value = v.y }
   grp.add(mist)
-  return { lip, top }
 }
 // ヨシ：水ぎわの細長い葉のかたまり。風で先のほうがゆれる
-function reeds(grp, spots) {
+export function reeds(grp, spots) {
   const P = [], C = [], H = [], I = []
   let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (const g of spots) {

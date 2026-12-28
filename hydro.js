@@ -276,6 +276,16 @@ function campus(){
   add('tank',-164,-88,{w:32,d:10,h:8,tone:2,fish:'mola'})
   // ウミガメ：砂浜のあるプール（泳いだり、浜に上がって休んだり）
   add('pool',-166,-75,{w:12,d:22,depth:2.5,shelf:36,beach:1,fish:'turtle',profile:2})}
+ // 川の水辺の館（マンボウ館の南）：奥が陸の大きな水槽2つ。北の壁に日本の渓流、西の壁に熱帯雨林の川
+ {const x=-168,z=-52,cells=[]
+  L.rect(m,x,z,64,28,'slate')
+  for(let a=x;a<x+64;a++)for(let b=z;b<z+28;b++)cells.push(L.key(a,b))
+  L.partition(m,'v',-104,-42,4,'door')                    // 東：外へ
+  raise(cells,9)
+  m.moods={...m.moods,[L.key(x+32,z+14)]:'sun'}
+  corridor(-116,-24,4,4,6,[['h',-116,-24,4],['h',-116,-20,4]])   // 南：海獣ケア館へ
+  add('tank',-144,-52,{w:24,d:10,h:7,tone:1,fish:'keiryu',land:5.5,landSide:'n',wl:1.7})
+  add('tank',-168,-48,{w:10,d:22,h:7,tone:3,fish:'jungle',land:5.5,landSide:'w',wl:2.0})}
  // イルカのナイトショー会場（海獣スタジアムの東）：光の輪・水のカーテン・動くスポットライト・階段席
  {const x=122,z=-30,cells=[]
   L.rect(m,x,z,44,44,'slate')

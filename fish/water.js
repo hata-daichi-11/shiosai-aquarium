@@ -479,10 +479,22 @@ function deepTex() {
   DEEP = new T.CanvasTexture(c); DEEP.colorSpace = T.SRGBColorSpace
   return DEEP
 }
+// 奥が陸の水槽（川やジャングルの水辺）：水は手前の水位まで。奥の land(m) は陸
+export function landClip(o, b) {
+  if (!o.land) return b
+  const s = o.landSide, d = o.land
+  if (s === 'n') b.min.z = Math.max(b.min.z, o.z + d)
+  if (s === 's') b.max.z = Math.min(b.max.z, o.z + o.d - d)
+  if (s === 'w') b.min.x = Math.max(b.min.x, o.x + d)
+  if (s === 'e') b.max.x = Math.min(b.max.x, o.x + o.w - d)
+  b.max.y = Math.min(b.max.y, o.wl - .13)
+  return b
+}
 export function makeTank(o, theme, opt = {}) {
   const f = Math.min(.49, o.h * .28)
-  // 水の入っている範囲：ガラスの内側、底の砂利の上から水面まで
-  const wbox = { min: new T.Vector3(o.x + .075, f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, o.h - .13, o.z + o.d - .075) }
+  // 水の入っている範囲：ガラスの内側、底の砂利の上から水面まで（奥が陸なら、手前の水位まで）
+  const wbox = landClip(o, { min: new T.Vector3(o.x + .075, f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, o.h - .13, o.z + o.d - .075) })
+  if (o.land) theme = 'river'
   const U = tankUniforms(o, wbox)
   const grp = new T.Group(); grp.name = 'tank-water'
   const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
@@ -542,7 +554,7 @@ export function makeTank(o, theme, opt = {}) {
     const lamp = new T.Mesh(new T.PlaneGeometry(size.x, size.z), new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.3, 1.45), toneMapped: false, fog: false }))
     lamp.rotation.x = Math.PI / 2; lamp.position.set(mid.x, o.h + .12, mid.z); grp.add(lamp)
   }
-  if (!ocean && opt.back && o.h >= 1.2) {
+  if (!ocean && opt.back && o.h >= 1.2 && !o.land) {
     // 奥の壁：水槽の水の色の背景（上ほど明るい）。建物の壁が透けて見えると、空の箱のように見えるので
     const H = size.y, sd = opt.back, along = sd === 'n' || sd === 's', w = along ? size.x : size.z
     const pl = new T.Mesh(new T.PlaneGeometry(w, H + .1), new T.MeshBasicMaterial({ map: backTex(U.uScatTop.value, U.uScat.value), toneMapped: false, fog: false }))

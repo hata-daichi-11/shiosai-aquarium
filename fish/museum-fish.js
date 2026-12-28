@@ -13,7 +13,8 @@ import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as L from '../layout.js'
-import { makeTank, makePool, makeTunnel, waterPatch, clearGlass, TIME } from './water.js'
+import { makeTank, makePool, makeTunnel, waterPatch, clearGlass, TIME, landClip } from './water.js'
+import { paludarium } from './paludarium.js'
 import { Pod, poolGeom, poolPlan, poolThemeOf, poolAuto, POOL_THEMES, ANIMALS } from './mammals.js'
 
 const TAU = Math.PI * 2
@@ -87,6 +88,9 @@ const THEMES = {
   monster:  { name: '大型淡水魚', ref: 20, fish: { barramundi: 3, koi: 3, funa: 8, unagi: 2 } },
   tunnel:   { name: 'トンネル水槽（回遊魚とエイ）', ref: 4500, fish: { manta: 2, sardine: 380, fusilier: 120, katsuo: 24, buri: 12, hammer: 2, tobiei: 3, akaei: 2, nekozame: 2, blueshark: 1 } },
   tunnelreef: { name: 'トンネル水槽（岩礁の魚）', ref: 3800, fish: { fusilier: 150, hatatate: 14, kinchaku: 10, fugu: 8, lionfish: 6, parrot: 8, akahata: 8, matsukasa: 10, tobiei: 1 } },
+  // 奥が陸の水槽（川の水辺）：land は陸の作り方
+  keiryu:   { name: '渓流（日本の山あいの川）', ref: 30, fish: { kawamutsu: 24, oikawa: 30, tabira: 20, mugitsuku: 8, unagi: 1 }, land: 'keiryu' },
+  jungle:   { name: '熱帯雨林の川', ref: 30, fish: { barramundi: 3, paradise: 16 }, land: 'jungle' },
   mola:     { name: 'マンボウの大水槽', ref: 2000, fish: { mola: 14, sardine: 90 } },
   turtle:   { name: 'ウミガメ', ref: 600, fish: { turtle: 5, fusilier: 30, hatatate: 4, kinchaku: 3 } },
   // 海獣用の大水槽（中は Pod が泳ぐ）
@@ -105,10 +109,13 @@ const themeOf = o => THEMES[o.fish] ? o.fish : autoTheme(o)
 /* ============ 水槽の中の、泳げる範囲 ============ */
 function waterBox(o) {
   const f = Math.min(.49, o.h * .28)
-  return {
+  const b = {
     min: new T.Vector3(o.x + .1, f + .14, o.z + .1),
     max: new T.Vector3(o.x + o.w - .1, o.h - .22, o.z + o.d - .1)
   }
+  // 奥が陸の水槽：手前の水の中だけ（岸の斜面から少し離す）
+  if (o.land) { landClip(o, b); b.max.y -= .1; const s = o.landSide; if (s === "n") b.min.z += 1.3; if (s === "s") b.max.z -= 1.3; if (s === "w") b.min.x += 1.3; if (s === "e") b.max.x -= 1.3 }
+  return b
 }
 // その生き物が無理なく泳げる大きさか
 function fits(sp, box) {
@@ -494,7 +501,7 @@ function spawn(list, box, root, U) {
   }
   return out
 }
-function tankKey(o, m) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o), o.air || 0, o.air && m ? L.wallSide(m, o) : ''].join(',') }
+function tankKey(o, m) { return [o.x, o.z, o.w, o.d, o.h, o.tone, themeOf(o), o.air || 0, o.air && m ? L.wallSide(m, o) : '', o.land || 0, o.landSide || '', o.wl || 0].join(',') }
 function sync(s, m) {
   if (s.renderer?.soft) return
   if (!s.fish) { s.fish = new Map(); s.fishRoot = new T.Group(); s.fishRoot.name = 'fish'; s.scene.add(s.fishRoot) }
@@ -529,6 +536,8 @@ function sync(s, m) {
     if (tank.tube) box.tube = tank.tube
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）
+    // 奥が陸の水槽：岩の壁・滝・小川・陸の植物と生き物
+    if (o.land) { try { const p = paludarium(o, THEMES[theme]?.land || 'keiryu', tank.wbox); tank.group.add(p.group); const d0 = tank.dispose; tank.dispose = () => { p.dispose(); d0.call(tank) } } catch (e) { console.warn('水辺の陸を作れませんでした', e) } }
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     const schools = spawn(plan(o), box, s.fishRoot, tank.U)
     // クジラなど海獣の大水槽：水面は水槽のてっぺん

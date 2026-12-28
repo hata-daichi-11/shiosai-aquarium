@@ -706,6 +706,8 @@ function validateProject(m){
  if(m.decks!=null&&(!Array.isArray(m.decks)||m.decks.length>24||!m.decks.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.w>=1&&g.d>=1&&g.w<=200&&g.d<=200&&Number.isFinite(g.h)&&g.h>=3&&g.h<=22&&(g.from==null||Number.isFinite(g.from)&&g.from>=0&&g.from<g.h-1)&&(g.stair==null||'nsew'.includes(g.stair.side)&&Number.isInteger(g.stair.len)&&g.stair.len>=2&&g.stair.len<=('ew'.includes(g.stair.side)?g.w:g.d)))))return false
  if(m.galleries!=null&&(!Array.isArray(m.galleries)||m.galleries.length>8||!m.galleries.every(g=>g&&[g.x,g.z,g.w,g.d].every(Number.isInteger)&&g.depth>=2&&g.depth<=24&&g.stair&&'nsew'.includes(g.stair.side)&&g.stair.len>=2&&'nsew'.includes(g.win))))return false
  if(!m.items.every(o=>o.air==null||o.air===1||o.air===2))return false
+ // 奥が陸の水槽：陸の奥行き land(m)、陸の側 landSide、水位 wl(m)。手前に水が 3 m 以上残ること
+ if(!m.items.every(o=>o.land==null||o.kind==='tank'&&!o.rot&&o.h>=4&&'nsew'.includes(o.landSide)&&Number.isFinite(o.land)&&o.land>=2&&Number.isFinite(o.wl)&&o.wl>=1.2&&o.wl<=o.h-1.5&&(('ns'.includes(o.landSide)?o.d:o.w)-o.land)>=3))return false
  if(!m.items.every(o=>o.tube==null||o.kind==='tank'&&!o.rot&&o.h>=4&&Number.isFinite(o.tube)&&o.tube>o.x+3&&o.tube<o.x+o.w-3))return false
  if(!m.items.every(o=>o.show==null||(o.show===1&&o.kind==='pool')))return false
  if(!m.items.every(o=>o.beach==null||(o.beach===1||o.beach===2)&&o.kind==='pool'&&o.shelf>=10))return false

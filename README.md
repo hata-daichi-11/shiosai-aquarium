@@ -78,6 +78,8 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 芝生・石畳・木の板・コンクリートの質感（leafy_grass、concrete_pavers_02、wood_plank_wall、concrete_slab_wall） | Poly Haven（CC0） |
 | 渓流のシダ・苔むした岩・川の石（fern_02：Rob Tuytel、Rico Cilliers／rock_moss_set_01：Kless Gyzen／rock_09：Jenelle van Heerden） | Poly Haven（CC0） |
 | 川床と岸の地面の質感（river_small_rocks、forest_ground_04） | Poly Haven（CC0） |
+| 川の水辺の水槽の植物と岩（calathea_orbifolia_01・anthurium_botany_01・potted_plant_02・pachira_aquatica_01：Rob Tuytel、Rico Cilliers／rock_moss_set_02：Kless Gyzen） | Poly Haven（CC0） |
+| 岩の壁と熱帯雨林の地面の質感（mossy_rock、brown_mud_leaves_01：Rob Tuytel） | Poly Haven（CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
 

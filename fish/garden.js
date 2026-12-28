@@ -14,7 +14,7 @@ const lite = () => !!globalThis.shiosaiLite
 
 // 部品の形と質感は、館を作り直しても使い回す（shared の印で、捨てないようにする）
 function share(o) { o.userData.shared = true; return o }
-function loadProp(name) {
+export function loadProp(name) {
   return cache[name] ||= (async () => {
     const url = new URL(name + '.glb', DIR).href
     let buf
@@ -35,7 +35,7 @@ function loadProp(name) {
     return { parts, box }
   })()
 }
-function tex(name, rep, color = true) {
+export function tex(name, rep, color = true) {
   const k = name + rep
   if (texs[k]) return texs[k]
   const t = new T.TextureLoader().load(new URL(name + '.jpg', DIR).href)
