@@ -27,17 +27,35 @@ const cyl = (r0, r1, h, x, y, z, n = 18) => { const g = new T.CylinderGeometry(r
 const tint = (g, c) => { const col = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g }
 const strip = g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g.index ? g.toNonIndexed() : g }
 
-function menuTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d')
+// 部屋ごとのオリジナルドリンク（水槽の主役にちなむ、色も形もやりすぎなもの）と、どこにでもある定番
+const ORIGINALS = [
+  [['ジンベエザメの水玉ソーダ', '水色のソーダに白いタピオカの水玉', '780'], ['黒潮ブルーハワイ 大回遊盛り', '青いかき氷に魚のグミが泳ぐ', '880'], ['イワシのトルネードラテ', '銀色のパウダーで渦をえがく', '650']],
+  [['シロナガスクジラ 全長36cmストローのブルーラテ', 'いちばん長いストローで飲む', '980'], ['クジラの潮吹きクリームソーダ', '頭から綿あめの潮が吹き出す', '850'], ['深海ブラックレモネード', '竹炭で真っ黒、光るゼリー入り', '700']],
+  [['マンボウのぷかぷかゼリーフロート', 'まるいゼリーがうかぶ', '760'], ['ウミガメの甲羅メロンパンシェイク', 'メロンパンが一個のっている', '820'], ['砂浜サンセットスムージー', '三層の夕焼け色、貝のクッキー付き', '720']]
+]
+const BASICS = [['アイスコーヒー', '450'], ['オレンジジュース', '400'], ['ホットココア', '450'], ['ほうじ茶ラテ', '480']]
+function menuTexture(n) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const g = c.getContext('2d')
   g.fillStyle = '#16202a'; g.fillRect(0, 0, c.width, c.height)
   g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 4; g.strokeRect(14, 14, c.width - 28, c.height - 28)
-  g.fillStyle = '#ffe2b0'; g.font = '700 74px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('DRINK STAND', c.width / 2, 100)
-  const items = [['ブルーソーダ', '500'], ['アイスコーヒー', '450'], ['オレンジジュース', '400'], ['ホットココア', '450'], ['クリームソーダ', '550'], ['ほうじ茶ラテ', '480']]
-  g.font = '500 40px system-ui, sans-serif'
-  items.forEach(([n, p], i) => {
-    const x = i % 2 ? 560 : 80, y = 180 + Math.floor(i / 2) * 64
-    g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.fillText(n, x, y)
-    g.textAlign = 'right'; g.fillStyle = '#8fe3ff'; g.fillText('¥' + p, x + 400, y)
+  g.fillStyle = '#ffe2b0'; g.font = '700 70px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('DRINK STAND', c.width / 2, 92)
+  // オリジナル：名前を大きく、説明を小さく
+  g.textAlign = 'left'; g.fillStyle = '#ff9ec7'; g.font = '700 34px system-ui, sans-serif'; g.fillText('★ ここだけのオリジナル', 56, 156)
+  ;(ORIGINALS[n] || ORIGINALS[0]).forEach(([name, note, p], i) => {
+    const y = 214 + i * 92
+    g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = '700 40px system-ui, sans-serif'
+    let fs = 40; while (g.measureText(name).width > 740 && fs > 26) { fs -= 2; g.font = `700 ${fs}px system-ui, sans-serif` }
+    g.fillText(name, 56, y)
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '400 26px system-ui, sans-serif'; g.fillText(note, 60, y + 34)
+    g.textAlign = 'right'; g.fillStyle = '#8fe3ff'; g.font = '700 40px system-ui, sans-serif'; g.fillText('¥' + p, 968, y)
+  })
+  // 定番は下に小さく2列
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(56, 492, 912, 2)
+  g.font = '500 30px system-ui, sans-serif'
+  BASICS.forEach(([name, p], i) => {
+    const x = i % 2 ? 540 : 56, y = 542 + Math.floor(i / 2) * 44
+    g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.fillText(name, x, y)
+    g.textAlign = 'right'; g.fillStyle = '#8fe3ff'; g.fillText('¥' + p, x + 428, y)
   })
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t
 }
@@ -70,9 +88,9 @@ export function cafeRoom(f, grp) {
   for (let i = 0; i < 2; i++) { cups.push(tint(cyl(.13, .13, .38, cx - .3 + i * .34, 1.25, zc + .08, 16), i ? 0xf3a64a : 0x3fb7e6)); chrome.push(cyl(.14, .14, .04, cx - .3 + i * .34, 1.46, zc + .08, 16)) }
   dark.push(box(.32, .24, .26, cx + len / 2 - .7, 1.18, zc + .05))
   // メニューの看板（棚の上）
-  const mw = Math.min(len, 4.2), menu = new T.Mesh(new T.PlaneGeometry(mw, mw * .375), new T.MeshBasicMaterial({ map: menuTexture(), toneMapped: false }))
-  menu.rotation.y = Math.PI; menu.position.set(cx, 2.75 + mw * .19, zb - .12); grp.add(menu)
-  dark.push(box(mw + .12, mw * .375 + .12, .04, cx, 2.75 + mw * .19, zb - .08))
+  const mw = Math.min(len, 4.2), mh = mw * .625, menu = new T.Mesh(new T.PlaneGeometry(mw, mh), new T.MeshBasicMaterial({ map: menuTexture(f.menu || 0), toneMapped: false }))
+  menu.rotation.y = Math.PI; menu.position.set(cx, 2.65 + mh / 2, zb - .12); grp.add(menu)
+  dark.push(box(mw + .12, mh + .12, .04, cx, 2.65 + mh / 2, zb - .08))
   // 吊り下げの照明（電球色）：コードと笠と光る玉。カウンターの上に等間隔
   const nP = Math.max(2, Math.round(len / 2.4))
   for (let i = 0; i < nP; i++) {

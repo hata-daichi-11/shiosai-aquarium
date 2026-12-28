@@ -74,57 +74,110 @@ const POOL_F = `uniform float uTime; varying vec4 vT; varying vec2 vP; ${HUE} ${
   void main(){ float r = length(vP - vT.zw) / vT.y; float a = exp(-r * r * 3.2) * .32; gl_FragColor = vec4(tankCol(vT.x, uTime) * a, 1.0); }`
 
 // クラゲ：傘と触手。位置は時間から決め、水槽の中をゆっくり漂う
-const JELLY_POS = `attribute vec4 iA, iB; uniform float uTime;
+// 種類（iC.x）：0 ミズクラゲ（平たい傘、4つの馬蹄形の生殖腺、短い縁の触手）、1 シーネットル（赤い縞の傘、長い触手と、らせんの口腕）
+//   2 タコクラゲ（白い水玉の丸い傘、太く短い口腕、縁の触手なし）、3 オワンクラゲ（透明な傘に細かい放射管、縁が緑に光る）
+// 拍動（iC.y：1秒あたりの回数）：すばやく縮んで、ゆっくり開く。縮むときに少し上がる
+const JELLY_POS = `attribute vec4 iA, iB, iC; uniform float uTime;
   vec3 jellyPos(){
-    float ph = iB.z, s = iB.y, R = max(0.0, iA.z - s * 1.4), t = uTime;
+    float ph = iB.z, s = iB.y, R = max(0.0, iA.z - s * 1.6), t = uTime;
     vec3 p;
     p.x = iA.x + R * .8 * sin(t * .07 + ph * 3.1) * cos(t * .031 + ph);
     p.z = iA.y + R * .8 * cos(t * .06 + ph * 2.3) * sin(t * .027 + ph * 1.3 + 1.0);
-    p.y = iA.w + s * 1.5 + max(0.0, iB.x - s * 3.4) * (.5 + .5 * sin(t * .043 + ph * 1.7));
+    p.y = iA.w + s * 1.5 + max(0.0, iB.x - s * 4.0) * (.5 + .5 * sin(t * .043 + ph * 1.7));
     return p;
   }
-  float jellySpeed(){ return 1.2 + .7 * fract(iB.z * 7.31); }`
-const BELL_V = `${JELLY_POS} varying vec3 vN, vV, vL; varying float vH;
+  float jPulse(){ float f = fract(uTime * iC.y + iB.z); return f < .25 ? smoothstep(0.0, .25, f) : 1.0 - smoothstep(.25, 1.0, f); }
+  vec2 jShape(float sp){ return sp < .5 ? vec2(1.15, .36) : sp < 1.5 ? vec2(1.0, .74) : sp < 2.5 ? vec2(.95, .88) : vec2(1.12, .44); }`
+const BELL_V = `${JELLY_POS} varying vec3 vN, vV, vL; varying float vH, vS;
   void main(){
-    float s = iB.y, p = sin(uTime * jellySpeed() + iB.z);
+    float s = iB.y, sp = iC.x, p = jPulse();
+    vec2 sh = jShape(sp);
     vec3 q = position; float k = clamp(1.0 - (q.y + .19) / 1.19, 0.0, 1.0);
-    q.xz *= 1.0 - .16 * p * (.35 + k);
-    q.xz *= 1.0 + .12 * k * k * (1.0 - p);
-    q.y *= .62 + .08 * p;
-    vL = position; vH = iB.w;
-    float a = .16 * sin(uTime * .2 + iB.z * 5.0), b = .16 * cos(uTime * .17 + iB.z * 3.0);
+    q.xz *= sh.x * (1.0 - .2 * p * (.3 + k));
+    q.y *= sh.y * (1.0 + .2 * p);
+    float an = atan(position.z, position.x);
+    q.xz *= 1.0 + k * k * .045 * sin(an * (sp < .5 ? 8.0 : 16.0));
+    vL = position; vH = iB.w; vS = sp;
+    float a = .14 * sin(uTime * .2 + iB.z * 5.0), b = .14 * cos(uTime * .17 + iB.z * 3.0);
     mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, cos(a), sin(a), 0.0, -sin(a), cos(a)), rz = mat3(cos(b), sin(b), 0.0, -sin(b), cos(b), 0.0, 0.0, 0.0, 1.0);
-    vec3 w = jellyPos() + rx * rz * q * s;
-    vN = rx * rz * normal; vV = normalize(cameraPosition - w);
+    vec3 w = jellyPos() + vec3(0.0, s * .22 * p, 0.0) + rx * rz * q * s;
+    vN = rx * rz * normalize(vec3(normal.x / sh.x, normal.y / sh.y, normal.z / sh.x)); vV = normalize(cameraPosition - w);
     gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
   }`
-const BELL_F = `uniform float uTime; varying vec3 vN, vV, vL; varying float vH; ${HUE} ${TANKCOL}
+const BELL_F = `uniform float uTime; varying vec3 vN, vV, vL; varying float vH, vS; ${HUE} ${TANKCOL}
   void main(){
-    vec3 c = tankCol(vH, uTime);
+    vec3 lightC = tankCol(vH, uTime);
     float fr = pow(1.0 - abs(dot(normalize(vN), vV)), 2.0);
     float rim = smoothstep(.1, -.19, vL.y);
-    vec2 q = vL.xz; float g = 0.0;
-    for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + .785; vec2 cc = vec2(cos(a), sin(a)) * .3; float d = length(q - cc); g += smoothstep(.16, .11, d) * smoothstep(.04, .09, d); }
-    g *= smoothstep(.5, .8, vL.y);
-    float an = atan(q.y, q.x);
-    float can = pow(abs(sin(an * 8.0)), 30.0) * smoothstep(.95, .2, vL.y) * .35;
-    vec3 col = c * (.06 + fr * .95 + rim * .75 + can) + vec3(1.0, .6, .8) * g * .45;
-    gl_FragColor = vec4(col * .85, 1.0);
+    vec2 q = vL.xz; float an = atan(q.y, q.x);
+    vec3 col;
+    if (vS < .5) {
+      float g = 0.0;
+      for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + .785; vec2 cc = vec2(cos(a), sin(a)) * .3; float d = length(q - cc); g += smoothstep(.16, .11, d) * smoothstep(.04, .09, d); }
+      g *= smoothstep(.5, .8, vL.y);
+      float canal = pow(abs(sin(an * 8.0)), 40.0) * smoothstep(.95, .2, vL.y) * .3;
+      col = vec3(.72, .84, 1.0) * (.08 + fr * .8 + rim * .6 + canal) + vec3(1.0, .5, .85) * g * .9;
+    } else if (vS < 1.5) {
+      float st = smoothstep(.45, .95, abs(sin(an * 8.0))) * smoothstep(.98, .3, vL.y);
+      vec3 base = mix(vec3(1.0, .62, .28), vec3(.78, .16, .05), st);
+      col = base * (.22 + fr * .9 + rim * .45);
+    } else if (vS < 2.5) {
+      vec2 cell = vec2(an * 3.2, vL.y * 6.0); vec2 gq = fract(cell) - .5;
+      float id = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5);
+      float spot = smoothstep(.24, .14, length(gq)) * step(.3, id);
+      col = mix(vec3(.55, .47, .28), vec3(1.0, .97, .9), spot) * (.25 + fr * .75 + rim * .35 + spot * .45);
+    } else {
+      float canal = pow(abs(sin(an * 45.0)), 24.0) * smoothstep(.95, .05, vL.y);
+      col = vec3(.8, .9, 1.0) * (.03 + fr * .55 + canal * .5) + vec3(.35, 1.0, .55) * rim * .85;
+    }
+    col = col * .85 + lightC * (fr * .5 + .04);
+    gl_FragColor = vec4(col * .8, 1.0);
   }`
-const TENT_V = `${JELLY_POS} attribute float aA, aT, aK; varying float vA; varying float vH;
+const TENT_V = `${JELLY_POS} attribute float aA, aT, aK; varying float vA, vH, vS, vK;
   void main(){
-    float s = iB.y, len = .55 + .6 * fract(iB.z * 13.7), p = sin(uTime * jellySpeed() + iB.z);
-    float rr = aK > .5 ? .14 * (1.0 - aT * .4) : .98 * (1.0 - .16 * p * 1.35) * (1.0 - aT * .25);
-    float L = aK > .5 ? len * .55 : len;
-    vec3 q = vec3(cos(aA) * rr, -.12 - aT * L, sin(aA) * rr);
-    float sw = aT * aT;
-    q.x += sin(uTime * .8 + aT * 5.0 + aA * 3.0 + iB.z) * .35 * sw + sin(aT * 14.0 + uTime * 2.0) * .05 * aK;
-    q.z += cos(uTime * .6 + aT * 4.0 + aA * 2.0 + iB.z) * .35 * sw;
-    vA = (1.0 - aT) * (aK > .5 ? 1.0 : .5); vH = iB.w;
-    gl_Position = projectionMatrix * viewMatrix * vec4(jellyPos() + q * s, 1.0);
+    float s = iB.y, sp = iC.x, p = jPulse(), idx = aA / 6.28318 * 40.0;
+    vec2 sh = jShape(sp);
+    float mL = sp < .5 ? .2 : sp < 1.5 ? 2.8 : sp < 2.5 ? 0.0 : 1.3;
+    float oL = sp < .5 ? .5 : sp < 1.5 ? 2.0 : sp < 2.5 ? .55 : .12;
+    float show = 1.0;
+    if (aK < .5 && sp > 1.5 && sp < 2.5) show = 0.0;
+    if (aK < .5 && sp > .5 && sp < 1.5 && mod(floor(idx + .5), 5.0) >= 3.0) show = 0.0;
+    float rimR = .98 * sh.x * (1.0 - .2 * p * 1.3);
+    float rr = aK > .5 ? (sp > 1.5 && sp < 2.5 ? .24 : .12) * (1.0 - aT * .3) : rimR * (1.0 - aT * .15);
+    float L = aK > .5 ? oL : mL;
+    vec3 q = vec3(cos(aA) * rr, (aK > .5 ? -.05 : -.19 * sh.y) - aT * L, sin(aA) * rr);
+    float sw = aT * aT, amp = aK > .5 ? (sp > .5 && sp < 1.5 ? .22 : .07) : .3;
+    q.x += sin(uTime * .8 + aT * 5.0 + aA * 3.0 + iB.z) * amp * sw * (1.0 + L * .3) + sin(aT * (aK > .5 ? 22.0 : 14.0) + uTime * 2.0) * (aK > .5 ? .05 : .02);
+    q.z += cos(uTime * .6 + aT * 4.0 + aA * 2.0 + iB.z) * amp * sw * (1.0 + L * .3);
+    if (aK > .5 && sp > .5 && sp < 1.5) { float a2 = aT * 9.0 + uTime * .4 + aA; q.x += cos(a2) * .13 * aT; q.z += sin(a2) * .13 * aT; }
+    q.y += p * .08 * aT * L;
+    vA = (1.0 - aT * .8) * (aK > .5 ? 1.0 : .55) * show; vH = iB.w; vS = sp; vK = aK;
+    gl_Position = projectionMatrix * viewMatrix * vec4(jellyPos() + vec3(0.0, s * .22 * p, 0.0) + q * s, 1.0);
   }`
-const TENT_F = `uniform float uTime; varying float vA; varying float vH; ${HUE} ${TANKCOL}
-  void main(){ gl_FragColor = vec4(tankCol(vH, uTime) * vA * .42, 1.0); }`
+const TENT_F = `uniform float uTime; varying float vA, vH, vS, vK; ${HUE} ${TANKCOL}
+  void main(){
+    vec3 c = vS < .5 ? vec3(.8, .9, 1.0) : vS < 1.5 ? mix(vec3(.9, .32, .14), vec3(1.0, .86, .66), vK) : vS < 2.5 ? vec3(.9, .85, .66) : vec3(.85, .95, 1.0);
+    gl_FragColor = vec4((c * .55 + tankCol(vH, uTime) * .22) * vA * .55, 1.0);
+  }`
+// クシクラゲ：卵形の透明な体に、8本の櫛の列が虹色に光って波打つ
+const COMB_V = `${JELLY_POS} varying vec3 vN, vV, vL; varying float vH;
+  void main(){
+    float s = iB.y; vec3 q = position * vec3(.62, 1.0, .62);
+    float a = uTime * .3 + iB.z, b = .25 * sin(uTime * .2 + iB.z * 3.0);
+    mat3 ry = mat3(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a)), rx = mat3(1.0, 0.0, 0.0, 0.0, cos(b), sin(b), 0.0, -sin(b), cos(b));
+    vec3 w = jellyPos() + rx * ry * q * s;
+    vN = rx * ry * normalize(normal * vec3(1.0 / .62, 1.0, 1.0 / .62)); vV = normalize(cameraPosition - w); vL = position; vH = iB.w;
+    gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  }`
+const COMB_F = `uniform float uTime; varying vec3 vN, vV, vL; varying float vH; ${HUE} ${TANKCOL}
+  void main(){
+    float fr = pow(1.0 - abs(dot(normalize(vN), vV)), 2.0), an = atan(vL.z, vL.x);
+    float row = smoothstep(.13, .0, abs(sin(an * 4.0))) * smoothstep(.95, .55, abs(vL.y));
+    float wave = .5 + .5 * sin(vL.y * 30.0 - uTime * 9.0);
+    vec3 rb = hue(fract(vL.y * 1.5 - uTime * .6 + an * .3));
+    vec3 col = vec3(.7, .85, 1.0) * (.03 + fr * .35) + rb * row * wave * 1.1 + tankCol(vH, uTime) * fr * .2;
+    gl_FragColor = vec4(col * .9, 1.0);
+  }`
 // 水の中の、細かい浮遊物
 const SNOW_V = `attribute vec4 aP, aQ; uniform float uTime, uPx; varying float vH, vA;
   void main(){
@@ -151,11 +204,13 @@ const HALO_F = `varying float vH; ${HUE}
   void main(){ float r = length(gl_PointCoord - .5) * 2.0; float a = exp(-r * r * 5.0) * .55; gl_FragColor = vec4(mix(hue(vH), vec3(1.0), .25) * a, 1.0); }`
 
 const PALETTE = [.5, .54, .6, .68, .76, .86]
+// クラゲの種類：id（シェーダーでの番号、4はクシクラゲ）、1つの水槽の数の倍率、大きさ、拍動の回数（1秒あたり）
+const SPECIES = [{ id: 0, n: 1.3, size: 1, hz: .75 }, { id: 1, n: .6, size: 1.25, hz: .45 }, { id: 2, n: 1, size: .95, hz: .95 }, { id: 3, n: .9, size: 1.05, hz: .55 }, { id: 4, n: 1.6, size: .55, hz: 0 }]
 
 function jellyRoom(f, grp, U) {
   const solids = L.featureSolids(f), rand = rng(f.x * 31 + f.z * 7 + 3)
   const cols = [], glass = [], metal = [], rings = [], pools = []
-  const jI = [], jB = [], snowP = [], snowQ = []
+  const jI = [], jB = [], jC = [], snowP = [], snowQ = []
   const per = { ring: lite() ? 4 : 6, wall: lite() ? 5 : 8 }, snowN = lite() ? 16 : 34
   let k = 0
   for (const s of solids) {
@@ -177,10 +232,11 @@ function jellyRoom(f, grp, U) {
     const pd = new T.CircleGeometry(s.r * 3.2, 32); pd.rotateX(-Math.PI / 2); pd.translate(s.x, .018, s.z)
     pools.push(tag(pd, 'aT', [hu, s.r * 3.2, s.x, s.z]))
     // クラゲ
-    const n = per[s.k] || 5
+    // 水槽ごとに1種類（ミズクラゲ・シーネットル・タコクラゲ・オワンクラゲ・クシクラゲの順に回す）
+    const sp = SPECIES[(k - 1) % SPECIES.length], n = Math.round((per[s.k] || 5) * sp.n)
     for (let i = 0; i < n; i++) {
-      const size = (s.k === 'wall' ? .17 : .14) * (.7 + rand() * .5)
-      jI.push(s.x, s.z, s.r, h0); jB.push(H, size, rand() * TAU * 3, hu)
+      const size = (s.k === 'wall' ? .17 : .14) * sp.size * (.75 + rand() * .45)
+      jI.push(s.x, s.z, s.r, h0); jB.push(H, size, rand() * TAU * 3, hu); jC.push(sp.id, sp.hz * (.85 + rand() * .3), 0, 0)
     }
     for (let i = 0; i < snowN; i++) { snowP.push(s.x, s.z, s.r * .92, h0); snowQ.push(H, rand() * 100, hu, 0) }
   }
@@ -195,7 +251,7 @@ function jellyRoom(f, grp, U) {
   add(merge(rings, ['aT']), sh(COL_V, RING_F))
   add(merge(pools, ['aT']), sh(POOL_V, POOL_F, additive), 1)
   add(merge(cols, ['aT']), sh(COL_V, COL_F, { transparent: true, depthWrite: false }), 3)
-  drawJellies(add,sh,grp,jI,jB)
+  drawJellies(add,sh,grp,jI,jB,jC)
   // 浮遊物
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(snowP.length / 4 * 3), 3))
   sg.setAttribute('aP', new T.Float32BufferAttribute(snowP, 4)); sg.setAttribute('aQ', new T.Float32BufferAttribute(snowQ, 4))
@@ -416,23 +472,28 @@ function showHall(f, grp, U) {
 }
 
 /* ================= 組み立て ================= */
-function drawJellies(add,sh,grp,jI,jB) {
-  // クラゲ（傘と触手、すべての水槽で2回の描画）
-  const bellSrc = new T.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI * .56)
-  const bell = new T.InstancedBufferGeometry(); bell.index = bellSrc.index
-  bell.setAttribute('position', bellSrc.attributes.position); bell.setAttribute('normal', bellSrc.attributes.normal)
-  bell.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(jI), 4)); bell.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(jB), 4))
-  bell.instanceCount = jI.length / 4
-  add(bell, sh(BELL_V, BELL_F, { ...additive, side: T.DoubleSide }), 4)
-  const A = [], Tt = [], Kk = []
-  const strand = (a, kk) => { for (let s = 0; s < 18; s++) { A.push(a, a); Tt.push(s / 18, (s + 1) / 18); Kk.push(kk, kk) } }
-  for (let i = 0; i < 40; i++) strand(i / 40 * TAU, 0)
-  for (let arm = 0; arm < 4; arm++) for (let s = 0; s < 6; s++) strand(arm / 4 * TAU + .4 + s * .05, 1)
-  const tent = new T.InstancedBufferGeometry()
-  tent.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length * 3), 3))
-  tent.setAttribute('aA', new T.Float32BufferAttribute(A, 1)); tent.setAttribute('aT', new T.Float32BufferAttribute(Tt, 1)); tent.setAttribute('aK', new T.Float32BufferAttribute(Kk, 1))
-  tent.setAttribute('iA', bell.attributes.iA); tent.setAttribute('iB', bell.attributes.iB); tent.instanceCount = bell.instanceCount
-  const lines = new T.LineSegments(tent, sh(TENT_V, TENT_F, additive)); lines.renderOrder = 4; lines.frustumCulled = false; grp.add(lines)
+function drawJellies(add,sh,grp,jI,jB,jC) {
+  // 種類の指定がない展示（写真の展示室）は、4種類を混ぜる
+  if (!jC) { jC = []; for (let i = 0; i < jI.length / 4; i++) { const id = i % 4; jC.push(id, SPECIES[id].hz, 0, 0) } }
+  // クシクラゲは別の形（卵形）なので分ける
+  const pick = comb => { const a = [], b = [], c = []; for (let i = 0; i < jC.length / 4; i++) if ((jC[i * 4] === 4) === comb) { a.push(...jI.slice(i * 4, i * 4 + 4)); b.push(...jB.slice(i * 4, i * 4 + 4)); c.push(...jC.slice(i * 4, i * 4 + 4)) } return [a, b, c] }
+  const [bI, bB, bC] = pick(false), [cI, cB, cC] = pick(true)
+  const inst = (src, A, B, C) => { const g = new T.InstancedBufferGeometry(); g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal)
+    g.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(B), 4)); g.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(C), 4)); g.instanceCount = A.length / 4; return g }
+  if (bI.length) {
+    const bell = inst(new T.SphereGeometry(1, 32, 14, 0, TAU, 0, Math.PI * .56), bI, bB, bC)
+    add(bell, sh(BELL_V, BELL_F, { ...additive, side: T.DoubleSide }), 4)
+    const A = [], Tt = [], Kk = []
+    const strand = (a, kk, n = 18) => { for (let s = 0; s < n; s++) { A.push(a, a); Tt.push(s / n, (s + 1) / n); Kk.push(kk, kk) } }
+    for (let i = 0; i < 40; i++) strand(i / 40 * TAU, 0, 22)
+    for (let arm = 0; arm < 4; arm++) for (let s = 0; s < 7; s++) strand(arm / 4 * TAU + .4 + s * .05, 1, 26)
+    const tent = new T.InstancedBufferGeometry()
+    tent.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length * 3), 3))
+    tent.setAttribute('aA', new T.Float32BufferAttribute(A, 1)); tent.setAttribute('aT', new T.Float32BufferAttribute(Tt, 1)); tent.setAttribute('aK', new T.Float32BufferAttribute(Kk, 1))
+    for (const k of ['iA', 'iB', 'iC']) tent.setAttribute(k, bell.attributes[k]); tent.instanceCount = bell.instanceCount
+    const lines = new T.LineSegments(tent, sh(TENT_V, TENT_F, additive)); lines.renderOrder = 4; lines.frustumCulled = false; grp.add(lines)
+  }
+  if (cI.length) add(inst(new T.SphereGeometry(1, 24, 16), cI, cB, cC), sh(COMB_V, COMB_F, { ...additive, side: T.DoubleSide }), 4)
 }
 
 // 写真1〜4の展示室。座標は部屋の中心を基準にし、同じジオメトリを両視点で描く。
