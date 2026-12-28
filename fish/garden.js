@@ -6,6 +6,7 @@ import * as L from '../layout.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import { TIME } from './water.js'
 import { mergeByMaterial } from './merge.js'
+import { creek } from './creek.js'
 
 const DIR = new URL('../tank/models/props/', import.meta.url)
 const loader = new GLTFLoader(), cache = {}, texs = {}
@@ -214,6 +215,7 @@ export function gardenRoom(f, grp) {
   }
   let alive = true
   grp.userData.dispose = () => { alive = false }
+  if (f.stream) try { creek(grp, f, spots, tex, loadProp, lite(), () => alive) } catch (e) { console.warn('小川を作れませんでした', e) }
   for (const [k, list] of Object.entries(by)) {
     if (lite() && k === 'jacaranda_tree') list.length = 3
     loadProp(k).then(({ parts, box }) => {

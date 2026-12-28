@@ -449,7 +449,9 @@ function look(s, walk, p) {
   const under = walk && cam.y < SEA && cam.z > SHORE - 3 && Math.abs(cam.x) < L.OUT.x
   // 地下の観覧室では、プールの窓の光だけの暗い部屋
   const roofTop = walk && p && (s.lofts || []).some(b => (p.base ?? 0) > b.y - 1 && p.x > b.x && p.x < b.x + b.w && p.z > b.z && p.z < b.z + b.d)
-  const k = !walk ? 'normal' : under ? 'under' : roofTop ? 'outdoor' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
+  // 部屋の天井より上（屋根の上・飛んでいるとき）は、下の部屋が暗くても屋外の明るさ
+  const aboveRoof = walk && room && cam.y > (room.h ?? 99) + .05
+  const k = !walk ? 'normal' : under ? 'under' : roofTop || aboveRoof ? 'outdoor' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
   const tg = LOOK[k], a = walk ? 1 - Math.exp(-dt * 3.5) : 1
   cur.hemi += (tg.hemi - cur.hemi) * a; cur.sun += (tg.sun - cur.sun) * a; cur.fill += (tg.fill - cur.fill) * a
   cur.sky.lerp(new T.Color(tg.sky), a); cur.gnd.lerp(new T.Color(tg.gnd), a)
@@ -458,9 +460,9 @@ function look(s, walk, p) {
   s.world.sky.visible = walk && !under; s.world.plaza.visible = walk
   s.world.sky.position.copy(cam)
   if (under) s.scene.background.copy(waterColor(s.world.U, cam.y)); else s.scene.background.set(0x132437)
-  s.seaActive = !walk || under || !room || room.mood === 'fantasy' || room.mood === 'open'
-  s.seaFilm = walk && room?.mood === 'fantasy'
-  if (walk && room?.mood === 'fantasy' && s.world.frame++ % (globalThis.shiosaiLite ? 8 : 2) === 0) filmSea(s)
+  s.seaActive = !walk || under || !room || aboveRoof || room.mood === 'fantasy' || room.mood === 'open'
+  s.seaFilm = walk && !aboveRoof && room?.mood === 'fantasy'
+  if (walk && !aboveRoof && room?.mood === 'fantasy' && s.world.frame++ % (globalThis.shiosaiLite ? 8 : 2) === 0) filmSea(s)
 }
 
 /* ================= 組み立て ================= */
@@ -503,7 +505,10 @@ function cutPlaza(s, m) {
     else if (s.side === 's') pools.push({ x: g.x + e, z: g.z + g.d - s.len + e, w: g.w - 2 * e, d: s.len - 2 * e })
     else pools.push({ x: g.x + e, z: g.z + e, w: g.w - 2 * e, d: s.len - 2 * e })
   }
-  const key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';')
+  // 休憩所の小川も、地面に穴を開けて掘り下げる
+  const creeks = []
+  for (const f of m.features || []) if (f.type === 'garden' && f.stream) { const c = L.gardenSpots(f).find(g => g.k === 'creek'); if (c) creeks.push(L.creekOutline(c.pts, .6)) }
+  const key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';') + '|' + creeks.map(c => c.length + ':' + c[0].join(',')).join(';')
   if (pl.userData.cut === key) return
   pl.userData.cut = key
   const z0 = pl.position.z, sh = new T.Shape()
@@ -514,6 +519,7 @@ function cutPlaza(s, m) {
     h.moveTo(o.x, b); h.lineTo(o.x, a); h.lineTo(o.x + o.w, a); h.lineTo(o.x + o.w, b); h.closePath()
     sh.holes.push(h)
   }
+  for (const c of creeks) { const h = new T.Path(); c.forEach(([x, z], i) => i ? h.lineTo(x, z0 - z) : h.moveTo(x, z0 - z)); h.closePath(); sh.holes.push(h) }
   const g = new T.ShapeGeometry(sh)
   pl.geometry.dispose(); pl.geometry = g
   pl.material.map.repeat.set(.25, .25); pl.material.map.needsUpdate = true

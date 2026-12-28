@@ -76,6 +76,8 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 流木（枯れたアロエの枝） | Greg Zaal、Jenelle van Heerden（Poly Haven） |
 | 中庭の木・ベンチ・街灯・テーブル・植木箱・噴水のクジラ像・テラス席・店の家具（jacaranda_tree、modular_street_seating、street_lamp_01、planter_box_02、bronze_whale_statue、outdoor_table_chair_set_01、round_wooden_table_02、painted_wooden_chair_02、painted_wooden_shelves） | Poly Haven（CC0） |
 | 芝生・石畳・木の板・コンクリートの質感（leafy_grass、concrete_pavers_02、wood_plank_wall、concrete_slab_wall） | Poly Haven（CC0） |
+| 渓流のシダ・苔むした岩・川の石（fern_02：Rob Tuytel、Rico Cilliers／rock_moss_set_01：Kless Gyzen／rock_09：Jenelle van Heerden） | Poly Haven（CC0） |
+| 川床と岸の地面の質感（river_small_rocks、forest_ground_04） | Poly Haven（CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
 

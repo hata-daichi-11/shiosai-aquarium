@@ -222,20 +222,76 @@ function restSpots(f,P,R){
  const X=f.w>=f.d,len=X?f.w:f.d,wid=X?f.d:f.w,c=X?f.z+f.d/2:f.x+f.w/2,p0=X?f.x:f.z
  const at=(u,v)=>X?[p0+u,c+v]:[c+v,p0+u]
  const rect=(u0,v0,u1,v1,k)=>{const [a,b]=at(u0,v0),[e,g]=at(u1,v1);R(k,Math.min(a,e),Math.min(b,g),Math.max(a,e),Math.max(b,g))}
- const half=Math.min(1.6,wid/4)
- rect(0,-wid/2,len,-half,'lawn');rect(0,half,len,wid/2,'lawn');rect(0,-half,len,half,'path')
+ const half=Math.min(1.6,wid/4),S=f.stream?1:0
  const plaza=len>=22&&wid>=16,mid=len/2,pr=Math.min(4.5,wid/2-3)
+ rect(0,half,len,wid/2,'lawn');rect(0,-half,len,half,'path')
+ if(S)rect(0,-wid/2,len,-half,'bank');else rect(0,-wid/2,len,-half,'lawn')
  if(plaza){const [x,z]=at(mid,0);P('plaza',x,z,{r:pr});P('tree',x,z,{h:7.5})
-  for(const [du,dv,r] of [[pr+.9,0,X?Math.PI/2:0],[-pr-.9,0,X?-Math.PI/2:Math.PI],[0,pr+.9,X?Math.PI:-Math.PI/2],[0,-pr-.9,X?0:Math.PI/2]]){const [bx,bz]=at(mid+du,dv);P('bench',bx,bz,{rot:r})}}
+  for(const [du,dv,r] of [[pr+.9,0,X?Math.PI/2:0],[-pr-.9,0,X?-Math.PI/2:Math.PI],[0,pr+.9,X?Math.PI:-Math.PI/2],[0,-pr-.9,X?0:Math.PI/2]]){if(S&&dv<0)continue;const [bx,bz]=at(mid+du,dv);P('bench',bx,bz,{rot:r})}}
  const side=wid/2-half
  let i=0
  for(let u=4;u<=len-4;u+=8,i++){
   if(plaza&&Math.abs(u-mid)<pr+4)continue
-  const s=i%2?1:-1,[bx,bz]=at(u,s*(half+.75));P('bench',bx,bz,{rot:X?(s>0?Math.PI:0):(s>0?-Math.PI/2:Math.PI/2)})
-  if(side>=4.2){const [tx,tz]=at(u+4,-s*(half+Math.min(3.2,side-1.2)));P('tree',tx,tz,{h:6+(i%3)})}
-  else{const [px,pz]=at(u+4,-s*(half+.6));P('planter',px,pz,{rot:X?0:Math.PI/2})}
+  const s=S?1:i%2?1:-1,[bx,bz]=at(u,s*(half+.75));P('bench',bx,bz,{rot:X?(s>0?Math.PI:0):(s>0?-Math.PI/2:Math.PI/2)})
+  const ts=S?1:-s
+  if(side>=4.2){const [tx,tz]=at(u+4,ts*(half+Math.min(3.2,side-1.2)));P('tree',tx,tz,{h:6+(i%3)})}
+  else if(!S){const [px,pz]=at(u+4,-s*(half+.6));P('planter',px,pz,{rot:X?0:Math.PI/2})}
  }
- for(let u=8,j=0;u<=len-6;u+=12,j++){if(plaza&&Math.abs(u-mid)<pr+1.5)continue;const [lx,lz]=at(u,(j%2?1:-1)*(half+.35));P('lamp',lx,lz)}
+ for(let u=8,j=0;u<=len-6;u+=12,j++){if(plaza&&Math.abs(u-mid)<pr+1.5)continue;const [lx,lz]=at(u,(S?1:j%2?1:-1)*(half+.35));P('lamp',lx,lz)}
+ if(S)creekSpots(f,P,at,len,wid,plaza?pr:half,X)
+}
+// 渓流：休憩所の片側を流れる小川。上流の端は苔むした岩から落ちる小さな滝、下流の端は小さな淵
+//  岸には苔の地面、シダ、ヨシ（水ぎわ）、苔むした岩。小川の中にも石
+// 小川の外形：中心線の各点の向きと、両岸（＋下流の端の半円）。地面の穴・岸の地面・川床の形で共通に使う
+function creekFrame(pts){
+ return pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return {x:p[0],z:p[1],hw:p[2]/2,tx:dx/l,tz:dz/l,nx:-dz/l,nz:dx/l}})
+}
+const CAP=10
+function creekOutline(pts,m){
+ const F=creekFrame(pts),Lt=[],Rt=[]
+ for(const f of F){Lt.push([f.x+f.nx*(f.hw+m),f.z+f.nz*(f.hw+m)]);Rt.push([f.x-f.nx*(f.hw+m),f.z-f.nz*(f.hw+m)])}
+ const e=F[F.length-1],arc=[]
+ for(let k=1;k<CAP;k++){const a=Math.PI*k/CAP,c=Math.cos(a),s=Math.sin(a),r=e.hw+m;arc.push([e.x+(e.nx*c+e.tx*s)*r,e.z+(e.nz*c+e.tz*s)*r])}
+ return [...Lt,...arc,...Rt.reverse()]
+}
+const hash=(a,b)=>{const t=Math.sin(a*127.1+b*311.7)*43758.5453;return t-Math.floor(t)}
+function creekSpots(f,P,at,len,wid,inner,X){
+ // 岸の外形（水の幅＋岸の斜面 .6 m、淵は川幅の 1.6 倍）が、休憩所の端と小道からはみ出さない大きさにする
+ const sideW=wid/2-inner,vc=-(inner+sideW/2),A=Math.min(1.2,sideW*.09),avail=sideW/2-.3,cw=Math.min(3,Math.max(1.2,(avail-.6-A*1.35)/.8)),ph=f.x*.13+f.z*.07
+ const pts=[],u0=2.4,u1=len-(cw*.8+.6)-.5
+ for(let u=u0;u<=u1+1e-6;u+=.8){
+  const v=vc+A*Math.sin(u*.31+ph)+A*.35*Math.sin(u*.83+ph*2),w=cw*(.82+.36*Math.sin(u*.47+ph+1.3)**2)
+  const [x,z]=at(u,v);pts.push([+x.toFixed(3),+z.toFixed(3),+w.toFixed(3)])
+ }
+ // 下流の端は少し広がって淵になる
+ const rp=cw*.8;for(let k=1;k<=3;k++){const q=pts[pts.length-k];q[2]=+(q[2]+(rp*2-q[2])*(1-(k-1)/3)).toFixed(3)}
+ const [cx,cz]=at(len/2,vc)
+ P('creek',cx,cz,{pts})
+ // 滝：上流の端の岩組み。流れの向き（X なら +x、そうでなければ +z）
+ const dir=X?0:Math.PI/2,[fx,fz]=at(u0-1.1,vc+A*Math.sin((u0)*.31+ph)*.6)
+ P('falls',fx,fz,{w:cw+1.2,dir,r:Math.max(1.6,(cw+1.6)/2)})
+ const last=pts[pts.length-1];P('pool',last[0],last[1],{r:last[2]*.85})
+ // 岸の植物と岩
+ for(let k=1;k<pts.length-1;k++){
+  const [x,z,w]=pts[k],[x0,z0]=pts[k-1],[x1,z1]=pts[k+1],dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l
+  for(const sd of [-1,1]){
+   const r1=hash(k*1.7+f.x,sd*3.1+f.z),r2=hash(k*2.3+sd,f.z*.7+f.x)
+   // 水ぎわのヨシ
+   if(r1<.55)P('reed',x+nx*sd*(w/2+.12),z+nz*sd*(w/2+.12),{h:.9+r2*.9,n:5+Math.floor(r2*7),rot:r1*6.28})
+   // 少し離れてシダ
+   if(r2<.6){const o=w/2+.7+r1*1.1;P('fern',x+nx*sd*o,z+nz*sd*o,{h:.45+r1*.35,rot:r2*6.28,piece:Math.floor(r1*4)})}
+   // ときどき苔むした岩
+   if(k%4===2&&r1>.5){const o=w/2+.35+r2*.5;P('mossrock',x+nx*sd*o,z+nz*sd*o,{h:.45+r2*.55,rot:r1*6.28,piece:Math.floor(r2*6)})}
+  }
+  // 流れの中の石
+  if(hash(k*.9,f.x+f.z)<.28){const o=(hash(k,f.z)-.5)*w*.6;P('stone',x+nx*o,z+nz*o,{h:.1+hash(k*3.1,1)*.16,rot:hash(k,2)*6.28})}
+ }
+ // 小道と小川のあいだにもシダを散らす
+ const strip=Math.max(.3,(-vc-inner)-(cw*.59+.6+A)-.9),rows=Math.max(1,Math.round(strip/2.2))
+ for(let u=3,j=0;u<len-3;u+=1.6,j++)for(let r0=0;r0<rows;r0++){
+  const r=hash(j*4.1+r0*1.3+f.x,f.z+r0),v=-(inner+.5+(r0+r)*strip/rows);if(hash(j+r0*7.3,f.x)>.72)continue
+  const [x,z]=at(u+(r-.5)*.9,v);P('fern',x,z,{h:.4+r*.45,rot:r*9,piece:(j+r0)%4})
+ }
 }
 // ドリンクスタンド：奥の壁ぎわにカウンターと棚、手前（水槽の側）に立ち飲みの丸テーブル。椅子は水槽の方を向く
 function cafeSpots(f){
@@ -308,6 +364,10 @@ function featureSolids(f){
   else if(k==='counter')B(g.x0,g.z0,g.x1,g.z1,k,1.1)
   else if(k==='shelf'){const a=Math.abs(Math.sin(g.rot))>.5;B(g.x-(a?.32:.45),g.z-(a?.45:.32),g.x+(a?.32:.45),g.z+(a?.45:.32),k,1.8)}
   else if(k==='island')B(g.x-g.w/2,g.z-g.d/2,g.x+g.w/2,g.z+g.d/2,k,.9)
+  else if(k==='creek')for(const [x,z,w] of g.pts)out.push({c:1,x,z,r:w/2+.45,h:1.2,k})
+  else if(k==='falls')out.push({c:1,x:g.x,z:g.z,r:g.r,h:1.8,k})
+  else if(k==='pool')out.push({c:1,x:g.x,z:g.z,r:g.r+.5,h:1.2,k})
+  else if(k==='mossrock')out.push({c:1,x:g.x,z:g.z,r:g.h*.7,h:g.h,k})
  }
 
  if(f.type==='show'&&f.seat){
@@ -673,4 +733,4 @@ function validateProject(m){
  })
 }
 
-export {cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {creekFrame,creekOutline,cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
