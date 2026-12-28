@@ -237,6 +237,17 @@ function restSpots(f,P,R){
  }
  for(let u=8,j=0;u<=len-6;u+=12,j++){if(plaza&&Math.abs(u-mid)<pr+1.5)continue;const [lx,lz]=at(u,(j%2?1:-1)*(half+.35));P('lamp',lx,lz)}
 }
+// ドリンクスタンド：奥の壁ぎわにカウンターと棚、手前（水槽の側）に立ち飲みの丸テーブル。椅子は水槽の方を向く
+function cafeSpots(f){
+ const out=[],x0=f.x,z0=f.z,x1=f.x+f.w,z1=f.z+f.d,cx=(x0+x1)/2,L=Math.min(f.w-3,9)
+ out.push({k:'bar',x0:cx-L/2-.15,z0:z1-2.75,x1:cx+L/2+.15,z1,L,cx,zf:z1-2.75,zb:z1})
+ const cols=Math.max(1,Math.floor((f.w-2.4)/2.8)),rows=Math.max(1,Math.floor((f.d-5.2)/2.7))
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const x=x0+f.w/2+(c-(cols-1)/2)*2.8,z=z0+1.6+r*2.7
+  out.push({k:'table',x,z})
+ }
+ return out
+}
 function featureSolids(f){
  if(solidCache.has(f))return solidCache.get(f)
  const out=[],cx=f.x+f.w/2,cz=f.z+f.d/2
@@ -283,6 +294,7 @@ function featureSolids(f){
  }
  // 骨格標本：低い展示台（吊るしたクジラは頭の上なので当たらない）
  if(f.type==='bones')for(const b of boneSpots(f))if(!b.hang)B(b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2,'plinth',.6)
+ if(f.type==='cafe')for(const g of cafeSpots(f)){if(g.k==='bar')B(g.x0,g.z0,g.x1,g.z1,'bar',1.1);else if(g.k==='table')out.push({c:1,x:g.x,z:g.z+.2,r:.78,h:1.1,k:'table'})}
  if(f.type==='garden')for(const g of gardenSpots(f)){
   const k=g.k
   if(k==='fountain')out.push({c:1,x:g.x,z:g.z,r:g.r+.25,h:1,k})
@@ -638,7 +650,7 @@ function validateProject(m){
  if(!m.items.every(o=>o.beach==null||(o.beach===1||o.beach===2)&&o.kind==='pool'&&o.shelf>=10))return false
  if(!m.items.every(o=>o.round==null||(o.round===1&&o.kind==='pool'&&o.w===o.d&&!o.shelf)))return false
  const fin=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
- if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>20||!m.features.every(f=>f&&['jelly','show','plant','yard','bones','garden','gallery'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&(f.rest==null||f.rest===1&&f.type==='garden')&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.rows==null||Number.isInteger(f.rows)&&f.rows>=2&&f.rows<=12)&&(f.type!=='show'||f.plain===1&&Array.isArray(f.seatRing)&&f.seatRing.length===4||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
+ if(m.features!=null&&(!Array.isArray(m.features)||m.features.length>20||!m.features.every(f=>f&&['jelly','show','plant','yard','bones','garden','gallery','cafe'].includes(f.type)&&(f.seatRing==null||f.seatRing.length===4&&f.seatRing.every(Number.isFinite)&&f.seatRing[2]>0&&f.seatRing[3]>f.seatRing[2]&&f.seatRing[3]<60)&&(f.gaps==null||Array.isArray(f.gaps)&&f.gaps.length<=12&&f.gaps.every(g=>Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]<g[1]))&&(f.at==null||Number.isInteger(f.at))&&[f.x,f.z,f.w,f.d].every(Number.isInteger)&&(f.rest==null||f.rest===1&&f.type==='garden')&&f.w>=10&&f.w<=80&&f.d>=10&&f.d<=80&&Number.isFinite(f.h)&&f.h>=4&&f.h<=24&&(f.door==null||'nsew'.includes(f.door))&&(f.rows==null||Number.isInteger(f.rows)&&f.rows>=2&&f.rows<=12)&&(f.type!=='show'||f.plain===1&&Array.isArray(f.seatRing)&&f.seatRing.length===4||fin(f.ring,3)&&fin(f.curtain,3)&&(fin(f.seat,4)||f.seatRing!=null))&&(f.type!=='bones'||fin(f.hang,4)&&f.hang[3]>=2&&f.hang[3]<=40))))return false
  if((m.features||[]).some(f=>f.type==='gallery'&&!(
     f.plan==='sunArena'&&f.w===44&&f.d===48&&f.h===14 ||
     ['nightGlass','rockWalk','jellyArc'].includes(f.plan)&&f.w===36&&f.d===18&&f.h===6)))return false
@@ -660,4 +672,4 @@ function validateProject(m){
  })
 }
 
-export {headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
