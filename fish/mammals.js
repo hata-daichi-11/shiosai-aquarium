@@ -198,7 +198,7 @@ export const ANIMALS = {
   orca: {
     skin: { wr: .5, rake: 26, scar: 6, str: 2 },
     name: 'シャチ', glide: .12, L: 7.4, v: 2.4, stride: .85, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.15], rmin: 1.1, piv: .15,
-    breath: [25, 50], leap: .6, leapH: [1.2, 2.6], wet: .55,
+    breath: [25, 50], leap: .6, leapH: [1.2, 2.6], showH: [2.2, 4], wet: .55, hole: [.38, -.11], spout: 3.2, breach: { pitch: 1.2, vy: 9.5, every: [18, 36] }, soak: [16, 30],
     top: [[0, .004], [.025, .045], [.08, .085], [.2, .115], [.42, .125], [.65, .095], [.85, .042], [.95, .022], [1, .012]],
     bot: [[0, .004], [.025, .04], [.1, .095], [.3, .118], [.5, .11], [.72, .06], [.9, .024], [1, .01]],
     wid: [[0, .004], [.025, .05], [.1, .1], [.32, .125], [.55, .1], [.74, .05], [.86, .02], [.95, .012], [1, .01]],
@@ -227,7 +227,7 @@ export const ANIMALS = {
   bluewhale: {
     skin: { wr: .45, bump: .5, pleat: [.035, .47, 30], scar: 9, str: 2.6, rough: .58, ns: 1.1 },
     name: 'シロナガスクジラ', L: 36, v: 3.6, stride: 1.1, mode: 0, amp: .045, wave: 2.0, env: [0, .03, 1.25], rmin: .55, piv: .03, dmax: 21, solo: true, glide: .06,
-    breath: [40, 90], wet: .45,
+    breath: [40, 90], wet: .45, hole: [.29, -.048], spout: 9, breach: { pitch: .75, vy: 12.5, every: [55, 120] },
     top: [[0, .007], [.02, .014], [.07, .021], [.13, .027], [.17, .036], [.195, .04], [.22, .039], [.3, .05], [.45, .058], [.6, .054], [.72, .044], [.82, .034], [.9, .024], [.96, .012], [1, .006]],
     bot: [[0, .008], [.02, .018], [.06, .032], [.14, .05], [.24, .062], [.34, .062], [.48, .056], [.62, .044], [.76, .028], [.88, .016], [.96, .009], [1, .005]],
     wid: [[0, .012], [.02, .028], [.06, .044], [.12, .054], [.2, .058], [.32, .062], [.48, .058], [.62, .046], [.74, .03], [.84, .016], [.92, .009], [1, .007]],
@@ -256,7 +256,7 @@ export const ANIMALS = {
   dolphin: {
     skin: { wr: .35, rake: 40, scar: 4 },
     name: 'バンドウイルカ', glide: .18, L: 2.7, v: 2.8, stride: .8, mode: 0, amp: .08, wave: 2.6, env: [0, .05, 1.1], rmin: .6, piv: .35,
-    breath: [14, 30], leap: .75, leapH: [1.2, 3.2], wet: .6,
+    breath: [14, 30], leap: .75, leapH: [1.2, 3.2], wet: .6, hole: [.39, -.1], spout: .7,
     top: [[0, .006], [.035, .012], [.06, .018], [.08, .042], [.11, .072], [.18, .09], [.4, .1], [.62, .078], [.82, .035], [.94, .016], [1, .01]],
     bot: [[0, .006], [.035, .011], [.06, .016], [.1, .046], [.2, .08], [.42, .092], [.65, .058], [.85, .022], [1, .008]],
     wid: [[0, .006], [.04, .014], [.08, .036], [.14, .068], [.35, .092], [.6, .064], [.78, .028], [.88, .014], [1, .007]],
@@ -277,7 +277,7 @@ export const ANIMALS = {
   beluga: {
     skin: { wr: .4, bump: .1, scar: 10, rough: .55, ns: .6 },
     name: 'シロイルカ', glide: .1, L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
-    breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45,
+    breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45, hole: [.4, -.12], spout: .8,
     top: [[0, .012], [.022, .04], [.055, .1], [.095, .118], [.15, .097], [.21, .108], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
     bot: [[0, .012], [.03, .04], [.08, .08], [.18, .11], [.42, .13], [.68, .08], [.88, .03], [1, .01]],
     wid: [[0, .012], [.03, .045], [.08, .09], [.15, .1], [.4, .13], [.66, .09], [.86, .035], [1, .01]],
@@ -360,7 +360,7 @@ export const ANIMALS = {
   },
   penguin: {
     skin: { fur: .55, rough: .7, ns: .6 },
-    name: 'フンボルトペンギン', L: .65, v: 1.6, stride: .9, mode: 2, amp: .02, wave: 2, env: [0, .2, .4], rmin: .4, piv: 2,
+    name: 'フンボルトペンギン', pulse: .25, L: .65, v: 1.6, stride: .9, mode: 2, amp: .02, wave: 2, env: [0, .2, .4], rmin: .4, piv: 2,
     float: .35, stand: .5, wet: .35, porpoise: .25,
     top: [[0, .004], [.05, .012], [.1, .03], [.14, .065], [.2, .1], [.28, .095], [.34, .1], [.55, .15], [.78, .13], [.92, .07], [1, .015]],
     bot: [[0, .004], [.05, .01], [.1, .025], [.16, .07], [.26, .09], [.5, .16], [.78, .13], [.92, .07], [1, .015]],
@@ -426,7 +426,7 @@ export const ANIMALS = {
   // カリフォルニアアシカ：首が長く、大きな前びれで「飛ぶように」泳ぐ。耳たぶがある。上陸して休む
   sealion: {
     skin: { fur: .45, wr: .2, rough: .55 },
-    name: 'カリフォルニアアシカ', L: 2.0, v: 2.1, stride: .8, mode: 2, amp: .03, wave: 2.2, env: [0, .05, .6], rmin: .45, piv: 1.3,
+    name: 'カリフォルニアアシカ', pulse: .65, L: 2.0, v: 2.1, stride: .8, mode: 2, amp: .03, wave: 2.2, env: [0, .05, .6], rmin: .45, piv: 1.3,
     haul: .45, porpoise: .3, leap: .2, leapH: [.4, 1.1], wet: .75,
     top: [[0, .008], [.025, .02], [.05, .042], [.09, .062], [.13, .062], [.19, .05], [.28, .074], [.42, .12], [.62, .12], [.8, .07], [.92, .035], [1, .01]],
     bot: [[0, .008], [.025, .018], [.06, .036], [.1, .046], [.17, .046], [.27, .08], [.44, .13], [.64, .11], [.83, .05], [1, .01]],
@@ -551,6 +551,10 @@ function swimMat(src, d, U) {
         // 尾を打つたびに、頭はわずかに逆へ（体全体が上下にしなる）
         float hd = (1.0 - aU) * (1.0 - aU);
         if (uMode < .5) transformed.y += wv - sin(ph) * uAmp * A * .16 * hd; else transformed.z += wv - sin(ph) * uAmp * A * .1 * hd;
+        // 尾びれ（後ろあし）の迎え角：付け根より後ろは、振る向きと逆へ遅れて傾く（水を押す板の角度）
+        float uR = .5 - position.x;
+        if (uR > .88 && uMode < 1.5) { float fk = (uR - .88) * (uMode < .5 ? .3 : .38) * A * cos(ph - .88 * uWave) * env;
+          if (uMode < .5) transformed.y -= fk; else transformed.z -= fk; }
         float xc = aU - .5;
         transformed.z += aSw.y * xc * xc * .45;`)
   }
@@ -580,7 +584,7 @@ export function poolGeom(o) {
 }
 
 /* ================= 群れ（プールひとつの、ひと種類） ================= */
-const SWIM = 0, BREATHE = 1, LEAP = 2, BOTTLE = 3, HAUL = 4, REST = 5, FLOAT = 6
+const SWIM = 0, BREATHE = 1, LEAP = 2, BOTTLE = 3, HAUL = 4, REST = 5, FLOAT = 6, RUN = 7, SOAK = 8
 export class Pod {
   constructor(key, n, pool, root, U) {
     const d = this.d = ANIMALS[key]; this.surf = pool.surf ?? SURF; this.key = key; this.n = n; this.pool = pool; this.box = pool.box; this.U = U; this.root = root
@@ -591,6 +595,8 @@ export class Pod {
     this.ang = new Float32Array(n); this.size = new Float32Array(n); this.cr = new Float32Array(n); this.A = new Float32Array(n)
     this.home = new Float32Array(n * 3); this.sw = new Float32Array(n * 3)
     this.side = new Float32Array(n); this.sideDir = new Float32Array(n); this.burst = new Float32Array(n)
+    this.bk = new Uint8Array(n); this.bcd = new Float32Array(n); this.vy0 = new Float32Array(n); this.slap = new Float32Array(n)
+    this.soakCD = d.soak ? rnd(6, 14) : 1e9
     const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
     this.dir = Math.random() < .5 ? 1 : -1; const a0 = Math.random() * TAU
     for (let i = 0; i < n; i++) {
@@ -602,6 +608,7 @@ export class Pod {
       this.th[i] = Math.atan2(-(r[1] - cz), r[0] - cx) - this.dir * Math.PI / 2
       this.s[i] = this.cr[i] * .7; this.ph[i] = Math.random() * TAU; this.br[i] = rnd(...(d.breath || [20, 40])) * Math.random()
       this.st[i] = SWIM; this.tm[i] = rnd(2, 8); this.A[i] = 1
+      this.bcd[i] = d.breach ? rnd(...d.breach.every) * (.3 + Math.random()) : 1e9
       this.nextGoal(i)
       // ペンギン・アザラシ・セイウチの一部は、はじめから上陸場にいる
       if (pool.shelf && (d.stand || d.haul) && Math.random() < (d.stand || d.haul)) this.toLand(i, true)
@@ -609,7 +616,7 @@ export class Pod {
       else if (d.back && Math.random() < d.float) { this.st[i] = FLOAT; this.tm[i] = rnd(10, 60); this.p[i * 3 + 1] = this.surf - d.L * .02 }
     }
     this.meshes = []; this.dead = false
-    if (d.leap || d.porpoise || key==='bluewhale') {
+    if (d.leap || d.porpoise || d.hole) {
       this.spl = new Splash(root, pool, U)
       this.contact = new Contact(this)
     }
@@ -680,14 +687,47 @@ export class Pod {
   }
   integrate(dt, t) {
     const d = this.d, n = this.n, P = this.p
-    this.spl?.step(dt)
+    this.spl?.step(dt); this.soakCD -= dt
     for (let i = 0; i < n; i++) {
       const i3 = i * 3, L = this.size[i], cr = this.cr[i], r = this.lim(L)
       let px = P[i3], py = P[i3 + 1], pz = P[i3 + 2], st = this.st[i]
       this.tm[i] -= dt; this.br[i] -= dt
       let want = cr, gx = this.goal[i3] - px, gy = this.goal[i3 + 1] - py, gz = this.goal[i3 + 2] - pz
       let A = 1, holdPitch = null
-      this.side[i] -= dt; this.burst[i] -= dt
+      this.side[i] -= dt; this.burst[i] -= dt; this.bcd[i] -= dt
+      // ---- 大ジャンプ（ブリーチ）を始める：深めから速く斜め上へ泳ぎ上がり、水面を突き破る ----
+      if (st === SWIM && d.breach && this.bcd[i] < 0 && (this.key === 'bluewhale' || this.pool.show)) {
+        const need = this.key === 'bluewhale' ? L * 1.4 : L * 2.6
+        if (py < this.surf - L * .22 && this.room(px, pz, this.th[i], r, L) > need) {
+          st = this.st[i] = RUN; this.bk[i] = 1; this.tm[i] = 9; this.sideDir[i] = Math.random() < .5 ? -1 : 1
+        } else this.bcd[i] = 2.5
+      }
+      // ---- 観客席へ水をかける（ショーのプールのシャチ）：ふちに沿って水面を泳ぎ、尾びれで水を外へはね上げる ----
+      if (st === SWIM && d.soak && this.pool.round && this.pool.show && this.soakCD < 0) {
+        st = this.st[i] = SOAK; this.tm[i] = rnd(4.5, 6.5); this.soakCD = rnd(...d.soak); this.slap[i] = 0
+      }
+      if (st === RUN) {
+        const B = d.breach, floor = this.box.min.y + .5
+        // 尾が底に当たらない角度まで（深さの足りない水槽では浅い角度で飛び出す）
+        const lim = Math.asin(clamp((py - floor) / (L * .5), 0, 1)), tgt = Math.min(B.pitch, lim)
+        this.ps[i] += (tgt - this.ps[i]) * Math.min(1, dt * 1.6)
+        this.s[i] += (cr * (this.key === 'bluewhale' ? 2.6 : 2.4) - this.s[i]) * Math.min(1, dt * 1.4)
+        this.w[i] *= 1 - Math.min(1, dt * 2)
+        const s = this.s[i], cp = Math.cos(this.ps[i])
+        px += Math.cos(this.th[i]) * cp * s * dt; pz += -Math.sin(this.th[i]) * cp * s * dt; py += Math.sin(this.ps[i]) * s * dt
+        const rc = this.pool.round
+        if (rc) { const dx = px - rc.cx, dz = pz - rc.cz, k = Math.max(1, Math.hypot(dx, dz) / Math.max(.01, rc.R - .5 * L)); px = rc.cx + dx / k; pz = rc.cz + dz / k }
+        P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = py; P[i3 + 2] = clamp(pz, r.z0, r.z1)
+        if ((py > this.surf - L * .28 && this.ps[i] > tgt * .85) || py > this.surf - L * .18 || this.tm[i] < 0) { this.st[i] = LEAP; this.vy[i] = this.vy0[i] = B.vy; this.s[i] = Math.max(2.2, s * cp) }
+        this.rl[i] += (0 - this.rl[i]) * Math.min(1, dt * 2)
+        this.A[i] = 1.7; this.anim(i, dt, s); continue
+      }
+      if (st === SOAK) {
+        const rc = this.pool.round, a = Math.atan2(pz - rc.cz, px - rc.cx) + this.dir * .35, Rr = rc.R - L * .6
+        gx = rc.cx + Math.cos(a) * Rr - px; gz = rc.cz + Math.sin(a) * Rr - pz; gy = this.surf - L * .05 - py
+        want = cr * 1.15; A = 2.1; holdPitch = -.05
+        if (this.tm[i] < 0) { st = this.st[i] = SWIM; this.nextGoal(i) }
+      }
       // ---- 陸の上（上陸場）：休む ----
       if (st === REST) {
         this.s[i] = 0; A = d.mode === 2 ? .04 : 0
@@ -737,7 +777,7 @@ export class Pod {
           holdPitch = .18 - this.vy[i] * .35
           // イルカ・シャチは、ときどき水面から跳ぶ
           const ahead = this.room(px, pz, this.th[i], r, L)
-          const h = d.leap ? rnd(...d.leapH) : 0, sp = Math.max(this.s[i], cr * 1.5)
+          const h = d.leap ? rnd(...(this.pool.show && d.showH ? d.showH : d.leapH)) : 0, sp = Math.max(this.s[i], cr * 1.5)
           if (this.vy[i] < .8 && d.leap && Math.random() < d.leap * (this.pool.show ? 4 : 1) * dt * 2.5 && ahead > sp * 2 * Math.sqrt(2 * h / 9.8) + L * .8) { this.vy[i] = Math.sqrt(2 * 9.8 * h); this.s[i] = Math.max(this.s[i], cr * 1.5)
             this.st[i] = LEAP; continue
           }
@@ -750,7 +790,14 @@ export class Pod {
         this.vy[i] -= 9.8 * dt
         const s = this.s[i], c = Math.cos(this.th[i])
         px += c * s * dt; pz += -Math.sin(this.th[i]) * s * dt; py += this.vy[i] * dt
-        this.ps[i] = Math.atan2(this.vy[i], s) * .95
+        if (this.bk[i]) {
+          // 大ジャンプ：上がるあいだは立ったまま、落ちながら横へ倒れて、体の側面から水面へ
+          const up = this.vy[i] > 0, f = clamp(-this.vy[i] / (this.vy0[i] * .9), 0, 1), e = f * f * (3 - 2 * f)
+          // 上がるあいだ：尾が底から離れるほど、立ち上がる
+          if (up) this.ps[i] += (Math.min(d.breach.pitch, Math.asin(clamp((py - this.box.min.y - .5) / (L * .5), 0, 1))) - this.ps[i]) * Math.min(1, dt * 1.2)
+          else this.ps[i] = Math.min(this.ps[i], d.breach.pitch * (1 - .85 * e))
+          this.rl[i] += ((up ? .12 : 1.45 * e) * this.sideDir[i] - this.rl[i]) * Math.min(1, dt * 3)
+        } else this.ps[i] = Math.atan2(this.vy[i], s) * .95
         const circle=this.pool.round
         if(circle){
           const dx=px-circle.cx, dz=pz-circle.cz
@@ -758,8 +805,9 @@ export class Pod {
           px=circle.cx+dx/k; pz=circle.cz+dz/k
         }
         P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = py; P[i3 + 2] = clamp(pz, r.z0, r.z1)
-        if (this.vy[i] < 0 && py < this.surf - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35) }
-        this.A[i] = .6; this.anim(i, dt, s); continue
+        if (this.vy[i] < 0 && py < this.surf - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35)
+          if (this.bk[i]) { this.bk[i] = 0; this.bcd[i] = rnd(...d.breach.every); this.s[i] = cr * .9; this.ps[i] = -.25 } }
+        this.A[i] = this.bk[i] ? .25 : .6; this.anim(i, dt, s); continue
       }
       if(st===SWIM && this.key==='bluewhale'){
         // 巡航時に頭が何mも空へ突き出るのを防ぎ、浅いピッチで潜る。
@@ -838,6 +886,16 @@ export class Pod {
       // 尾びれを数回打っては、しばらく惰性で進む（クジラ・イルカ）
       if (d.glide && st === SWIM) { const g = Math.sin(t * d.glide * TAU + i * 2.3); if (g > .55) { A *= .25; this.s[i] = Math.max(this.s[i] - dt * .04 * cr, cr * .75) } }
       this.A[i] = A; this.anim(i, dt, s)
+      if (this.st[i] === SOAK && this.spl) {
+        // 尾びれが水面を打ち下ろす瞬間（尾の先の上下が＋から−へ）に、水を観客席の方へはね上げる
+        const q = Math.sin(this.ph[i] - d.wave)
+        if (this.slap[i] > 0 && q <= 0) {
+          const rc = this.pool.round, tx = P[i3] - Math.cos(this.th[i]) * L * .48, tz = P[i3 + 2] + Math.sin(this.th[i]) * L * .48
+          let ox = tx - rc.cx, oz = tz - rc.cz; const ol = Math.hypot(ox, oz) || 1
+          this.spl.soak(tx, tz, ox / ol, oz / ol, L)
+        }
+        this.slap[i] = q
+      }
     }
     this.contact?.read(this,dt)
   }
@@ -857,8 +915,11 @@ export class Pod {
   // 尾びれ・あし・翼の動き
   anim(i, dt, s) {
     const d = this.d, L = this.size[i], i3 = i * 3
-    const hz = Math.max(s / (d.stride * L), d.mode === 2 ? .6 : .25)
-    this.ph[i] = (this.ph[i] + TAU * hz * dt) % (TAU * 100)
+    // 水かけの間は、尾びれを速く大きく打つ
+    const hz = this.st[i] === SOAK ? 1.05 : Math.max(s / (d.stride * L), d.mode === 2 ? .6 : .25)
+    // アシカ・ペンギン：強く打ち下ろし、ゆっくり戻す（打つ・滑るのくり返し）
+    const pul = d.pulse && this.st[i] !== REST ? 1 + d.pulse * Math.cos(this.ph[i]) : 1
+    this.ph[i] = (this.ph[i] + TAU * hz * pul * dt) % (TAU * 100)
     this.sw[i3] = this.ph[i]
     this.sw[i3 + 1] = clamp(this.w[i] / Math.max(s, this.cr[i] * .3) * L, -1.2, 1.2) * (this.st[i] === REST ? 0 : 1)
     this.sw[i3 + 2] = this.A[i] * clamp(.35 + .65 * s / this.cr[i], .2, 1.3)
@@ -904,7 +965,7 @@ class Contact {
         const f=clamp(P[1]/(P[1]-Q[1]||1),0,1)
         const x=P[0]+f*(Q[0]-P[0]), z=P[2]+f*(Q[2]-P[2])
         const vn=clamp(Math.abs(Q[1]-P[1])/dt,.2,12)
-        p.spl.emit(x,z,L,{type,fx,fz,vn,weight,age:(1-f)*dt})
+        p.spl.emit(x,z,L,{type,fx,fz,vn,weight,age:(1-f)*dt,spout:p.d.spout})
       }
       for(let k=0;k<markers.length;k++) {
         const [u,r,w]=markers[k], Q=point(u,r), P=old?.points[k]
@@ -912,15 +973,15 @@ class Contact {
         if(!P||!dt||a.ttl<=0)continue
         if(!a.exit && leap && Q[1]>0 && (P[1]<=0||fresh)){
           a.exit=true
-          send('exit',P[1]>0 ? [Q[0],0,Q[2]] : P,Q,.28)
+          send('exit',P[1]>0 ? [Q[0],0,Q[2]] : P,Q,L>10 ? .7 : .28)
         }
         if(!(a.wet & (1<<k)) && P[1]>0 && Q[1]<=0){
           a.wet|=1<<k
           send('hit',P,Q,w)
         }
       }
-      if(p.key==='bluewhale'){
-        a.hole=point(.29,-.048)
+      if(p.d.hole){
+        a.hole=point(...p.d.hole)
         a.blown=p.st[i]===BREATHE && !!old?.blown
         if(dt && old?.hole && !a.blown && p.st[i]===BREATHE &&
            old.hole[1]<=0 && a.hole[1]>0){
@@ -947,6 +1008,7 @@ const SPRAY_FS = `varying float vLife,vType;
     float rim=smoothstep(.35,.8,r)*edge;
     float sheen=1.-smoothstep(0.,.22,length(q-vec2(-.15,-.17)));
     float a=vType<0. ? .12*edge+.58*rim+.54*sheen :
+      vType>1.2&&vType<1.4 ? .11*(1.-smoothstep(.0,1.,r))*(1.-smoothstep(.0,1.,r)) :
       vType>1. ? .26*(1.-smoothstep(.0,1.,r)) : .85*(1.-smoothstep(.15,1.,r))+.15*sheen;
     gl_FragColor=vec4(mix(vec3(.74,.9,1.),vec3(1.),min(1.,sheen+.6)),fade*a);
     #include <colorspace_fragment>
@@ -1023,7 +1085,7 @@ class Splash {
     const root=this.layer=new T.Group()
     parent.add(root); this.pool=pool; this.U=U; this.surf=pool.surf ?? SURF
     const N=this.N=globalThis.shiosaiLite?600:2000
-    this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.size = new Float32Array(N); this.drag = new Float32Array(N); this.k = 0; this.root = root
+    this.p = new Float32Array(N * 3).fill(-999); this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.size = new Float32Array(N); this.drag = new Float32Array(N); this.free = new Uint8Array(N); this.k = 0; this.root = root
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage))
     g.setAttribute('aSize', new T.BufferAttribute(this.size, 1))
@@ -1050,16 +1112,20 @@ class Splash {
     this.sk=0
   }
   // 噴気は霧だけ。離水より入水を強め、向き・接水速度・部位で広がりを変える。
-  emit(x,z,L,{type,fx,fz,vn,weight,age=0}) {
+  emit(x,z,L,{type,fx,fz,vn,weight,age=0,spout}) {
     const gap=this.gap(x,z)
     if(gap<=0)return
     const breath=type==='breath', hit=type==='hit'
+    if(breath && spout){ this.spout(x,z,spout,fx,fz); return }
+    // 体の大きさ：シャチを 1 として、クジラほど広く・高く・多く
+    const big=Math.pow(clamp(L/7.4,1,5),.6), vb=Math.sqrt(big)
     const power=breath ? .45 : weight*clamp(vn/6,.12,1.6)
-    const radius=breath ? .36 : Math.min(2,.28*Math.sqrt(L)*(.55+power))
-    const n=Math.min(this.N>>1, Math.round((110+420*power)*this.N/2000*(globalThis.shiosaiLite?1.6:1)))
-    const strength=clamp(.28+power,.15,1.45)
+    const radius=breath ? .36 : Math.min(2*big,.28*Math.sqrt(L)*(.55+power))
+    const n=Math.min(this.N>>1, Math.round((110+420*power)*(1+.6*(big-1))*this.N/2000*(globalThis.shiosaiLite?1.6:1)))
+    const strength=clamp(.28+power,.15,1.45)*(breath?1:vb)
     for(let j=0;j<n;j++){
       const i=this.k=(this.k+1)%this.N, a=Math.random()*TAU, h=i*3
+      this.free[i]=0
       const bubble=hit && Math.random()<.26
       const mist=!bubble && (breath||Math.random()<.3)
       // 白いかたまり（ちぎれた水の塊）：大きく、よく光る。冠のように外へ高く上がる
@@ -1083,7 +1149,7 @@ class Splash {
     this.pts.geometry.attributes.aType.needsUpdate=true
     this.pts.geometry.attributes.position.needsUpdate=true
     this.pts.geometry.attributes.aLife.needsUpdate=true
-    this.live=3
+    this.live=Math.max(this.live,3)
     if(breath)return
     const rg=this.rings[this.rk=(this.rk+1)%this.rings.length]
     rg.t=0; rg.L=radius; rg.gap=gap; rg.power=power
@@ -1100,13 +1166,49 @@ class Splash {
       m.visible=true; m.material.uniforms.phase.value=0
       m.position.set(x,this.surf+.01,z);m.rotation.y=Math.atan2(-fz,fx)
       const r=Math.min(.95*gap,2.25*radius)
-      m.scale.set(r*1.1,Math.min(4.2,.06*vn*vn)*Math.min(1.4,Math.sqrt(L/3)),r*.85)
+      m.scale.set(r*1.1,Math.min(12,Math.min(4.2*big,.06*vn*vn)*Math.min(1.4*big,Math.sqrt(L/3))),r*.85)
     }
     const hits=this.U.uHits
     if(hits && weight>=.5){
       const k=hits.cursor=((hits.cursor??-1)+1)%hits.value.length
       hits.value[k].set(x,z,this.U.uTime.value-age,power)
     }
+  }
+  // 潮吹き：噴気孔から霧の柱が立ち上がり、上で広がって風に流れる（高さは種類ごと：シロナガスクジラ 9 m、シャチ 3 m、イルカは小さな霧）
+  spout(x,z,h,fx,fz) {
+    const lite=globalThis.shiosaiLite, n=Math.min(this.N>>1, Math.round((60+45*h)*(lite?.5:1)))
+    const v0=1.3*h+2.5*Math.log(1+h), wx=-fx*.25+.35, wz=-fz*.25+.12
+    for(let j=0;j<n;j++){
+      const i=this.k=(this.k+1)%this.N, h3=i*3, a=Math.random()*TAU, drop=Math.random()<.14
+      this.free[i]=0
+      const r=Math.random()*.06*(1+h*.05), sp=Math.random()*.11*v0
+      this.p[h3]=x+Math.cos(a)*r; this.p[h3+1]=this.surf+.02; this.p[h3+2]=z+Math.sin(a)*r
+      this.v[h3]=Math.cos(a)*sp+wx*(drop?.2:1); this.v[h3+2]=Math.sin(a)*sp+wz*(drop?.2:1)
+      this.v[h3+1]=v0*(drop?rnd(.25,.6):rnd(.6,1.05))
+      this.life[i]=drop?rnd(.8,1.6):rnd(1.6,3)*(h>4?1.4:1)
+      this.size[i]=drop?rnd(.02,.05):(.08+.07*h)*rnd(.5,1.3)
+      this.drag[i]=drop?.12:1.3
+    }
+    for(const k of ['aSize','aType','position','aLife'])this.pts.geometry.attributes[k].needsUpdate=true
+    this.live=Math.max(this.live,4.5)
+  }
+  // 観客席への水かけ：尾びれで打った水が、プールのふちを越えて外へ大きく弧を描いて飛ぶ
+  soak(x,z,ox,oz,L) {
+    this.emit(x,z,L,{type:'hit',fx:ox,fz:oz,vn:7.5,weight:1})
+    const lite=globalThis.shiosaiLite, n=lite?240:700, tx=-oz, tz=ox
+    for(let j=0;j<n;j++){
+      const i=this.k=(this.k+1)%this.N, h3=i*3, mist=Math.random()<.22, clump=!mist&&Math.random()<.5
+      this.free[i]=1
+      const t=rnd(-1,1), out=mist?rnd(2,5.5):rnd(4.5,11), side=rnd(-2.6,2.6)
+      this.p[h3]=x+tx*t*.9; this.p[h3+1]=this.surf+.05; this.p[h3+2]=z+tz*t*.9
+      this.v[h3]=ox*out+tx*side; this.v[h3+2]=oz*out+tz*side
+      this.v[h3+1]=mist?rnd(1.5,4.5):rnd(3.5,9.5)
+      this.life[i]=mist?rnd(1.8,3):2.8
+      this.size[i]=mist?rnd(.3,.9):clump?rnd(.06,.15):rnd(.025,.08)
+      this.drag[i]=mist?1.75:.1
+    }
+    for(const k of ['aSize','aType','position','aLife'])this.pts.geometry.attributes[k].needsUpdate=true
+    this.live=Math.max(this.live,3.2)
   }
   gap(x,z){
     const {box:b,round}=this.pool
@@ -1118,6 +1220,7 @@ class Splash {
   step(dt) {
     if (this.live <= 0) return
     this.live -= dt
+    let grow = false
     for(const m of this.sheets)if(m.visible){
       const u=m.material.uniforms.phase
       u.value=Math.min(1,u.value+dt/.52)
@@ -1126,19 +1229,23 @@ class Splash {
     for (let i = 0; i < this.N; i++) {
       if (this.life[i] <= 0) continue
       this.life[i] -= dt
+      // 潮吹きの霧：上がりながら広がる
+      if (this.drag[i] > 1.2 && this.drag[i] < 1.4) { this.size[i] *= 1 + dt * .9; grow = true }
       const bubble=this.drag[i]<0, h=i*3
       const k=Math.exp(-(bubble ? 2.1 : this.drag[i])*dt)
       this.v[h]*=k; this.v[h+2]*=k
       this.v[h+1]=bubble ? .62+(this.v[h+1]-.62)*k :
         this.v[h+1]*k-(this.drag[i]>1 ? 2.3 : 9.81)*dt
       for(let j=0;j<3;j++)this.p[h+j]+=this.v[h+j]*dt
-      const y=this.p[h+1]
-      if(this.life[i]<=0 || (bubble ? y>=this.surf || y<this.pool.box.min.y : y<this.surf) ||
-         this.gap(this.p[h],this.p[h+2])<=0){
+      const y=this.p[h+1], g=this.gap(this.p[h],this.p[h+2])
+      // 観客席へ飛んだ水：プールの外では地面（席の高さは席の面で隠れる）まで落ちる
+      if(this.free[i] ? this.life[i]<=0 || y<(g>0?this.surf:-.05) :
+         this.life[i]<=0 || (bubble ? y>=this.surf || y<this.pool.box.min.y : y<this.surf) || g<=0){
         this.life[i]=0; this.p[h+1]=-999
       }
     }
     this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.aLife.needsUpdate = true
+    if (grow) this.pts.geometry.attributes.aSize.needsUpdate = true
     for (const r of this.patches) {
       if (!r.m.visible) continue
       r.t += dt

@@ -48,7 +48,8 @@ vec2 waterSeg(vec3 ro, vec3 rd){
 }
 vec3 waterT(vec3 wp, out vec3 sc){
   vec3 rd = wp - cameraPosition; float L = length(rd); rd /= L;
-  float path = max(L - waterSeg(cameraPosition, rd).x, 0.0);
+  // 視線が水の中を通った長さだけ（水の外、空中にあるものには色を付けない）
+  vec2 sg = waterSeg(cameraPosition, rd); float path = max(min(L, sg.y) - sg.x, 0.0);
   float k = clamp((wp.y - uBoxMin.y) / max(uBoxMax.y - uBoxMin.y, .01), 0.0, 1.0);
   sc = mix(uScat, uScatTop, k * k);
   return exp(-uAbs * path);
