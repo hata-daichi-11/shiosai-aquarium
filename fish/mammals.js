@@ -50,7 +50,13 @@ function fin(outline, thick, matrix, tone = 'auto', flap = 0, root = null) {
   const pts = outline.map(([a, b]) => new T.Vector2(a, b))
   const sh = new T.Shape(); sh.moveTo(pts[0].x, pts[0].y); sh.splineThru([...pts.slice(1), pts[0]])
   const g = new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: thick * .45, bevelSize: thick * .55, bevelSegments: 3, curveSegments: 24, steps: 1 })
-  g.translate(0, 0, -thick / 2); g.applyMatrix4(matrix); g.computeVertexNormals()
+  g.translate(0, 0, -thick / 2)
+  { const p = g.attributes.position, o = pts[0], far = Math.max(...pts.map(q => q.distanceTo(o))) || 1
+    let cx = 0, cy = 0; for (const q of pts) { cx += q.x; cy += q.y } cx /= pts.length; cy /= pts.length
+    const rim = Math.max(...pts.map(q => Math.hypot(q.x - cx, q.y - cy))) || 1
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = Math.hypot(x - o.x, y - o.y) / far, e = Math.hypot(x - cx, y - cy) / rim
+      p.setZ(i, p.getZ(i) * Math.max(.18, (1 - .7 * t) * (1 - .45 * e * e))) } }
+  g.applyMatrix4(matrix); g.computeVertexNormals()
   g.userData = { tone, flap, root }
   return g
 }
@@ -67,11 +73,13 @@ function merge(parts) {
   const P = [], N = [], UV = [], AU = [], AF = [], I = []
   for (const g of parts) {
     const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, base = P.length / 3, d = g.userData || {}
+    // ひれの模様：体の模様を長さの向きに引き伸ばすと、ひれに縞が出る。ひれの中ほどの色を、ほぼ一様に使う
+    let um = 0; if (d.tone) { for (let i = 0; i < p.count; i++) um += clamp(.5 - p.getX(i), 0, 1); um /= p.count }
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
       P.push(x, y, z); N.push(n.getX(i), n.getY(i), n.getZ(i))
       const u = clamp(.5 - x, 0, 1); AU.push(u)
-      if (d.tone) { const dv = Math.min((Math.abs(y) + Math.abs(z)) * .06, .015); UV.push(u, d.tone === 'top' ? .005 + dv : d.tone === 'belly' ? .5 + dv : n.getY(i) > -.1 ? .005 + dv : .5 + dv) }
+      if (d.tone) { const dv = Math.min((Math.abs(y) + Math.abs(z)) * .06, .015); UV.push(um + (u - um) * .12, d.tone === 'top' ? .005 + dv : d.tone === 'belly' ? .5 + dv : n.getY(i) > -.1 ? .005 + dv : .5 + dv) }
       else UV.push(uv.getX(i), uv.getY(i))
       if (d.flap) AF.push(d.flap, ...d.root); else AF.push(0, 0, 0, 0)
     }
@@ -204,9 +212,13 @@ export const ANIMALS = {
       // あご・のどの白（目の高さより下）。胸びれのあたりでくびれ、腹で広がり、背びれの後ろで体側へ大きく切れ上がる（フランクパッチ）
       patch(g, w, h, .004, .82, u => u < .04 ? .36 * Math.sqrt(u / .04) : u < .2 ? .36 : u < .3 ? .36 - (u - .2) * 1.6 : u < .44 ? .2 : u < .5 ? .2 + (u - .44) * 3 : u < .62 ? .38 + .2 * Math.sin(Math.PI * (u - .5) / .24) : u < .7 ? .54 - (u - .62) * 5 : Math.max(.05, .14 - (u - .7)), '#f2f2ef')
       // 目の上うしろの白い楕円（アイパッチ）：黒い地の中に、のどの白とは離して
-      both(g, h, Y => { g.fillStyle = '#f3f3f0'; g.beginPath(); g.ellipse(.178 * w, Y(.195), .048 * w, .027 * h, -.22, 0, TAU); g.fill() })
+      both(g, h, Y => { g.fillStyle = '#f3f3f0'; g.beginPath(); g.ellipse(.18 * w, Y(.19), .058 * w, .022 * h, -.34, 0, TAU); g.fill() })
       // 背びれの後ろの灰色（サドルパッチ）
-      both(g, h, Y => { const gr = g.createRadialGradient(.47 * w, Y(.03), 2, .47 * w, Y(.03), .08 * w); gr.addColorStop(0, 'rgba(150,152,158,.75)'); gr.addColorStop(1, 'rgba(150,152,158,0)'); g.fillStyle = gr; g.fillRect(.36 * w, Y(.12) - .1 * h, .22 * w, .2 * h) })
+      // 背びれのすぐ後ろ、背中にかかる鞍のような灰色（前のふちははっきり、後ろはぼける）
+      g.save(); g.filter = 'blur(6px)'
+      for (const Y0 of [0, 1]) { const Y = v => (Y0 ? 1 - v : v) * h
+        g.fillStyle = 'rgba(132,136,142,.85)'; g.beginPath(); g.moveTo(.43 * w, Y(0)); g.quadraticCurveTo(.44 * w, Y(.09), .48 * w, Y(.11)); g.quadraticCurveTo(.54 * w, Y(.1), .6 * w, Y(.03)); g.lineTo(.6 * w, Y(0)); g.closePath(); g.fill() }
+      g.restore()
       grain(g, w, h, .025)
     },
     eyes: [.118, .012, .05]
@@ -263,7 +275,7 @@ export const ANIMALS = {
     eyes: [.135, .022, .045]
   },
   beluga: {
-    skin: { wr: .85, bump: .3, scar: 14, rough: .6 },
+    skin: { wr: .4, bump: .1, scar: 10, rough: .55, ns: .6 },
     name: 'シロイルカ', glide: .1, L: 4, v: 1.3, stride: .7, mode: 0, amp: .085, wave: 2.4, env: [0, .1, 1.1], rmin: .5, piv: .45,
     breath: [20, 40], leap: 0, leapH: [0, 0], wet: .45,
     top: [[0, .012], [.022, .04], [.055, .1], [.095, .118], [.15, .097], [.21, .108], [.42, .135], [.65, .1], [.84, .045], [.95, .02], [1, .012]],
@@ -274,7 +286,7 @@ export const ANIMALS = {
       add(fin([[.03, 0], [.025, -.04], [-.02, -.11], [-.05, -.145], [-.09, -.13], [-.065, -.045], [-.075, 0], [-.065, .045], [-.09, .13], [-.05, .145], [-.02, .11], [.025, .04]], .011, M(-.455, .005, 0, -Math.PI / 2), 'auto'))
     },
     paint(g, w, h) {
-      bands(g, w, h, [[0, '#e9ebe8'], [.6, '#f2f2ee'], [1, '#e8e4dc']])
+      bands(g, w, h, [[0, '#d9dedd'], [.3, '#e6e8e4'], [.6, '#eeeee8'], [1, '#e4dfd3']])
       speckle(g, w, h, 90, 'rgba(160,170,175,.18)', 3, 14)
       g.strokeStyle = 'rgba(150,160,165,.22)'; g.lineWidth = 2
       for (let i = 0; i < 40; i++) { const x = rnd(.1, .9) * w, y = rnd(0, 1) * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-8, 8)); g.stroke() }
@@ -298,8 +310,12 @@ export const ANIMALS = {
     },
     paint(g, w, h) {
       bands(g, w, h, [[0, '#7d8288'], [.5, '#a4a8a8'], [1, '#d3d0c8']])
-      speckle(g, w, h, 520, 'rgba(40,44,50,.75)', 2, 7, 0, 1)
-      speckle(g, w, h, 140, 'rgba(230,230,225,.3)', 3, 9)
+      for (let k = 0; k < 1400; k++) { const v = Math.random(), belly = 1 - Math.abs(v - .5) * 2, x = Math.random() * w, y = v * h
+        if (Math.random() < belly * .8) continue
+        const r = rnd(1.2, 4.5) * (1 - belly * .5), a = rnd(.35, .7) * (1 - belly * .6)
+        g.fillStyle = `rgba(44,48,54,${a})`; g.beginPath(); g.ellipse(x, y, r * rnd(.8, 1.9), r * rnd(.6, 1.1), Math.random() * 3, 0, TAU); g.fill()
+        if (Math.random() < .25) { g.strokeStyle = `rgba(225,225,218,${a * .5})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, r * 1.9, r * 1.4, 0, 0, TAU); g.stroke() } }
+      speckle(g, w, h, 140, 'rgba(230,230,225,.18)', 3, 9)
       grain(g, w, h, .03)
     },
     eyes: [.07, .03, .07], eyeR: .022, whiskers: true
@@ -417,7 +433,7 @@ export const ANIMALS = {
     wid: [[0, .008], [.025, .02], [.06, .046], [.1, .058], [.17, .048], [.27, .08], [.44, .12], [.64, .1], [.83, .05], [1, .015]],
     extras(add) {
       for (const s of [-1, 1]) {
-        add(flipper([[.06, 0], [-.05, 0], [-.13, .1], [-.21, .23], [-.15, .24], [.0, .085]], .012, .3, -.06, .075, s, .55, 'top', 1))
+        add(flipper([[.055, 0], [-.045, 0], [-.11, .09], [-.18, .2], [-.15, .215], [-.1, .17], [.0, .075]], .014, .3, -.06, .075, s, .55, 'top', 1))
         add(fin([[.02, 0], [-.04, -.03], [-.13, -.05], [-.16, -.01], [-.14, .04], [-.04, .03]], .007, hind(-.43, 0, s * .012, s), 'top'))
         add(fin([[0, 0], [-.014, .006], [-.022, -.004]], .004, M(.4, .05, s * .034, 0), 'top'))   // 小さな耳たぶ
       }
@@ -470,13 +486,13 @@ export function animalParts(key) {
   const map = canvasTex(1024, 512, d.paint)
   const sk = d.skin || { wr: .6 }, nrm = skinNormal(sk), ns = sk.ns || .9
   const skin = new T.MeshPhysicalMaterial({ map, normalMap: nrm, normalScale: new T.Vector2(ns, ns), roughness: sk.rough ?? .5, metalness: 0,
-    clearcoat: d.wet * .7, clearcoatRoughness: .32, clearcoatNormalMap: nrm, clearcoatNormalScale: new T.Vector2(ns * .6, ns * .6),
+    clearcoat: d.wet * .38, clearcoatRoughness: .5, clearcoatNormalMap: nrm, clearcoatNormalScale: new T.Vector2(ns * .6, ns * .6),
     sheen: sk.fur ? .6 : .12, sheenRoughness: sk.fur ? .5 : .8, sheenColor: new T.Color(sk.fur ? 0xd8c9a8 : 0x9fb8c8), side: T.DoubleSide })
   const parts = [{ g: geo, mat: skin }]
   // 目
   const [eu, ey, ez] = d.eyes, er = d.eyeR || .012, eg = []
-  for (const s of [-1, 1]) eg.push(ball(er, .5 - eu, ey, s * ez, 1, 1, .6))
-  parts.push({ g: merge(eg), mat: new T.MeshPhysicalMaterial({ color: 0x050607, roughness: .08, clearcoat: 1 }) })
+  for (const s of [-1, 1]) eg.push(ball(er * .78, .5 - eu, ey, s * ez, 1, .8, .45))
+  parts.push({ g: merge(eg), mat: new T.MeshPhysicalMaterial({ color: 0x0a0807, roughness: .22, clearcoat: .45, clearcoatRoughness: .2 }) })
   // セイウチの牙
   if (d.tusks) {
     const tg = []
