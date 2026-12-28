@@ -241,7 +241,7 @@ function campus(){
  // 海獣スタジアム（屋内）：アシカのショー。裏の小プールもアシカ、ペンギンは屋外へ移す
  Object.assign(poolAt(64,-11),{fish:'sealion',depth:5});Object.assign(poolAt(52,-10),{fish:'sealion'});drop(poolAt(100,-10))
  // 陸でも暮らす生き物（アザラシ・セイウチ・ラッコ・ペンギン・アシカ）：上陸場を、水の中へなだらかに下る砂浜や岩場にする
- for(const [x,z,b,sh] of [[-69,-7,1,40],[-93,7,2,30],[-63,7,2,30],[-94,20,2,40],[52,-10,2,30],[-122,0,2,30]]){const o=poolAt(x,z);if(o)Object.assign(o,{beach:b,shelf:sh})}
+ for(const [x,z,b,sh] of [[-69,-7,1,24],[-93,7,2,30],[-63,7,2,30],[-94,20,2,40],[52,-10,2,30],[-122,0,2,30]]){const o=poolAt(x,z);if(o)Object.assign(o,{beach:b,shelf:sh})}
  // 屋外デッキ（東）：イルカだけの長いプール
  drop(poolAt(86,26));Object.assign(poolAt(55,26),{w:49,d:8,depth:5,fish:'dolphin'})
  // 地下の観覧室：シャチ（大回遊ホールの南の岸から下りる）、シロイルカ

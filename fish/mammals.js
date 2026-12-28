@@ -296,27 +296,43 @@ export const ANIMALS = {
     },
     eyes: [.07, .03, .07], eyeR: .022, whiskers: true
   },
+  // セイウチ：大きな体に小さめの頭。鼻先はふくらんだ2つのひげの台（太く短いひげが密に生える）、上あごから下へ長い牙
+  // 首のまわりに深いしわ、ほとんど毛のない桃色がかった茶色の厚い皮ふ
   walrus: {
-    skin: { fold: .4, wr: .8, bump: .7, scar: 12, rough: .75, str: 2.2, ns: .8 },
+    skin: { fold: .55, wr: .9, bump: .7, scar: 14, rough: .78, str: 2.4, ns: .9 },
     name: 'セイウチ', L: 3, v: .8, stride: .5, mode: 1, amp: .08, wave: 2.2, env: [0, .02, 1.3], rmin: .45, piv: .6,
     bottle: .25, haul: .5, wet: .25,
-    top: [[0, .03], [.04, .09], [.1, .12], [.16, .12], [.24, .16], [.42, .22], [.62, .2], [.82, .11], [.93, .05], [1, .015]],
-    bot: [[0, .03], [.04, .1], [.12, .13], [.25, .18], [.45, .22], [.65, .17], [.85, .07], [1, .012]],
-    wid: [[0, .04], [.04, .11], [.12, .13], [.25, .2], [.45, .25], [.65, .21], [.85, .1], [1, .02]],
+    top: [[0, .035], [.02, .07], [.05, .09], [.09, .1], [.13, .108], [.18, .135], [.28, .18], [.44, .22], [.62, .2], [.8, .12], [.92, .05], [1, .015]],
+    bot: [[0, .045], [.02, .08], [.05, .095], [.09, .098], [.14, .115], [.24, .17], [.42, .225], [.64, .17], [.84, .07], [1, .012]],
+    wid: [[0, .05], [.02, .085], [.05, .095], [.09, .098], [.14, .12], [.24, .19], [.42, .255], [.64, .21], [.84, .1], [1, .02]],
     extras(add) {
       for (const s of [-1, 1]) {
-        add(flipper([[.05, 0], [-.04, 0], [-.08, .07], [-.11, .12], [-.05, .13], [.02, .06]], .018, .24, -.15, .16, s, .95, 'top', .3))
-        add(fin([[.02, 0], [-.05, -.05], [-.15, -.07], [-.18, -.01], [-.16, .06], [-.05, .045]], .012, hind(-.42, 0, s * .03, s), 'top'))
+        add(flipper([[.06, 0], [-.04, 0], [-.085, .075], [-.115, .13], [-.05, .14], [.025, .065]], .02, .25, -.16, .17, s, .75, 'top', .3))
+        add(fin([[.02, 0], [-.06, -.06], [-.19, -.09], [-.22, -.01], [-.2, .08], [-.06, .055]], .014, hind(-.42, 0, s * .035, s), 'top'))
+        // 鼻先のひげの台（左右2つのふくらみ）
+        const pad = ball(.058, .452, -.032, s * .036, .85, .95, 1.05); pad.userData = { tone: 'top' }; add(pad)
       }
+      const chin = ball(.05, .43, -.075, 0, 1.1, .7, 1.3); chin.userData = { tone: 'top' }; add(chin)
     },
     paint(g, w, h) {
-      bands(g, w, h, [[0, '#8a5a44'], [.5, '#a5705a'], [.8, '#b98a75'], [1, '#c09684']])
-      g.strokeStyle = 'rgba(70,40,30,.28)'; g.lineWidth = 3
-      for (let i = 0; i < 160; i++) { const x = rnd(.12, .9) * w, y = rnd(0, 1) * h; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 6, y + rnd(-14, 14), x - 6, y + rnd(-14, 14), x + rnd(-4, 4), y + rnd(20, 40)); g.stroke() }
-      g.fillStyle = 'rgba(205,170,150,.9)'; g.fillRect(0, 0, .05 * w, h)   // 口ひげのあたり
-      speckle(g, w, h, 300, 'rgba(240,210,190,.12)', 3, 10); grain(g, w, h, .04)
+      bands(g, w, h, [[0, '#8f5a46'], [.5, '#a86f5b'], [.8, '#b98676'], [1, '#c49484']])
+      // 頭の先（ひげの台）は明るく、首まわりは濃い
+      const hg = g.createLinearGradient(0, 0, .3 * w, 0); hg.addColorStop(0, 'rgba(214,176,156,1)'); hg.addColorStop(.18, 'rgba(190,140,118,.6)'); hg.addColorStop(.45, 'rgba(110,62,48,.35)'); hg.addColorStop(1, 'rgba(110,62,48,0)')
+      g.fillStyle = hg; g.fillRect(0, 0, .3 * w, h)
+      // 首と体のしわ：首の近くほど深く密に
+      for (let i = 0; i < 420; i++) {
+        const u = Math.pow(Math.random(), 1.6) * .85 + .08, x = u * w, y = Math.random() * h, len = rnd(16, 46) * (1.4 - u)
+        g.strokeStyle = `rgba(66,34,26,${(.35 - u * .25).toFixed(3)})`; g.lineWidth = rnd(1.5, 3.5)
+        g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + rnd(-6, 6), y + len * .3, x + rnd(-6, 6), y + len * .7, x + rnd(-5, 5), y + len); g.stroke()
+      }
+      // 古い傷あと（白っぽい線）
+      for (let i = 0; i < 26; i++) { const x = rnd(.15, .8) * w, y = rnd(0, 1) * h; g.strokeStyle = 'rgba(235,200,185,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-12, 12)); g.stroke() }
+      speckle(g, w, h, 900, 'rgba(70,40,30,.18)', .6, 1.6); grain(g, w, h, .05)
+      // ひれが使う上下のふちの帯は、しわを描かずに無地（ひれに縞が出ないように）
+      for (const y of [0, h * .975]) { g.fillStyle = '#8a5747'; g.fillRect(0, y, w, h * .025) }
+      speckle(g, w, h, 300, 'rgba(60,34,26,.25)', .6, 1.4, 0, .025); speckle(g, w, h, 300, 'rgba(60,34,26,.25)', .6, 1.4, .975, 1)
     },
-    eyes: [.09, .06, .08], eyeR: .012, whiskers: true, tusks: true
+    eyes: [.1, .055, .075], eyeR: .011, bristles: true, tusks: true
   },
   penguin: {
     skin: { fur: .55, rough: .7, ns: .6 },
@@ -406,29 +422,34 @@ export const ANIMALS = {
     eyes: [.065, .035, .045], eyeR: .017, whiskers: true
   },
   // ラッコ：ほとんどの時間をあお向けに浮かんで過ごす。泳ぐときは体と平たい尾を上下にくねらせる
+  // 丸い頭に短い鼻先と黒い鼻、小さな耳。首から上は白っぽい毛（年を取るほど白い）、体はこげ茶の密な毛。尾は平たく体の3分の1ほど
   otter: {
-    skin: { fur: 1.4, rough: .88, ns: 1.1 },
+    skin: { fur: 1.6, rough: .9, ns: 1.2 },
     name: 'ラッコ', L: 1.25, v: .9, stride: .5, mode: 0, amp: .07, wave: 2.4, env: [0, .05, 1.2], rmin: .3, piv: 1.4,
     float: .75, back: true, wet: .3,
-    top: [[0, .02], [.04, .07], [.1, .09], [.16, .085], [.26, .11], [.45, .13], [.6, .11], [.68, .045], [.8, .03], [.95, .022], [1, .01]],
-    bot: [[0, .02], [.04, .06], [.1, .08], [.18, .09], [.35, .12], [.55, .11], [.66, .04], [.8, .028], [1, .01]],
-    wid: [[0, .02], [.04, .07], [.1, .09], [.18, .1], [.35, .14], [.55, .13], [.66, .075], [.8, .065], [.95, .045], [1, .015]],
+    top: [[0, .012], [.015, .032], [.04, .055], [.08, .07], [.12, .07], [.16, .066], [.2, .078], [.32, .105], [.46, .115], [.58, .1], [.65, .06], [.7, .03], [.85, .026], [.97, .02], [1, .008]],
+    bot: [[0, .012], [.015, .03], [.04, .045], [.08, .058], [.12, .06], [.16, .06], [.22, .085], [.36, .115], [.5, .11], [.6, .085], [.66, .035], [.8, .022], [1, .008]],
+    wid: [[0, .014], [.015, .035], [.04, .058], [.08, .072], [.12, .074], [.16, .07], [.22, .09], [.36, .125], [.5, .125], [.6, .1], [.66, .06], [.72, .05], [.88, .05], [.97, .035], [1, .01]],
     extras(add) {
       for (const s of [-1, 1]) {
-        add(flipper([[.02, 0], [-.025, 0], [-.04, .035], [-.01, .045]], .012, .3, -.05, .075, s, .6, 'top', .3))   // 前あし
-        add(fin([[.02, 0], [-.04, -.025], [-.11, -.035], [-.12, .02], [-.04, .025]], .006, hind(-.22, 0, s * .06, s), 'top'))   // 水かきの後ろあし
-        add(fin([[0, 0], [-.012, .008], [-.02, 0]], .006, M(.38, .07, s * .05, 0), 'top'))   // 耳
+        add(flipper([[.02, 0], [-.02, 0], [-.035, .03], [-.025, .05], [-.005, .052], [.015, .03]], .014, .3, -.06, .07, s, .9, 'top', .3))   // 前あし（短く丸い）
+        add(fin([[.02, 0], [-.04, -.035], [-.13, -.06], [-.17, -.02], [-.16, .035], [-.05, .03]], .006, hind(-.16, -.02, s * .075, s), 'top'))   // 大きな水かきの後ろあし
+        add(fin([[0, 0], [-.01, .012], [-.022, .01], [-.026, 0]], .006, M(.42, .062, s * .045, 0, 0, s * .3), 'top'))   // 小さな丸い耳
+        const pad = ball(.022, .487, -.012, s * .016, 1, .9, 1); pad.userData = { tone: 'top' }; add(pad)   // ひげの生えるふくらみ
       }
     },
     paint(g, w, h) {
-      bands(g, w, h, [[0, '#3e2b1e'], [.5, '#4d3727'], [1, '#5c4433']])
-      g.fillStyle = '#cdbb9f'; g.fillRect(0, 0, .14 * w, h)                 // 白っぽい顔
-      g.fillStyle = 'rgba(205,187,159,.5)'; g.fillRect(.14 * w, 0, .05 * w, h)
-      g.fillStyle = '#1b1410'; g.fillRect(0, 0, .02 * w, h)                  // 鼻
-      speckle(g, w, h, 500, 'rgba(160,140,115,.12)', 1, 3); grain(g, w, h, .06)
+      bands(g, w, h, [[0, '#33241a'], [.5, '#3f2d21'], [1, '#4c392b']])
+      // 頭から首へ白っぽい毛：境い目はぼかし、毛先の白いまだら
+      const hg = g.createLinearGradient(0, 0, .3 * w, 0); hg.addColorStop(0, 'rgba(222,208,182,1)'); hg.addColorStop(.42, 'rgba(206,190,164,.92)'); hg.addColorStop(.7, 'rgba(150,128,104,.45)'); hg.addColorStop(1, 'rgba(120,100,80,0)')
+      g.fillStyle = hg; g.fillRect(0, 0, .3 * w, h)
+      speckle(g, w, h, 2600, 'rgba(225,212,190,.16)', .5, 1.4)
+      speckle(g, w, h, 1800, 'rgba(18,12,8,.25)', .5, 1.3)
+      grain(g, w, h, .07)
     },
-    eyes: [.06, .045, .04], eyeR: .012, whiskers: true
+    eyes: [.055, .035, .036], eyeR: .009, whiskers: true, nose: [.499, .004, .011]
   }
+
 }
 
 /* ================= 組み立て（形・材質） ================= */
@@ -451,8 +472,29 @@ export function animalParts(key) {
   // セイウチの牙
   if (d.tusks) {
     const tg = []
-    for (const s of [-1, 1]) { const c = new T.ConeGeometry(.014, .2, 10); c.rotateZ(Math.PI + .25); c.translate(.47, -.12, s * .035); tg.push(c) }
+    // 上あごから下へ、少し後ろへ反った長い牙（体長の約8％）
+    for (const s of [-1, 1]) {
+      const path = new T.QuadraticBezierCurve3(new T.Vector3(.455, -.06, s * .03), new T.Vector3(.46, -.17, s * .036), new T.Vector3(.425, -.3, s * .03))
+      const tube = new T.TubeGeometry(path, 16, .015, 10, false), pos = tube.attributes.position
+      // 先ほど細く
+      for (let i = 0; i < pos.count; i++) { const t = Math.floor(i / 11) / 16, cx = path.getPoint(t); pos.setXYZ(i, cx.x + (pos.getX(i) - cx.x) * (1 - t * .8), cx.y + (pos.getY(i) - cx.y) * (1 - t * .8), cx.z + (pos.getZ(i) - cx.z) * (1 - t * .8)) }
+      tube.computeVertexNormals(); tg.push(tube)
+    }
     parts.push({ g: merge(tg), mat: new T.MeshPhysicalMaterial({ color: 0xefe6d2, roughness: .35, clearcoat: .4 }) })
+  }
+  // 黒い鼻（ラッコ）
+  if (d.nose) { const [nx, ny, nr] = d.nose; parts.push({ g: merge([ball(nr, nx, ny, 0, .7, .8, 1.3)]), mat: new T.MeshPhysicalMaterial({ color: 0x0c0a09, roughness: .3, clearcoat: .8 }) }) }
+  // セイウチのひげ：鼻先のふくらみに、太く短いひげがびっしり
+  if (d.bristles) {
+    const P = []
+    for (const s of [-1, 1]) for (let i = 0; i < 110; i++) {
+      const th = rnd(-1.2, .5), ph = rnd(-.9, .9), nx = Math.cos(th) * Math.cos(ph), ny = Math.sin(th), nz = Math.cos(th) * Math.sin(ph) * s
+      if (nx < .25) continue
+      const x = .452 + nx * .058 * .85, y = -.032 + ny * .058 * .95, z = s * .036 + nz * .058 * 1.05, l = rnd(.02, .035)
+      P.push(x, y, z, x + nx * l, y + (ny - .5) * l, z + nz * l)
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3))
+    parts.push({ g, mat: new T.LineBasicMaterial({ color: 0xe9dcc0, transparent: true, opacity: .85 }), lines: true })
   }
   // ひげ
   if (d.whiskers) {
@@ -536,6 +578,8 @@ export class Pod {
       this.nextGoal(i)
       // ペンギン・アザラシ・セイウチの一部は、はじめから上陸場にいる
       if (pool.shelf && (d.stand || d.haul) && Math.random() < (d.stand || d.haul)) this.toLand(i, true)
+      // ラッコは、はじめから水面にあお向けで浮かんでいる
+      else if (d.back && Math.random() < d.float) { this.st[i] = FLOAT; this.tm[i] = rnd(10, 60); this.p[i * 3 + 1] = this.surf - d.L * .02 }
     }
     this.meshes = []; this.dead = false
     if (d.leap || d.porpoise || key==='bluewhale') {
@@ -700,7 +744,7 @@ export class Pod {
       if (st === SWIM && this.tm[i] < 0) {
         const k = Math.random()
         if (d.bottle && k < d.bottle) { st = this.st[i] = BOTTLE; this.tm[i] = rnd(4, 10) }
-        else if (d.float && k < d.float) { st = this.st[i] = FLOAT; this.tm[i] = rnd(4, 12) }
+        else if (d.float && k < d.float) { st = this.st[i] = FLOAT; this.tm[i] = d.back ? rnd(25, 70) : rnd(4, 12) }
         else if (this.pool.shelf && (d.haul || d.stand) && k < (d.haul || d.stand) + (d.bottle || d.float || 0)) this.toLand(i)
         else this.tm[i] = rnd(5, 12)
         st = this.st[i]
@@ -711,7 +755,7 @@ export class Pod {
       }
       if (st === FLOAT) {
         want = cr * (d.back ? .04 : .12); gy = this.surf - L * (d.back ? .02 : .1) - py; holdPitch = 0; A = d.back ? .05 : .3
-        if (this.tm[i] < 0) { this.st[i] = SWIM; this.tm[i] = rnd(5, 12) }
+        if (this.tm[i] < 0) { this.st[i] = SWIM; this.tm[i] = d.back ? rnd(3, 7) : rnd(5, 12) }
       }
       // ---- 泳ぐ：輪をめぐる行き先へ。壁の手前で向きを変える ----
       if (st === SWIM && Math.hypot(gx, gz) < L * 1.5) this.nextGoal(i)
