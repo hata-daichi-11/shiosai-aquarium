@@ -10,6 +10,7 @@ import { plantRoom, yardRoom } from './backyard.js'
 import { boneRoom } from './bones.js'
 import { gardenRoom } from './garden.js'
 import { cafeRoom } from './cafe.js'
+import { rooftopPlant } from './rooftop.js'
 
 const TAU = Math.PI * 2
 const lite = () => !!globalThis.shiosaiLite
@@ -696,7 +697,7 @@ export function makeFeatures(m) {
   const parts = []
   for (const f of m.features) {
     const g = new T.Group(); g.name = f.type
-    try { if (f.type==='gallery') galleryRoom(m,f,g,U); else if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g); else if (f.type === 'cafe') cafeRoom(f, g) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    try { if (f.type==='gallery') galleryRoom(m,f,g,U); else if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g); else if (f.type === 'cafe') cafeRoom(f, g); else if (f.type === 'works') g.add(rooftopPlant({ yard: 1, roof: f.roof, gap: f.gap, dir: f.door }, [f.x, f.z, f.x + f.w, f.z + f.d], 0, lite())) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
     parts.push({ g, f, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }
@@ -710,7 +711,7 @@ export function makeFeatures(m) {
       for (const p of parts) {
         if (p.rooms !== rooms) { p.rooms = rooms; p.fp = rooms ? footprint(rooms, p.f.x, p.f.z, p.f.w, p.f.d) : null }
         // 外の休憩所・中庭は、歩いているときは近いものだけ（館内からは見える部屋のぶんだけ）
-        p.g.visible = (!fr || fr.intersectsBox(p.box)) && (!vis || !p.fp || seen(vis, p.fp)) && (!cam?.isPerspectiveCamera || p.f.type !== 'garden' || p.box.distanceToPoint(cam.position) < (globalThis.shiosaiLite ? 55 : 90))
+        p.g.visible = (!fr || fr.intersectsBox(p.box)) && (!vis || !p.fp || seen(vis, p.fp)) && (!cam?.isPerspectiveCamera || p.f.type !== 'garden' && p.f.type !== 'works' || p.box.distanceToPoint(cam.position) < (globalThis.shiosaiLite ? 55 : p.f.type === 'works' ? 140 : 90))
       }
     },
     dispose() {

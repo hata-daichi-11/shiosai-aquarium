@@ -348,6 +348,8 @@ function campus(){
   for(const [d,u,v,n] of [['v',-18,-21,3],['v',18,-21,3],['h',-25,-46,4],['h',21,-46,4],['v',118,-62,4],['h',62,-44,4],['v',-50,-9,3],['v',110,10,4]])L.partition(m,d,u,v,n,'door')
   // 大水槽の部屋のドリンクスタンド（ジンベエザメ・シロナガスクジラ・マンボウ）
   for(const [x,z,w,d,menu] of [[100,-56,14,12,0],[20,-124,20,12,1],[-142,-64,14,12,2]])m.features.push({type:'cafe',x,z,w,d,h:9,menu})
+  // 屋外のろ過設備置き場（金網で囲う）：シロナガスクジラ館の北と、マンボウ館の北。送水管は壁を上って屋根の上へ
+  m.features.push({type:'works',x:-40,z:-232,w:80,d:22,h:10,door:'s',roof:24,gap:2},{type:'works',x:-168,z:-114,w:40,d:22,h:10,door:'s',roof:9,gap:4})
   // 正面入口（いちばん最初の出入口）は変えない
   const w={};for(const k of keep)w[k]=m.walls[k];for(const k in m.walls)if(!(k in w))w[k]=m.walls[k];m.walls=w}
  // アクリルトンネル：海獣ケア館の北から、暗い円形の部屋を通って大回遊ホールへ。通路の両側に幅 10 m の水槽が広がる

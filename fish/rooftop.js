@@ -100,6 +100,19 @@ export function rooftopPlant(b, zone, y, lite) {
   for (let x = x0 + 3; x < x1 - 3; x += 3) cube('dark', .08, 2.6, .08, x, Y, z1 - 2.4)
   cube('steel', W - 6, .08, .6, (x0 + x1) / 2, Y + 2.6, z1 - 2.4)
   // 太い送水管：集合管から北へ、屋上の通路の上を越え（頭より上）、水槽の水面に戻る
+  // 地上の設備置き場（b.yard）：送水管は建物の壁を上って屋根を越え、館の中の水槽へ
+  if (b.yard) {
+    const wz = z0 - b.gap, topY = b.roof + 1.3
+    for (const x of [fx(0) + 1.2, fx(Math.floor(nF / 2)) + 1.2, fx(nF - 1) + 1.2]) {
+      rise('pipe', .34, x, hdrA, Y + 1.1, topY); elbow('pipe', .34, x, topY, hdrA)
+      run('pipe', .34, x, hdrA, x, wz - 3, topY); elbow('pipe', .34, x, topY, wz - 3); rise('pipe', .34, x, wz - 3, topY - 1.4, topY)
+      for (let z = hdrA - 3; z > wz + .5; z -= 4.5) { cube('dark', .16, topY - .34 - Y, .16, x, Y, z); cube('dark', 1, .12, .16, x, topY - .42, z) }
+      const fl = new T.CylinderGeometry(.6, .6, .1, seg); fl.rotateX(Math.PI / 2); parts.steel.push(at(fl, x, topY, wz + .05))
+    }
+    // 金網のフェンス（柱）。網はあとで線で描く
+    for (let x = x0 + .3; x <= x1 - .3; x += 3) for (const z of [z1 - .3]) cube('dark', .08, 2.4, .08, x, Y - .18, z)
+    for (let z = z0 + .3; z <= z1 - .3; z += 3) for (const x of [x0 + .3, x1 - .3]) cube('dark', .08, 2.4, .08, x, Y - .18, z)
+  } else {
   const top = b.y + 2.6, edge = b.z + b.d, sink = b.y - .9
   for (const x of [fx(0) + 1.2, fx(Math.floor(nF / 2)) + 1.2, fx(nF - 1) + 1.2]) {
     rise('pipe', .34, x, hdrA, Y + 1.1, top); elbow('pipe', .34, x, top, hdrA)
@@ -107,6 +120,7 @@ export function rooftopPlant(b, zone, y, lite) {
     rise('pipe', .34, x, edge - 5.5, sink, top)
     for (const z of [edge + 1, edge - 2.5]) { cube('dark', .14, top - .34 - (z > edge ? Y : b.y - .45), .14, x, z > edge ? Y : b.y - .45, z); cube('dark', 1, .12, .16, x, top - .4, z) }
     const outlet = new T.CylinderGeometry(.5, .34, .5, seg); parts.steel.push(at(outlet, x, sink - .1, edge - 5.5))
+  }
   }
   // 吸い込みの管：水槽の北のふちから設備へ（屋上の北の外を通る）
   const mats = {
@@ -124,6 +138,16 @@ export function rooftopPlant(b, zone, y, lite) {
   for (const k in parts) {
     if (!parts[k].length) continue
     const mesh = new T.Mesh(merge(parts[k]), mats[k]); mesh.castShadow = !lite; mesh.receiveShadow = true; grp.add(mesh)
+  }
+  if (b.yard) {
+    // 金網：細かい格子の線（南・東・西の3辺。北は建物の壁）
+    const P = [], step = .25, yb = Y - .18, yt = yb + 2.3
+    const side = (ax, az, bx, bz) => { const Lr = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= Lr; t += step) { const x = ax + (bx - ax) * t / Lr, z = az + (bz - az) * t / Lr; P.push(x, yb, z, x, yt, z) } for (let yy = yb; yy <= yt; yy += step) P.push(ax, yy, az, bx, yy, bz) }
+    side(x0 + .3, z1 - .3, x1 - .3, z1 - .3); side(x0 + .3, z0 + .3, x0 + .3, z1 - .3); side(x1 - .3, z0 + .3, x1 - .3, z1 - .3)
+    const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(P, 3))
+    grp.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x7d868c, transparent: true, opacity: .55 })))
+    // 南向き（建物が南）は、まるごと半回転
+    if (b.dir === 's') { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; grp.traverse(o => { if (o.geometry) { o.geometry.translate(-cx, 0, -cz); o.geometry.rotateY(Math.PI); o.geometry.translate(cx, 0, cz) } }) }
   }
   return grp
 }
