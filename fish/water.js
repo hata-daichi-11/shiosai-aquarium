@@ -463,6 +463,26 @@ function sandFloor(box, theme, U, seed) {
 /* ---------- 実物スキャンの岩・サンゴ・流木・水草 ---------- */
 const loader = new GLTFLoader()
 const ENVM = {}
+// 遠くの魚用の軽い形：頂点を細かい格子（体長の 1/34）でまとめ、つぶれた三角形を捨てる。部品ごとに1対1で作るので入れ替えられる
+export function coarse(g, cell = .03) {
+  const P = g.attributes.position, N = g.attributes.normal, UV = g.attributes.uv, A = g.attributes.aU
+  const src = g.index ? g.index.array : null, nTri = (src ? src.length : P.count) / 3
+  if (nTri < 2500) return null
+  const map = new Map(), remap = new Int32Array(P.count), keep = []
+  for (let i = 0; i < P.count; i++) {
+    const k = Math.floor(P.getX(i) / cell) + ',' + Math.floor(P.getY(i) / cell) + ',' + Math.floor(P.getZ(i) / cell) + ',' + (N && N.getZ(i) > 0 ? 1 : 0)
+    let j = map.get(k); if (j == null) { j = keep.length; map.set(k, j); keep.push(i) } remap[i] = j
+  }
+  const idx = []
+  for (let t = 0; t < nTri; t++) {
+    const a = remap[src ? src[t * 3] : t * 3], b = remap[src ? src[t * 3 + 1] : t * 3 + 1], c = remap[src ? src[t * 3 + 2] : t * 3 + 2]
+    if (a !== b && b !== c && a !== c) idx.push(a, b, c)
+  }
+  const out = new T.BufferGeometry(), pick = (attr, n) => { if (!attr) return; const arr = new Float32Array(keep.length * n); keep.forEach((i, j) => { for (let q = 0; q < n; q++) arr[j * n + q] = attr.array[i * n + q] }); out.setAttribute(attr === P ? 'position' : attr === N ? 'normal' : attr === UV ? 'uv' : 'aU', new T.BufferAttribute(arr, n)) }
+  pick(P, 3); pick(N, 3); pick(UV, 2); pick(A, 1)
+  out.setIndex(idx)
+  return idx.length / 3 < nTri * .8 ? out : null
+}
 export function loadEnv(name) {
   return ENVM[name] ||= (async () => {
     const url = new URL(name + '.glb', ENVDIR).href
@@ -472,6 +492,9 @@ export function loadEnv(name) {
     const g = await new Promise((res, rej) => loader.parse(buf, '', res, rej))
     let mesh; g.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o })
     const geo = mesh.geometry, m = mesh.material; geo.computeBoundingBox()
+    // 遠くから見るとき用の軽い形（大きさの 1/22 の格子でまとめる）
+    const bs = geo.boundingBox.getSize(new T.Vector3()), lo = coarse(geo, Math.max(bs.x, bs.y, bs.z) / 22)
+    if (lo) { lo.computeBoundingBox(); lo.computeBoundingSphere(); geo.userData.lo = lo }
     const nmap = m.emissiveMap; if (nmap) nmap.colorSpace = T.NoColorSpace
     return { geo, map: m.map, nmap, bb: geo.boundingBox }
   })()

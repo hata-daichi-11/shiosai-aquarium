@@ -891,18 +891,33 @@ function peek(o){
  b.innerHTML=head(H.name(m,o),isTank?'tank':'pool','peekClose')+(isTank&&f?info(esc(f.themes.find(t=>t[0]===f.current(o))?.[1]||''))+info(esc(f.describe(o)))+(f.tankPage(o)?`<p><a class="tankLink" href="${esc(f.tankPage(o))}" target="_blank" rel="noopener">近いテーマの見本水槽を見る ↗</a></p>`:''):f?info(esc(f.describe(o)))+info(`幅 ${o.w} m　奥行き ${o.d} m　水深 ${o.depth} m`):info(`幅 ${o.w} m　奥行き ${o.d} m`))
  b.hidden=false
 }
+// ミニマップ：床・壁・水槽の絵は、設計が変わったときだけ描き直して取っておく（毎コマ全館を描くと重い）
+let radarBase=null,radarSig=''
+function radarSignature(){
+ let k=0;for(const o of m.items)k+=o.x*3+o.z*7+o.w*11+o.d*13+o.id
+ return [m.seed,m.items.length,k,Object.keys(m.walls).length,Object.keys(m.tiles).length].join(',')
+}
 function radar(){
- let c=mini.getContext('2d'),w=mini.width=424,h=mini.height=272
- let {l,r,t,b}=L.floorBounds(m),s=Math.min((w-12)/(r-l),(h-12)/(b-t)),dx=w*.5-(l+r)*.5*s,dz=h*.5-(t+b)*.5*s
- mapTransform={s,dx,dz}
- c.setTransform(s,0,0,s,dx,dz)
- c.fillStyle='#496276'
- for(let id of L.floorKeys(m))c.fillRect(...id.split(',').map(Number),1.025,1.025)
- for(let o of L.wallMap(m).values()){
-  c.fillStyle=o.type==='door'?'#95ecd5':'#fafefe'
-  if(o.d==='h')c.fillRect(o.x,o.z-.072,1,.144);else c.fillRect(o.x-.072,o.z,.144,1)
+ let c=mini.getContext('2d'),w=424,h=272
+ if(mini.width!==w)mini.width=w;if(mini.height!==h)mini.height=h
+ const sig=radarSignature()
+ if(sig!==radarSig||!radarBase){
+  radarSig=sig;radarBase??=document.createElement('canvas');radarBase.width=w;radarBase.height=h
+  const g=radarBase.getContext('2d')
+  let {l,r,t,b}=L.floorBounds(m),s=Math.min((w-12)/(r-l),(h-12)/(b-t)),dx=w*.5-(l+r)*.5*s,dz=h*.5-(t+b)*.5*s
+  mapTransform={s,dx,dz}
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(s,0,0,s,dx,dz)
+  g.fillStyle='#496276'
+  for(let id of L.floorKeys(m))g.fillRect(...id.split(',').map(Number),1.025,1.025)
+  for(let o of L.wallMap(m).values()){
+   g.fillStyle=o.type==='door'?'#95ecd5':'#fafefe'
+   if(o.d==='h')g.fillRect(o.x,o.z-.072,1,.144);else g.fillRect(o.x-.072,o.z,.144,1)
+  }
+  for(let o of m.items){g.fillStyle=L.isWater(o)?'#38c6dc':o.kind==='plant'?'#fd9040':o.kind==='stand'?'#256390':o.kind==='tree'?'#5aab83':'#c19560';g.fillRect(o.x+.04,o.z+.04,o.w-.08,o.d-.08)}
  }
- for(let o of m.items){c.fillStyle=L.isWater(o)?'#38c6dc':o.kind==='plant'?'#fd9040':o.kind==='stand'?'#256390':o.kind==='tree'?'#5aab83':'#c19560';c.fillRect(o.x+.04,o.z+.04,o.w-.08,o.d-.08)}
+ const {s,dx,dz}=mapTransform
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);c.drawImage(radarBase,0,0)
+ c.setTransform(s,0,0,s,dx,dz)
  c.fillStyle='#7effe2';for(let [x,z] of autopilot)c.fillRect(x-.095,z-.095,.19,.19)
  c.translate(player.x,player.z);c.rotate(player.yaw)
  c.beginPath();c.moveTo(0,0);c.arc(0,0,3,-Math.PI*.72,-Math.PI*.28);c.closePath();c.fillStyle='#fff7bf5e';c.fill()

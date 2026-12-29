@@ -3,7 +3,7 @@
 //  jungle：熱帯雨林の川（カラテア・アンスリウム・シンゴニウム・パキラ、垂れ下がるつる、ヤドクガエル）
 // 植物・岩・質感は Poly Haven の CC0 スキャン。地形・水・生き物の形はコードで作る
 import * as T from '../three.js'
-import { TIME, waterPatch } from './water.js'
+import { TIME, waterPatch, coarse } from './water.js'
 import { waterMat, reeds, pieces, fallAt, NOISE } from './creek.js'
 import { loadProp, tex } from './garden.js'
 import { mergeGeometries } from './lib/BufferGeometryUtils.js'
@@ -199,7 +199,10 @@ export function paludarium(o, kind, wbox, U) {
     for (const [k, gs] of by) {
       const pc = P0[k], im = new T.InstancedMesh(pc.geo, pc.mat, gs.length)
       gs.forEach((g, i) => { const { s, y } = fn(g, pc); e.set(0, g.rot ?? rnd() * 6.28, 0); q.setFromEuler(e); m.compose(new T.Vector3(g.x, y, g.z), q, s); im.setMatrixAt(i, m) })
-      im.castShadow = !low; im.receiveShadow = true; im.frustumCulled = false; grp.add(im)
+      im.castShadow = !low; im.receiveShadow = true; im.frustumCulled = false
+      // 遠くからは軽い形（植物の数はそのまま）
+      if (!pc.geo.userData.lo && !pc.geo.userData.loTried) { pc.geo.userData.loTried = true; pc.geo.computeBoundingBox(); const b = pc.geo.boundingBox.getSize(new T.Vector3()); pc.geo.userData.lo = coarse(pc.geo, Math.max(b.x, b.y, b.z) / 22) }
+      im.userData.deco = true; im.userData.keepCount = true; grp.add(im)
     }
   }).catch(e => console.warn('水辺の部品を読めませんでした', name, e))
   place(K.rocks, rocks, (g, pc) => { const k = g.h / pc.ht, kw = g.set ? Math.min(k, 1.6 / Math.max(pc.sz.x, pc.sz.z)) : g.big ? k * 1.3 : k; return { s: new T.Vector3(kw, k, kw), y: g.set ? g.y : g.y - g.h * .3 } })

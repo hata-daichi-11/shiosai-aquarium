@@ -13,7 +13,7 @@ import * as T from '../three.js'
 import { Museum } from '../build.js'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as L from '../layout.js'
-import { makeTank, makePool, makeTunnel, waterPatch, clearGlass, TIME, landClip } from './water.js'
+import { makeTank, makePool, makeTunnel, waterPatch, clearGlass, TIME, landClip, coarse } from './water.js'
 import { paludarium } from './paludarium.js'
 import { Pod, poolGeom, poolPlan, poolThemeOf, poolAuto, POOL_THEMES, ANIMALS } from './mammals.js'
 
@@ -265,6 +265,7 @@ function assets(key) {
   if (SP[key].gen) return cache[key] ||= import('./creatures.js').then(C => C[SP[key].gen]())
   return cache[key] ||= fetchModel(key).then(g => {
     const sp = SP[key], parts = normalize(g.scene, sp)
+    for (const p of parts) p.lo = coarse(p.g)
     return sp.axo ? import('./axolotl.js').then(A => A.axolotl(parts, sp.axo)) : parts
   })
 }
@@ -358,14 +359,16 @@ class School {
     const n = this.n
     this.im = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.im.setUsage(T.DynamicDrawUsage)
     this.swA = new T.InstancedBufferAttribute(this.sw, 3); this.swA.setUsage(T.DynamicDrawUsage)
-    for (const { g, mat } of parts) {
+    // 画面から外れた群れは描かない：水槽の範囲を包む球で判定する（魚1匹ずつは見ない）
+    const sph = new T.Sphere(); this.box.getBoundingSphere(sph); sph.radius += this.sp.L
+    const mk = g => { if (!g) return null; const geo = new T.BufferGeometry(); for (const k in g.attributes) geo.setAttribute(k, g.attributes[k]); if (g.index) geo.setIndex(g.index); geo.setAttribute('aSw', this.swA); return geo }
+    this.geos = []
+    for (const { g, mat, lo } of parts) {
       const m = swimMaterial(mat, this.sp, this.U)
-      const geo = new T.BufferGeometry()
-      for (const k in g.attributes) geo.setAttribute(k, g.attributes[k])
-      if (g.index) geo.setIndex(g.index)
-      geo.setAttribute('aSw', this.swA)
-      const mesh = new T.InstancedMesh(geo, m, n)
-      mesh.instanceMatrix = this.im; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false
+      const geo = mk(g), lg = mk(lo)
+      const mesh = new T.InstancedMesh(lg && this.tier < 3 ? lg : geo, m, n)
+      this.geos.push([geo, lg])
+      mesh.instanceMatrix = this.im; mesh.boundingSphere = sph; mesh.frustumCulled = true; mesh.castShadow = false; mesh.receiveShadow = false
       // 読み込みより先に「隠す・間引く」が決まっていたら、それに合わせる
       mesh.visible = this.shown !== false
       if (this.tier) mesh.count = Math.max(1, Math.round(n * THIN[this.tier]))
@@ -503,7 +506,9 @@ class School {
   show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v }
   // 遠くの群れは一部だけ描く（小さくて数えられないので、少なくても見た目は変わらない）
   thin(k) { const c = Math.max(1, Math.round(this.n * k)); for (const m of this.meshes) if (m.isInstancedMesh) m.count = c }
-  dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.geometry.dispose(); m.material.dispose() } this.meshes = [] }
+  // 大きく見えるとき（tier 3）だけ細かい形、それ以外は軽い形
+  lod(t) { if (!this.geos) return; this.meshes.forEach((m, i) => { const [hi, lo] = this.geos[i] || []; const g = lo && t < 3 ? lo : hi; if (g && m.geometry !== g) m.geometry = g }) }
+  dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.material.dispose() } for (const [a, b] of this.geos || [[]]) { a?.dispose(); b?.dispose() } this.meshes = [] }
 }
 
 /* ============ 館内への組み込み ============ */
@@ -635,6 +640,7 @@ function run(list, t, dt, now) {
   for (const x of list) {
     x.show(t > 0)
     if (t > 0 && x.thin && x.tier !== t) x.thin(THIN[t])
+    if (t > 0 && x.lod && x.tier !== t) x.lod(t)
     x.tier = t
     x.acc = (x.acc || 0) + dt
     if (t === 0 || (frame + (x.n & 7)) % EVERY[t]) continue
@@ -657,7 +663,21 @@ function step(s) {
     if (g) g.visible = !hidden
     const t = hidden ? 0 : tier(cam, f.box); s.lod[t]++; run(f.schools, t, dt, now)
     // 遠い水槽は、岩・サンゴ・水草だけ描かない。スマホで館全体を見ているときも
-    if (g && !hidden) { const far = t === 0 || (lite && !cam.isPerspectiveCamera && t < 2); for (const c of g.children) if (c.userData.deco) c.visible = !far }
+    if (g && !hidden) {
+      // 岩や水草はあとから読み込まれて増えるので、ときどき（32 コマごと）は見直す
+      const far = t === 0 || (lite && !cam.isPerspectiveCamera && t < 2), key = t * 2 + (far ? 1 : 0) + (frame >> 5) * 8
+      // 段階が変わったときだけ：遠ければ岩・サンゴ・水草を描かない。大きく見えないうちは軽い形・半分の株で描く
+      if (f.decoKey !== key) {
+        f.decoKey = key
+        g.traverse(c => {
+          if (!c.userData.deco) return
+          c.visible = !far
+          if (!c.isMesh) return
+          const hi = c.userData.hiGeo ||= c.geometry, lo = hi.userData.lo; c.geometry = lo && t < 3 ? lo : hi
+          if (c.isInstancedMesh && !c.userData.keepCount) { c.userData.n0 ??= c.count; c.count = t < 3 ? Math.ceil(c.userData.n0 / 2) : c.userData.n0 }
+        })
+      }
+    }
   }
   s.features?.update(FR, s.renderer, vis, s.rooms, cam)
   s.decks?.update?.(vis)

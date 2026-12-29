@@ -44,9 +44,25 @@ export function visibleRooms(s, cam) {
       front = next
     }
     v = { rooms: seen, outside }
+  } else if (i0 == null && !hi && G.out) {
+    // 外を歩いているとき：壁と屋根で囲まれた部屋の中は見えない。外へ扉・ガラス・空でつながった部屋のうち近いもの（45 m 以内）と、
+    // その奥の部屋（25 m 以内）だけを描く
+    const B = boxes(R), near = (i, r) => { const b = B[i]; if (!b) return false; const dx = Math.max(b[0] - x, 0, x - b[2]), dz = Math.max(b[1] - z, 0, z - b[3]); return Math.hypot(dx, dz) < r }
+    const seen = new Set()
+    G.out.forEach((o, i) => { if (o && near(i, 45)) seen.add(i) })
+    for (const i of [...seen]) for (const j of G.adj[i]) if (near(j, 25)) seen.add(j)
+    v = { rooms: seen, outside: true }
   }
   s.visCache = { x, z, hi, v }
   return v
+}
+// 部屋ごとの外接の長方形 [x0,z0,x1,z1]
+const boxCache = new WeakMap()
+function boxes(R) {
+  let b = boxCache.get(R); if (b) return b
+  b = []
+  for (const [k, i] of R.id) { const [x, z] = k.split(',').map(Number), q = b[i] ||= [x, z, x + 1, z + 1]; if (x < q[0]) q[0] = x; if (z < q[1]) q[1] = z; if (x + 1 > q[2]) q[2] = x + 1; if (z + 1 > q[3]) q[3] = z + 1 }
+  boxCache.set(R, b); return b
 }
 // その長方形が見えるか（fp は footprint の結果）
 export const seen = (v, fp) => !v || (v.outside && fp.outside) || fp.ids.some(i => v.rooms.has(i))
