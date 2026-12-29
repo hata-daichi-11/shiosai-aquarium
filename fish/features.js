@@ -379,27 +379,62 @@ function ringSeats(f, add, sh) {
   prof.push([r1, 0])
   const steps = [], backs = [], strips = [], stripX = []
   const lathe = (pts, a0, a1) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), Math.max(4, Math.ceil((a1 - a0) * 40)), Math.PI / 2 - a1, a1 - a0)
+  const Y = -(f.sunk || 0)
   for (const [a0, a1] of spans) {
-    const g = lathe(prof, a0, a1); g.translate(cx, 0, cz); steps.push(g)
+    const g = lathe(prof, a0, a1); g.translate(cx, Y, cz); steps.push(g)
     // 端のふた（段の横の面）
     for (const aa of [a0, a1]) {
       const shp = new T.Shape(); prof.forEach(([r, y], i) => i ? shp.lineTo(r, y) : shp.moveTo(r, y)); shp.closePath()
-      const c = new T.ShapeGeometry(shp); c.rotateY(-aa); c.translate(cx, 0, cz); steps.push(c)
+      const c = new T.ShapeGeometry(shp); c.rotateY(-aa); c.translate(cx, Y, cz); steps.push(c)
     }
     for (let r = 0; r < rows; r++) {
       const ra = r0 + (r + 1) * dep - .12, top = (r + 1) * rise
-      const bk = lathe([[ra - .05, top], [ra - .05, top + .42], [ra + .04, top + .42], [ra + .04, top]], a0 + .01, a1 - .01); bk.translate(cx, 0, cz); backs.push(bk)
-      const st = lathe([[r0 + r * dep + .03, top + .002], [r0 + r * dep + .03, top + .03], [r0 + r * dep + .07, top + .03], [r0 + r * dep + .07, top + .002]], a0 + .01, a1 - .01); st.translate(cx, 0, cz)
+      if (!f.sunk) { const bk = lathe([[ra - .05, top], [ra - .05, top + .42], [ra + .04, top + .42], [ra + .04, top]], a0 + .01, a1 - .01); bk.translate(cx, 0, cz); backs.push(bk) }
+      const st = lathe([[r0 + r * dep + .03, top + .002], [r0 + r * dep + .03, top + .03], [r0 + r * dep + .07, top + .03], [r0 + r * dep + .07, top + .002]], a0 + .01, a1 - .01); st.translate(cx, Y, cz)
       const p = st.attributes.position; for (let i = 0; i < p.count; i++) stripX.push((Math.atan2(p.getZ(i) - cz, p.getX(i) - cx) + Math.PI) / TAU2)
       strips.push(st)
     }
   }
   // 屋根のないスタジアム（f.plain）は明るいコンクリートの段と青い座席。夜のショー会場は暗い段
-  const steel = new T.MeshStandardMaterial({ color: f.plain ? 0x9aa0a4 : 0x101820, roughness: .85, side: T.DoubleSide })
+  const steel = new T.MeshStandardMaterial({ color: f.plain ? 0x9aa0a4 : f.sunk ? 0x2b1d18 : 0x101820, roughness: .85, side: T.DoubleSide, emissive: f.sunk ? 0x120a08 : 0 })
   add(merge(steps), steel)
-  add(merge(backs), new T.MeshStandardMaterial({ color: f.plain ? 0x1f6fb5 : 0x173a66, roughness: .55, side: T.DoubleSide }))
+  if (backs.length) add(merge(backs), new T.MeshStandardMaterial({ color: f.plain ? 0x1f6fb5 : 0x173a66, roughness: .55, side: T.DoubleSide }))
+  if (f.sunk) hallChairs(f, spans, add)
   const sg = merge(strips); sg.setAttribute('aX', new T.Float32BufferAttribute(stripX, 1))
   add(sg, sh(STRIP_V, STRIP_F))
+}
+// 音楽ホールの座席：赤いビロードの座面と背もたれ、黒い脚、木のひじ掛け。1列ごとに段の上に並べ、水槽の方を向く
+function hallChairs(f, spans, add) {
+  const [cx, cz, r0, r1] = f.seatRing, rows = f.rows || 6, dep = (r1 - r0) / rows, rise = f.sunk / rows, gap = globalThis.shiosaiLite ? .7 : .56
+  const parts = { seat: [], back: [], leg: [], arm: [] }, d = new T.Object3D()
+  const put = (list, a, rr, y, lx, w, h, dd, tilt = 0) => {
+    d.position.set(cx + Math.cos(a) * rr - Math.sin(a) * lx * 0, y, cz + Math.sin(a) * rr)
+    d.rotation.set(tilt, Math.PI / 2 - a, 0, 'YXZ'); d.scale.set(w, h, dd); d.updateMatrix(); list.push(d.matrix.clone())
+  }
+  for (let r = 0; r < rows; r++) {
+    const top = (r + 1) * rise - f.sunk, rc = r0 + r * dep + dep * .52
+    for (const [a0, a1] of spans) {
+      const n = Math.floor((a1 - a0 - .02) * rc / gap)
+      for (let i = 0; i < n; i++) {
+        const a = a0 + .01 + (i + .5) * (a1 - a0 - .02) / n
+        put(parts.seat, a, rc - .04, top + .44, 0, .5, .12, .47)
+        put(parts.back, a, rc + .25, top + .8, 0, .52, .66, .1, -.17)
+        put(parts.leg, a, rc + .05, top + .2, 0, .1, .4, .34)
+        // ひじ掛けは席と席のあいだ（角度を半分ずらす）
+        put(parts.arm, a + .5 * (a1 - a0 - .02) / n, rc, top + .66, 0, .07, .06, .48)
+      }
+    }
+  }
+  const box = new T.BoxGeometry(1, 1, 1)
+  // 暗いホールでも座席の赤が見えるよう、足元の明かりに照らされた分だけ少し光らせる
+  const velvet = new T.MeshPhysicalMaterial({ color: 0x8a1020, roughness: .82, sheen: 1, sheenColor: new T.Color(0xff6070), sheenRoughness: .45, emissive: 0x3a080c })
+  const mats = { seat: velvet, back: velvet, leg: new T.MeshStandardMaterial({ color: 0x141012, roughness: .5, metalness: .4 }), arm: new T.MeshStandardMaterial({ color: 0x5b3a22, roughness: .42 }) }
+  for (const k in parts) {
+    if (!parts[k].length) continue
+    const im = new T.InstancedMesh(box, mats[k], parts[k].length)
+    parts[k].forEach((mm, i) => im.setMatrixAt(i, mm)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere()
+    add(im, null)
+  }
 }
 // シロイルカのシアター：六角形の暗い部屋。北の辺は水槽の大きな窓、その上に白い画面（ゆらぐ線のデジタルアート）。
 // 窓の前から放射状に、段々の客席が広がる
@@ -428,7 +463,7 @@ const ART_F = `uniform float uTime; uniform sampler2D uText; varying vec2 vUv;
     #include <colorspace_fragment>
   }`
 function theater(f, grp, U) {
-  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m }
+  const add = (geo, mat, order = 0) => { const m = geo.isObject3D ? geo : new T.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m }
   const sh = (v, fr, extra = {}, o = {}) => new T.ShaderMaterial({ uniforms: { uTime: TIME, uPx: U.uPx, ...extra }, vertexShader: v, fragmentShader: fr, ...o })
   // 壁：吸音パネルの暗い壁。開口の上はまぐさ
   const panel = new T.MeshStandardMaterial({ color: 0x161b22, roughness: .9 }), walls = [], leds = []
@@ -437,11 +472,17 @@ function theater(f, grp, U) {
     const g = new T.BoxGeometry(L2, y1 - y0, .3); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate((ax + bx) / 2, (y0 + y1) / 2, (az + bz) / 2); walls.push(g)
     const e = new T.BoxGeometry(L2, .04, .06); e.rotateY(-Math.atan2(bz - az, bx - ax)); e.translate((ax + bx) / 2, .12, (az + bz) / 2); leds.push(e)
   }
-  for (const [ax, az, bx, bz, g0, g1] of L.hexSides(f)) {
-    if (g0 == null) { wallSeg(ax, az, bx, bz, 0, f.h); continue }
-    const P = t => [ax + (bx - ax) * t, az + (bz - az) * t], [gx0, gz0] = P(g0), [gx1, gz1] = P(g1)
-    wallSeg(ax, az, gx0, gz0, 0, f.h); wallSeg(gx1, gz1, bx, bz, 0, f.h); wallSeg(gx0, gz0, gx1, gz1, 3, f.h)
+  const D = f.sunk || 0, cz0 = f.seatRing?.[1] ?? 0
+  for (const [ax, az, bx, bz, g0, g1, gy] of L.hexSides(f)) {
+    // 掘り下げた客席の、壁ぎわ（最初の辺）は、すり鉢の底から
+    const y0 = D && Math.abs(az - cz0) < .3 && Math.abs(bz - cz0) < .3 ? -D : 0
+    if (g0 == null) { wallSeg(ax, az, bx, bz, y0, f.h); continue }
+    // 水槽の脇の壁は、当たりの開口（少し広い）ではなく、水槽の角まで
+    const tk = y0 && f.tank, L0 = Math.hypot(bx - ax, bz - az)
+    const P = t => [ax + (bx - ax) * t, az + (bz - az) * t], [gx0, gz0] = P(tk ? Math.abs(tk[0] - tk[2] - ax) / L0 : g0), [gx1, gz1] = P(tk ? Math.abs(tk[0] + tk[2] - ax) / L0 : g1)
+    wallSeg(ax, az, gx0, gz0, y0, f.h); wallSeg(gx1, gz1, bx, bz, y0, f.h); wallSeg(gx0, gz0, gx1, gz1, gy ?? 3, f.h)
   }
+  if (D) sunkBowl(f, add)
   add(merge(walls), panel)
   add(merge(leds), new T.MeshBasicMaterial({ color: 0x4a7fa8 }))
   // 客席（暗い段と、紫がかった青の座席）
@@ -459,6 +500,37 @@ function theater(f, grp, U) {
   // 窓の上の黒い壁（画面の下から水槽の上まで）：客席からは屋上の手すりや柱が見えない
   const fa = new T.BoxGeometry(w, .9, .2); fa.translate(x, y - .45, z - .15); add(fa, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
   const sd = new T.BoxGeometry(w, .2, 2.6); sd.translate(x, y - .1, z - 1.4); add(sd, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
+}
+// 床に掘り下げた客席のすり鉢：前の通路（底）から、いちばん後ろの席（床の高さ）まで。まわりの床の穴もふさぐ。
+// 六角柱の水槽の、部屋に出ている半分の台とふた
+function sunkBowl(f, add) {
+  const [cx, cz, r0, r1] = f.seatRing, D = f.sunk
+  const prof = [[0, -D], [r0, -D], [r1, 0], [r1 + 1.3, 0]].map(([r, y]) => new T.Vector2(r, y))
+  const g = new T.LatheGeometry(prof, 72, -Math.PI / 2, Math.PI); g.translate(cx, 0, cz)
+  add(g, new T.MeshStandardMaterial({ color: 0x3a141a, roughness: .95, side: T.DoubleSide, emissive: 0x16070a }))
+  // 天井の小さなダウンライト（客席の上に輪になって並ぶ）
+  const dots = []
+  for (const [rr, n] of [[r0 + 2, 14], [r1 - 1.5, 22]]) for (let i = 0; i < n; i++) {
+    const a = (i + .5) / n * Math.PI, c = new T.CylinderGeometry(.16, .16, .04, 12); c.translate(cx + Math.cos(a) * rr, f.h - .03, cz + Math.sin(a) * rr); dots.push(c)
+  }
+  add(merge(dots), new T.MeshBasicMaterial({ color: 0xffe2b8 }))
+  const tank = f.tank
+  if (!tank) return
+  const [tx, tz, R, top] = tank, a = R * .8660254
+  const half = (rr, t, y) => {
+    const s = new T.Shape(); s.moveTo(rr, 0); s.lineTo(rr / 2, rr * .8660254); s.lineTo(-rr / 2, rr * .8660254); s.lineTo(-rr, 0); s.closePath()
+    const e = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); e.rotateX(Math.PI / 2); e.translate(tx, y, tz); return e
+  }
+  const dark = new T.MeshStandardMaterial({ color: 0x0c0f13, roughness: .6, metalness: .3 })
+  add(half(R + .12, .49, -D + .49), dark)
+  add(half(R + .25, .7, top + .7), dark)
+  // ふたの下のふちと、台の上のふちに細い光
+  const lit = new T.MeshBasicMaterial({ color: 0x9bd6ff })
+  const strip = []
+  for (const th of [Math.PI / 6, Math.PI / 2, Math.PI * 5 / 6]) for (const [y, rr] of [[top - .02, a + .2], [-D + .5, a + .1]]) {
+    const b = new T.BoxGeometry(R, .03, .04); b.rotateY(-(th + Math.PI / 2)); b.translate(tx + Math.cos(th) * rr, y, tz + Math.sin(th) * rr); strip.push(b)
+  }
+  add(merge(strip), lit)
 }
 function showHall(f, grp, U) {
   const uTime = TIME, uPx = U.uPx

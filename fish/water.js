@@ -34,6 +34,13 @@ const WATER = `
 uniform vec3 uBoxMin, uBoxMax, uAbs, uScat, uScatTop;
 // トンネル水槽：x＝管の向き（0：x 方向、1：z 方向）、y＝管の中心の位置、z＝半径、w＝あり（1）。管の中は水がない
 uniform vec4 uTube;
+// 六角柱の水槽：x, y＝中心（x, z）、z＝中心から角までの長さ、w＝あり（1）。斜めの4つの辺で水を切る
+uniform vec4 uHex;
+bool outHex(vec3 p){
+  if (uHex.w < .5) return false;
+  vec2 d = p.xz - uHex.xy; float a = uHex.z * .8660254;
+  return abs(d.y) > a || abs(d.x * .8660254 + d.y * .5) > a || abs(d.x * .8660254 - d.y * .5) > a;
+}
 vec2 waterSeg(vec3 ro, vec3 rd){
   vec3 inv = 1.0 / (rd + vec3(1e-6)), t0 = (uBoxMin - ro) * inv, t1 = (uBoxMax - ro) * inv, a = min(t0, t1), b = max(t0, t1);
   vec2 seg = vec2(max(max(max(a.x, a.y), a.z), 0.0), min(min(b.x, b.y), b.z));
@@ -43,6 +50,15 @@ vec2 waterSeg(vec3 ro, vec3 rd){
     vec2 oc = o - vec2(uTube.y, .2);
     float A = dot(d, d), B = dot(oc, d), C = dot(oc, oc) - uTube.z * uTube.z;
     if (C < 0.0) seg.x = max(seg.x, A > 1e-8 ? (-B + sqrt(max(B * B - A * C, 0.0))) / A : 1e9);
+  }
+  if (uHex.w > .5) {
+    float a = uHex.z * .8660254;
+    for (int k = 0; k < 2; k++) {
+      vec2 n = vec2(.8660254, k == 0 ? .5 : -.5);
+      float dn = dot(rd.xz, n), o = dot(ro.xz - uHex.xy, n);
+      if (abs(dn) > 1e-6) { float t0 = (-a - o) / dn, t1 = (a - o) / dn; seg.x = max(seg.x, min(t0, t1)); seg.y = min(seg.y, max(t0, t1)); }
+      else if (abs(o) > a) seg = vec2(1.0, 0.0);
+    }
   }
   return seg;
 }
@@ -87,7 +103,8 @@ export function tankUniforms(o, wbox) {
     uCaus: { value: 1.6 }, uCausS: { value: 1.6 }, uShaftS: { value: 1.25 }, uVolI: { value: .9 },
     // 光の筋を集める回数（スマホは少なく）
     uSteps: { value: globalThis.shiosaiLite ? 8 : 14 },
-    uTube: { value: new T.Vector4(0, 0, 0, 0) }
+    uTube: { value: new T.Vector4(0, 0, 0, 0) },
+    uHex: { value: o.hex ? new T.Vector4(o.x + o.w / 2, o.z + o.d / 2, o.w / 2 - .075, 1) : new T.Vector4() }
   }
 }
 
@@ -131,6 +148,7 @@ export function waterPatch(mat, U, o = {}) {
             outgoingLight += diffuseColor.rgb * mix(uScatTop, vec3(.55, .7, .8), .45) * (.32 + .55 * dn) * ${o.fill.toFixed(2)} * (1.0 - smoothstep(uBoxMax.y - .12, uBoxMax.y + .03, vWP.y)); }` : ''}
         }
         #include <opaque_fragment>
+        if (outHex(vWP)) discard;
         gl_FragColor.rgb = waterTint(gl_FragColor.rgb, vWP);`)
   }
   const key = mat.customProgramCacheKey?.() || ''
@@ -149,7 +167,7 @@ export function volumeMaterials(U) {
     fragmentShader: `varying vec3 vWP; ${WATER}
       void main(){
         vec3 rd = vWP - cameraPosition; float L = length(rd); rd /= L;
-        float path = max(L - waterSeg(cameraPosition, rd).x, 0.0);
+        vec2 sg = waterSeg(cameraPosition, rd); float path = max(min(L, sg.y) - sg.x, 0.0);
         gl_FragColor = vec4(exp(-uAbs * path * 1.15), 1.0);
       }`
   })
@@ -159,7 +177,7 @@ export function volumeMaterials(U) {
     fragmentShader: `uniform float uTime, uVolI; uniform int uSteps; uniform vec3 uLampCol; varying vec3 vWP; ${VNOISE}${WATER}${SHAFT}
       void main(){
         vec3 rd = vWP - cameraPosition; float L = length(rd); rd /= L;
-        float t0 = waterSeg(cameraPosition, rd).x, path = max(L - t0, 0.0);
+        vec2 sg = waterSeg(cameraPosition, rd); float t0 = sg.x, path = max(min(L, sg.y) - t0, 0.0);
         vec3 Tr = exp(-uAbs * path * 1.15);
         float k = clamp((vWP.y - uBoxMin.y) / max(uBoxMax.y - uBoxMin.y, .01), 0.0, 1.0);
         vec3 col = mix(uScat, uScatTop, k * k) * (1.0 - tMean(Tr));
@@ -287,6 +305,7 @@ function surfaceMaterial(U, o = {}) {
       }
       void main(){
         if (uRound.z > 0.0 && length(vWP.xz - uRound.xy) > uRound.z) discard;
+        if (outHex(vWP)) discard;
         float dist = length(cameraPosition - vWP);
         // 遠くの水面は細かいさざ波を弱める（ちらつかないように）
         float far = clamp(7.0 / dist, .12, 1.0);
@@ -364,7 +383,7 @@ function driftMotes(wbox, U, n) {
         gl_PointSize = clamp(26.0 * (.5 + aS) / -mv.z, 1.0, 5.0);
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 uLampCol; varying float vA; varying vec3 vWP; ${WATER}
-      void main(){ float r = length(gl_PointCoord - .5) * 2.0; if (r > 1.0) discard;
+      void main(){ float r = length(gl_PointCoord - .5) * 2.0; if (r > 1.0 || outHex(vWP)) discard;
         vec3 sc; vec3 Tr = waterT(vWP, sc);
         gl_FragColor = vec4(uLampCol * .28 * (1.0 - r * r) * vA * tMean(Tr), 1.0); }`
   })
@@ -605,7 +624,8 @@ export function landClip(o, b) {
 export function makeTank(o, theme, opt = {}) {
   const f = Math.min(.49, o.h * .28)
   // 水の入っている範囲：ガラスの内側、底の砂利の上から水面まで（奥が陸なら、手前の水位まで）
-  const wbox = landClip(o, { min: new T.Vector3(o.x + .075, f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, o.h - .13, o.z + o.d - .075) })
+  const b0 = o.base || 0
+  const wbox = landClip(o, { min: new T.Vector3(o.x + .075, b0 + f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, b0 + o.h - .13, o.z + o.d - .075) })
   if (o.land) theme = 'river'
   const U = tankUniforms(o, wbox)
   const grp = new T.Group(); grp.name = 'tank-water'

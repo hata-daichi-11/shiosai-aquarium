@@ -111,8 +111,8 @@ const themeOf = o => THEMES[o.fish] ? o.fish : autoTheme(o)
 function waterBox(o) {
   const f = Math.min(.49, o.h * .28)
   const b = {
-    min: new T.Vector3(o.x + .1, f + .14, o.z + .1),
-    max: new T.Vector3(o.x + o.w - .1, o.h - .22, o.z + o.d - .1)
+    min: new T.Vector3(o.x + .1, (o.base || 0) + f + .14, o.z + .1),
+    max: new T.Vector3(o.x + o.w - .1, (o.base || 0) + o.h - .22, o.z + o.d - .1)
   }
   // 奥が陸の水槽：手前の水の中だけ（岸の斜面から少し離す）
   if (o.land) { landClip(o, b); b.max.y -= .1; const s = o.landSide; if (s === "n") b.min.z += 1.3; if (s === "s") b.max.z -= 1.3; if (s === "w") b.min.x += 1.3; if (s === "e") b.max.x -= 1.3 }
@@ -542,7 +542,7 @@ function sync(s, m) {
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     const schools = spawn(plan(o), box, s.fishRoot, tank.U)
     // クジラなど海獣の大水槽：水面は水槽のてっぺん
-    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: null, surf: tank.wbox.max.y }, s.fishRoot, tank.U))
+    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: o.hex ? { cx: o.x + o.w / 2, cz: o.z + o.d / 2, R: o.w / 2 * .866 - .5 } : null, surf: tank.wbox.max.y }, s.fishRoot, tank.U))
     s.fish.set(o.id, { key, box, tank, schools })
   }
   // アクリルトンネルの水槽
@@ -650,7 +650,7 @@ const rebuild = Museum.prototype.rebuild
 Museum.prototype.rebuild = function (m) {
   // 館内の色付きガラスの代わりに澄んだガラスを使い、水面は水槽ごとに描く
   if (!this.renderer?.soft) { this.mats.tankglass ||= clearGlass(); this.waterTanks = true }
-  try { this.rooms = World.roomsOf(m); this.roomGraph = Cull.roomGraph(m, this.rooms); this.visCache = null } catch (e) { console.warn('部屋を分けられませんでした', e); this.rooms = this.roomGraph = null }
+  try { this.design = m; this.rooms = World.roomsOf(m); this.roomGraph = Cull.roomGraph(m, this.rooms); this.visCache = null } catch (e) { console.warn('部屋を分けられませんでした', e); this.rooms = this.roomGraph = null }
   rebuild.call(this, m)
   // 外の砂浜・海・部屋の照明：失敗しても館内はそのまま開く
   try { World.build(this, m) } catch (e) { console.warn('外の景色を作れませんでした', e); this.worldFailed = true; this.beforeRender = null }

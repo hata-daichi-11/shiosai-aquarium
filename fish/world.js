@@ -479,7 +479,7 @@ function look(s, walk, p) {
   const roofTop = walk && p && (s.lofts || []).some(b => (p.base ?? 0) > b.y - 1 && p.x > b.x && p.x < b.x + b.w && p.z > b.z && p.z < b.z + b.d)
   // 部屋の天井より上（屋根の上・飛んでいるとき）は、下の部屋が暗くても屋外の明るさ
   const aboveRoof = walk && room && cam.y > (room.h ?? 99) + .05
-  const k = !walk ? 'normal' : under ? 'under' : roofTop || aboveRoof ? 'outdoor' : p && (p.base ?? 0) < -1 ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
+  const k = !walk ? 'normal' : under ? 'under' : roofTop || aboveRoof ? 'outdoor' : p && (p.base ?? 0) < -1 && !L.inBowl(s.design || {}, p.x, p.z) ? 'gallery' : room && room.mood !== 'open' ? room.mood : 'outdoor'
   const tg = LOOK[k], a = walk ? 1 - Math.exp(-dt * 3.5) : 1
   cur.hemi += (tg.hemi - cur.hemi) * a; cur.sun += (tg.sun - cur.sun) * a; cur.fill += (tg.fill - cur.fill) * a
   cur.sky.lerp(new T.Color(tg.sky), a); cur.gnd.lerp(new T.Color(tg.gnd), a)

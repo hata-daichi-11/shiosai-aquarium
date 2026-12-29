@@ -299,6 +299,10 @@ class Museum{
   for(let a of m.items)if(a.kind==='pool')for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)pits.add(L.key(x,z))
   // 地下の観覧室へ下りる階段の吹き抜け
   for(const g of m.galleries||[])for(let x=g.x;x<g.x+g.w;x++)for(let z=g.z;z<g.z+g.d;z++)if(L.stairT(g,x+.5,z+.5)<=1)pits.add(L.key(x,z))
+  // 床より下から立つ水槽（o.base）の下の床も抜く
+  for(let a of m.items)if(a.base<0)for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)pits.add(L.key(x,z))
+  // 床に掘り下げた客席（f.sunk）：すり鉢の中の床は抜く（すり鉢の面は fish/features.js が描く）
+  for(const f of m.features||[])if(f.sunk&&f.seatRing){const [cx,cz,,r1]=f.seatRing;for(let x=Math.floor(cx-r1);x<=cx+r1;x++)for(let z=Math.floor(cz-1);z<=cz+r1;z++)if(z+.5>=cz-.01&&Math.hypot(x+.5-cx,z+.5-cz)<=r1-.5)pits.add(L.key(x,z))}
   const visible=ta.filter(k=>!pits.has(k))
   const loft=k=>{const [x,z]=k.split(',').map(Number);return (m.backstage||[]).some(b=>x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)}
   for(let roof of [false,true]){
@@ -466,6 +470,15 @@ class Museum{
    for(let s of [-1,1]){box(0,h-.03,s*(d/2-.074),w-.083,.052,.06,0xb6dce1,'steel');box(s*(w/2-.074),h-.03,0,.06,.052,d-.085,0xb6dce1,'steel')}
    // トンネルの入口の額縁と、上の案内
    for(const s of [-1,1]){box(c,top+.12,s*(d/2-.04),2*R+.3,.24,.12,0x1b2f3c,'steel');box(c,top+.02,s*(d/2+.03),2*R,.03,.04,0x7fe9ff,'lit')}
+  }else if(kind==='tank'&&o.hex){
+   // 六角柱の水槽：壁から部屋に出ている半分の3面がガラス。角に細い柱、上と下に縁（台とふたは fish/features.js）
+   const tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone],B=o.base||0,R=w/2,a=R*.8660254,f=Math.min(.49,h*.28),gm=this.mats.tankglass?'tankglass':'glass'
+   for(const th of [Math.PI/6,Math.PI/2,Math.PI*5/6]){
+    const fx=Math.cos(th)*(a-.05),fz=Math.sin(th)*(a-.05),rot=-(th+Math.PI/2)
+    box(fx,B+(h+f)/2,fz,R-.06,h-f,.03,tint,gm,'cube',rot)
+    for(const y of [B+f+.05,B+h-.03])box(fx,y,fz,R,.07,.08,0x0d0f12,'steel','cube',rot)
+   }
+   for(const th of [0,Math.PI/3,Math.PI*2/3,Math.PI])box(Math.cos(th)*(R-.04),B+(h+f)/2,Math.sin(th)*(R-.04),.07,h-f,.07,0x0d0f12,'steel')
   }else if(kind==='tank'){
    let tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone]
    let f=Math.min(.49,h*.28),rim=0xb6dce1
