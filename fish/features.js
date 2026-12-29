@@ -367,7 +367,7 @@ function stadiumScreen(f, add) {
 }
 // プールを囲む階段席：後ろほど高い段を、通路のあいだごとに回して作る
 function ringSeats(f, add, sh) {
-  const [cx, cz, r0, r1] = f.seatRing, rows = f.rows || 6, dep = (r1 - r0) / rows, rise = .45, TAU2 = Math.PI * 2
+  const [cx, cz, r0, r1] = f.seatRing, rows = f.rows || 6, dep = (r1 - r0) / rows, rise = f.sunk ? f.sunk / rows : .45, TAU2 = Math.PI * 2
   // 通路を除いた角度の範囲
   const gaps = (f.gaps || []).map(([a, b]) => [a, b]).sort((p, q) => p[0] - q[0]), spans = []
   let a = -Math.PI
@@ -509,8 +509,9 @@ function theater(f, grp, U) {
     const ln = new T.BoxGeometry(R - .1, f.h - top + .2, .04); ln.rotateY(rot); ln.translate(cx + px * (a + .03), (top + f.h) / 2, cz + pz * (a + .03)); lining.push(ln)
     // 画面と、その黒い縁
     const scr = add(new T.PlaneGeometry(R - .9, sh2), sh(ART_V, ART_F, { uText: { value: texFor(i === 1) } }))
-    scr.rotation.y = Math.PI / 2 - th; scr.position.set(cx + px * (a + .37), sy + sh2 / 2, cz + pz * (a + .37))
-    const fr = new T.BoxGeometry(R - .6, sh2 + .3, .08); fr.rotateY(rot); fr.translate(cx + px * (a + .33), sy + sh2 / 2, cz + pz * (a + .33)); add(fr, frameM)
+    scr.rotation.y = Math.PI / 2 - th; scr.position.set(cx + px * (a + .4), sy + sh2 / 2, cz + pz * (a + .4))
+    // 縁の前の面は画面より 4 cm 奥（同じ面に重なると、ちらつく）
+    const fr = new T.BoxGeometry(R - .6, sh2 + .3, .08); fr.rotateY(rot); fr.translate(cx + px * (a + .32), sy + sh2 / 2, cz + pz * (a + .32)); add(fr, frameM)
   }
   // 角の柱（面と面のつなぎ目）
   for (const th of [0, Math.PI / 3, Math.PI * 2 / 3, Math.PI]) { const g = new T.BoxGeometry(.45, f.h - top + .3, .45); g.translate(cx + Math.cos(th) * (R + .15), (top - .3 + f.h) / 2, cz + Math.sin(th) * (R + .15)); up.push(g) }

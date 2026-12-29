@@ -292,8 +292,9 @@ function surfaceMaterial(U, o = {}) {
           e = mix(vec3(.80, .87, .92), vec3(.30, .52, .78), smoothstep(.0, .65, r.y));
           vec2 cl = r.xz / max(r.y, .08) * 1.3 + uTime * .01;
           e = mix(e, vec3(.93, .95, .97), smoothstep(.55, .8, vnoise(vec3(cl, 1.0))) * .55 * smoothstep(.02, .3, r.y));
-          vec3 sd = normalize(-uLDir);
-          e += vec3(1.0, .95, .85) * (pow(max(dot(r, sd), 0.0), 1400.0) * 9.0 + pow(max(dot(r, sd), 0.0), 60.0) * .3);
+          // 太陽は斜め上（真上だと、見下ろした水面に大きな白い点が浮かんで見える）。きらめきは細かく、控えめに
+          vec3 sd = normalize(vec3(.5, .62, .42));
+          e += vec3(1.0, .95, .85) * (pow(max(dot(r, sd), 0.0), 3000.0) * 3.0 + pow(max(dot(r, sd), 0.0), 80.0) * .12);
           // まわりの観客席や建物：浅い角度では空ではなく、まわりの暗い色を映す
           e = mix(vec3(.13, .17, .23) + vec3(.05, .07, .1) * vnoise(vec3(r.xz * 9.0, 2.0)), e, smoothstep(uRim - .03, uRim + .07, r.y));
         } else {
@@ -412,7 +413,8 @@ export function clearGlass() {
         vec3 r = reflect(-d, faceforward(n, -d, n));
         // 天井の照明と部屋の明るさが、ガラスにうっすら映る
         vec3 room = mix(vec3(.05, .07, .09), vec3(.55, .62, .66), smoothstep(-.2, .7, r.y));
-        float lamp = pow(max(sin(r.x * 9. + w.y * .3) * sin(r.z * 7. + w.x * .2), 0.), 40.) * smoothstep(.2, .7, r.y) * 1.4;
+        // 照明が映るのは立った面だけ（上を向いた面に映すと、上から見たとき水面に白い点が浮かんで見える）
+        float lamp = pow(max(sin(r.x * 9. + w.y * .3) * sin(r.z * 7. + w.x * .2), 0.), 40.) * smoothstep(.2, .7, r.y) * 1.4 * (1. - smoothstep(.3, .7, abs(n.y)));
         // 板の切り口は緑がかって見える
         float edge = max(pow(abs(uvT.x - .5) * 2., 60.), pow(abs(uvT.y - .5) * 2., 60.));
         vec3 col = room * F + vec3(1.) * lamp + vec3(.35, .6, .55) * edge * .5;
@@ -492,8 +494,8 @@ export function loadEnv(name) {
     const g = await new Promise((res, rej) => loader.parse(buf, '', res, rej))
     let mesh; g.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o })
     const geo = mesh.geometry, m = mesh.material; geo.computeBoundingBox()
-    // 遠くから見るとき用の軽い形（大きさの 1/22 の格子でまとめる）
-    const bs = geo.boundingBox.getSize(new T.Vector3()), lo = coarse(geo, Math.max(bs.x, bs.y, bs.z) / 22)
+    // 遠くから見るとき用の軽い形（大きさの 1/34 の格子でまとめる）
+    const bs = geo.boundingBox.getSize(new T.Vector3()), lo = coarse(geo, Math.max(bs.x, bs.y, bs.z) / 34)
     if (lo) { lo.computeBoundingBox(); lo.computeBoundingSphere(); geo.userData.lo = lo }
     const nmap = m.emissiveMap; if (nmap) nmap.colorSpace = T.NoColorSpace
     return { geo, map: m.map, nmap, bb: geo.boundingBox }
@@ -711,8 +713,11 @@ export function makeTank(o, theme, opt = {}) {
       pl.renderOrder = .5; grp.add(pl)
     }
     // 水面の上の照明（天井の梁を隠し、上から明るく照らす）
-    const lamp = new T.Mesh(new T.PlaneGeometry(size.x, size.z), new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.3, 1.45), toneMapped: false, fog: false }))
-    lamp.rotation.x = Math.PI / 2; lamp.position.set(mid.x, o.h + .12, mid.z); grp.add(lamp)
+    // 上が空の水槽（屋上に飼育員の場所がある）には付けない：上から見ると、水面に光る板が浮いて見える
+    if (!opt.sky) {
+      const lamp = new T.Mesh(new T.PlaneGeometry(size.x, size.z), new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.3, 1.45), toneMapped: false, fog: false }))
+      lamp.rotation.x = Math.PI / 2; lamp.position.set(mid.x, o.h + .12, mid.z); grp.add(lamp)
+    }
   }
   if (!ocean && opt.back && o.h >= 1.2 && !o.land) {
     // 奥の壁：水槽の水の色の背景（上ほど明るい）。建物の壁が透けて見えると、空の箱のように見えるので

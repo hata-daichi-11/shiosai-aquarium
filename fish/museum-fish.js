@@ -360,7 +360,7 @@ class School {
     this.im = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.im.setUsage(T.DynamicDrawUsage)
     this.swA = new T.InstancedBufferAttribute(this.sw, 3); this.swA.setUsage(T.DynamicDrawUsage)
     // 画面から外れた群れは描かない：水槽の範囲を包む球で判定する（魚1匹ずつは見ない）
-    const sph = new T.Sphere(); this.box.getBoundingSphere(sph); sph.radius += this.sp.L
+    const b = this.box, sph = new T.Sphere(new T.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2), Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2 + this.sp.L)
     const mk = g => { if (!g) return null; const geo = new T.BufferGeometry(); for (const k in g.attributes) geo.setAttribute(k, g.attributes[k]); if (g.index) geo.setIndex(g.index); geo.setAttribute('aSw', this.swA); return geo }
     this.geos = []
     for (const { g, mat, lo } of parts) {
@@ -643,7 +643,8 @@ function run(list, t, dt, now) {
     if (t > 0 && x.lod && x.tier !== t) x.lod(t)
     x.tier = t
     x.acc = (x.acc || 0) + dt
-    if (t === 0 || (frame + (x.n & 7)) % EVERY[t]) continue
+    // 海獣（数が少なく、大きく速く動く）は、見えていれば毎コマ動かす（間引くとジャンプがかくかくする）
+    if (t === 0 || (frame + (x.n & 7)) % (t >= 2 && x instanceof Pod ? 1 : EVERY[t])) continue
     x.step(Math.min(x.acc, .25), now, t < 3); x.acc = 0
   }
 }
@@ -666,15 +667,16 @@ function step(s) {
     if (g && !hidden) {
       // 岩や水草はあとから読み込まれて増えるので、ときどき（32 コマごと）は見直す
       const far = t === 0 || (lite && !cam.isPerspectiveCamera && t < 2), key = t * 2 + (far ? 1 : 0) + (frame >> 5) * 8
-      // 段階が変わったときだけ：遠ければ岩・サンゴ・水草を描かない。大きく見えないうちは軽い形・半分の株で描く
+      // 段階が変わったときだけ：遠ければ岩・サンゴ・水草を描かない。遠い水槽では軽い形・半分の株で描く
       if (f.decoKey !== key) {
         f.decoKey = key
         g.traverse(c => {
           if (!c.userData.deco) return
           c.visible = !far
           if (!c.isMesh) return
-          const hi = c.userData.hiGeo ||= c.geometry, lo = hi.userData.lo; c.geometry = lo && t < 3 ? lo : hi
-          if (c.isInstancedMesh && !c.userData.keepCount) { c.userData.n0 ??= c.count; c.count = t < 3 ? Math.ceil(c.userData.n0 / 2) : c.userData.n0 }
+          // 軽い形は遠い水槽（tier 1）だけ：中くらいの距離で使うと、岩が丸い饅頭のように見える
+          const hi = c.userData.hiGeo ||= c.geometry, lo = hi.userData.lo; c.geometry = lo && t < (lite ? 3 : 2) ? lo : hi
+          if (c.isInstancedMesh && !c.userData.keepCount) { c.userData.n0 ??= c.count; c.count = t < 2 ? Math.ceil(c.userData.n0 / 2) : c.userData.n0 }
         })
       }
     }

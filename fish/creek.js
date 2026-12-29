@@ -141,33 +141,43 @@ export function fallAt(grp, { lip, top, bottom, tx, tz, ww, lite, reach = .38, m
         gl_FragColor = vec4(c, (.45 + s * .5) * edge); }`
   }))
   sheet.renderOrder = 2; grp.add(sheet)
-  // 滝つぼの白い泡
-  const base = [lip[0] + tx * .5, lip[1] + tz * .5], fr = ww * 1.5
-  const foam = new T.Mesh(new T.CircleGeometry(fr, 32).rotateX(-Math.PI / 2), new T.ShaderMaterial({
-    uniforms: { uTime: TIME }, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  // 滝つぼ：水の幕が水面に当たる線（幕のいちばん下）を中心に。泡は落ちた所でいちばん濃く、下流へ流れながら薄くなる
+  const land = .12 + reach, base = [lip[0] + tx * land, lip[1] + tz * land], fr = ww * 1.6
+  const foam = new T.Mesh(new T.PlaneGeometry(fr * 4.4, fr * 4.4).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    uniforms: { uTime: TIME, uD: { value: new T.Vector2(tx, tz) } }, transparent: true, depthWrite: false,
+    vertexShader: 'uniform vec2 uD; varying vec2 vP; void main(){ vec2 q = position.xz; vP = vec2(dot(q, vec2(-uD.y, uD.x)), dot(q, uD)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uTime; varying vec2 vP; ${NOISE}
-      void main(){ float r = length(vP) / ${fr.toFixed(2)}, a = atan(vP.y, vP.x);
-        float n = vn(vec2(a * 3.0, r * 5.0 - uTime * 1.8)) * .6 + vn(vec2(a * 7.0 + 2.0, r * 11.0 - uTime * 2.7)) * .4;
-        float f = smoothstep(.35, .75, n) * smoothstep(1.0, .2, r);
-        gl_FragColor = vec4(vec3(.95, .98, 1.0), f * .9); }`
+      void main(){
+        // x：幕に沿った向き、y：下流の向き（落ちた線が y=0、上流側はすぐ消える）
+        float W = ${fr.toFixed(3)}, y = vP.y, x = vP.x / W;
+        float down = y > 0.0 ? y / (W * 1.5) : -y / (W * .3);
+        float shape = smoothstep(1.0, .15, abs(x) * (1.0 + down * .25)) * exp(-down * 1.6);
+        // 泡の模様は下流へ流れる。落ちた所には、外へ広がる細かい輪（落ちる水が水面を押す）
+        float n = vn(vec2(vP.x * 7.0, (y - uTime * .55) * 6.0)) * .55 + vn(vec2(vP.x * 15.0 + 3.0, (y - uTime * .8) * 13.0)) * .45;
+        float ring = .5 + .5 * sin(length(vec2(vP.x * .7, max(y, 0.0) * 1.2)) * 26.0 - uTime * 7.0);
+        float near = exp(-max(y, 0.0) / (W * .35)) * smoothstep(1.0, .3, abs(x));
+        float f = smoothstep(.32, .72, n + near * .35) * shape + near * ring * .18 * shape;
+        gl_FragColor = vec4(vec3(.94, .97, .98), clamp(f, 0.0, 1.0) * .88); }`
   }))
-  foam.position.set(base[0], WY + .012, base[1]); foam.renderOrder = 3; grp.add(foam)
-  // しぶき：滝つぼから上がって、下流へ流れて消える粒
-  const n = Math.round((lite ? 90 : 220) * mk), seed = new Float32Array(n), pos = new Float32Array(n * 3)
+  foam.position.set(base[0], WY + .006, base[1]); foam.renderOrder = 3; grp.add(foam)
+  // しぶき：落ちた線から低く小さくはね上がり、少し下流へ流れて消える（出るときも消えるときも、ふっと）
+  const n = Math.round((lite ? 70 : 170) * mk), seed = new Float32Array(n), pos = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) seed[i] = Math.random()
   const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('aS', new T.BufferAttribute(seed, 1))
-  pg.boundingSphere = new T.Sphere(new T.Vector3(base[0], WY + .7, base[1]), 4)
+  pg.boundingSphere = new T.Sphere(new T.Vector3(base[0], WY + .3, base[1]), 2.5)
+  const hop = Math.min(.45, .12 + (top - WY) * .18)
   const mist = new T.Points(pg, new T.ShaderMaterial({
     uniforms: { uTime: TIME, uPx: { value: 900 }, uB: { value: new T.Vector3(base[0], WY, base[1]) }, uD: { value: new T.Vector2(tx, tz) }, uN: { value: new T.Vector2(nx, nz) } },
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    transparent: true, depthWrite: false,
     vertexShader: `uniform float uTime, uPx; uniform vec3 uB; uniform vec2 uD, uN; attribute float aS; varying float vA;
-      void main(){ float ph = fract(aS * 7.31 + uTime * (.35 + fract(aS * 3.7) * .3)), sd = (fract(aS * 13.7) - .5) * ${(ww * 2).toFixed(2)};
-        vec2 h = uB.xz + uN * sd * (1.0 + ph) + uD * ph * 1.6;
-        vec3 p = vec3(h.x, uB.y + .05 + ph * (.5 + fract(aS * 5.3) * .5) - ph * ph * .35, h.y);
-        vA = (1.0 - ph) * .35; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(uPx * (.08 + ph * .12) / -mv.z, 1.0, 40.0); }`,
-    fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c); if (d > .25) discard; gl_FragColor = vec4(vec3(.9, .96, 1.0), vA * (1.0 - d * 4.0)); }`
+      void main(){ float sp = .7 + fract(aS * 3.7) * .6, ph = fract(aS * 7.31 + uTime * sp);
+        float sd = (fract(aS * 13.7) - .5) * ${(ww * 2.1).toFixed(3)}, fw = (fract(aS * 5.9) - .35) * .5;
+        vec2 h = uB.xz + uN * sd + uD * (fw * ph + ph * .35);
+        float up = ${hop.toFixed(3)} * (.4 + fract(aS * 5.3) * .6);
+        vec3 p = vec3(h.x, uB.y + .02 + 4.0 * up * ph * (1.0 - ph), h.y);
+        vA = sin(ph * 3.14159) * .5; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(uPx * (.035 + ph * .05) / -mv.z, 1.0, 24.0); }`,
+    fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c); if (d > .25) discard; gl_FragColor = vec4(vec3(.92, .96, 1.0), vA * (1.0 - d * 4.0)); }`
   }))
   mist.onBeforeRender = r => { const v = new T.Vector2(); r.getDrawingBufferSize(v); mist.material.uniforms.uPx.value = v.y }
   grp.add(mist)

@@ -201,7 +201,7 @@ export function paludarium(o, kind, wbox, U) {
       gs.forEach((g, i) => { const { s, y } = fn(g, pc); e.set(0, g.rot ?? rnd() * 6.28, 0); q.setFromEuler(e); m.compose(new T.Vector3(g.x, y, g.z), q, s); im.setMatrixAt(i, m) })
       im.castShadow = !low; im.receiveShadow = true; im.frustumCulled = false
       // 遠くからは軽い形（植物の数はそのまま）
-      if (!pc.geo.userData.lo && !pc.geo.userData.loTried) { pc.geo.userData.loTried = true; pc.geo.computeBoundingBox(); const b = pc.geo.boundingBox.getSize(new T.Vector3()); pc.geo.userData.lo = coarse(pc.geo, Math.max(b.x, b.y, b.z) / 22) }
+      if (!pc.geo.userData.lo && !pc.geo.userData.loTried) { pc.geo.userData.loTried = true; pc.geo.computeBoundingBox(); const b = pc.geo.boundingBox.getSize(new T.Vector3()); pc.geo.userData.lo = coarse(pc.geo, Math.max(b.x, b.y, b.z) / 34) }
       im.userData.deco = true; im.userData.keepCount = true; grp.add(im)
     }
   }).catch(e => console.warn('水辺の部品を読めませんでした', name, e))
