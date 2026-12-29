@@ -334,6 +334,24 @@ function campus(){
   L.partition(m,'h',-111,-56,3,'door')
   L.partition(m,'v',166,-8,4,'door')
   L.partition(m,'v',110,-128,4,'door')
+  // サメパラダイス（ジンベエザメ館の北東、シロナガスクジラ館の東）：ネコザメのなかまから大きなシュモクザメまで、サメだけの部屋
+  // 北は回遊するサメの大水槽。まん中をガラスのトンネルがくぐり、奥の通路から両わきを回って戻る。てっぺんは空の下で、奥のデッキから飼育員が世話をする
+  // 南の壁ぞいは、海底でじっとしているサメの低い水槽。入口はジンベエザメ館（南）、シロナガスクジラ館（西）、屋外（東）
+  {const x=112,z=-140,w=36,d=29,cells=[]
+   L.rect(m,x,z,w,d,'slate');for(let a=x;a<x+w;a++)for(let b=z;b<z+d;b++)cells.push(L.key(a,b))
+   // ジンベエザメ館との境は壁（扉は1か所）。壁で部屋を分けてから天井の高さを決める
+   L.partition(m,'h',x,-111,w,'wall');L.partition(m,'h',114,-111,3,'door')
+   L.partition(m,'v',148,-120,4,'door')
+   raise(cells,9)
+   m.moods={...m.moods,[L.key(130,-118)]:'dark'}
+   corridor(110,-128,2,4,6,[['v',112,-128,4]])
+   add('tank',115,-136,{w:30,d:12,h:8.6,tone:2,fish:'sharks',tube:130})
+   add('tank',120,-116,{w:26,d:5,h:2.4,tone:2,fish:'sharkfloor'})
+   for(const bx of [116,140])add('bench',bx,-120)
+   m.decks=[...(m.decks||[]),
+    {x:112,z:-140,w:36,d:4,h:9.3,staff:1},{x:112,z:-136,w:3,d:12,h:9.3,staff:1},
+    {x:145,z:-136,w:3,d:12,h:9.3,stair:{side:'s',len:12},staff:1,shaft:1}]
+   m.backstage=[...(m.backstage||[]),{x,z,w,d:16,y:9.3,h:4.4,open:1,plant:[112,-124,148,-111,9.08]}]}
   // ジンベエザメの大水槽ホール：両わきに2階のバルコニー（ガラスの前から上の方を見る）。
   // 水槽のてっぺんは客席の天井を突き抜け、その上は飼育員の部屋（バックヤード）。水面がむき出しで、まわりに通路と餌やりの足場。
   // 飼育員の部屋へは、西のバルコニーの奥の「STAFF ONLY」の扉から、壁で囲まれた階段で上がる
@@ -470,7 +488,7 @@ export function design(kind){
  for(const o of m.items)if(o.tube!=null)for(const z of [o.z,o.z-1,o.z-2])if(m.tiles[L.key(Math.round(o.tube),z-1)])L.partition(m,'h',Math.round(o.tube)-3,z,6,'door')
  // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン
  let i=0
- for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)&&!o.land){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
+ for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)&&!o.land&&o.fish!=='sharkfloor'){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
  return m
 }
 // 既存のワールドに手を加えず、新しい間取りの候補を返す。

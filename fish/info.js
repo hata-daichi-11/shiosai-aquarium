@@ -11,6 +11,14 @@ export const FISH = {
   blueshark: ['ヨシキリザメ', 'Prionace glauca', '全長 約3 m', '細長い体と長い胸びれ。外洋を何千kmも回遊する。'],
   hammer:    ['シロシュモクザメ', 'Sphyrna zygaena', '全長 約3 m', '頭の左右が張り出したハンマー形。両端にある目で広く見渡す。'],
   nekozame:  ['ネコザメ', 'Heterodontus japonicus', '全長 約1 m', '頭の形が猫に似る。硬い歯でサザエを殻ごと砕いて食べる。'],
+  shirozame: ['シロザメ', 'Mustelus griseus', '全長 約1 m', '体に斑点のないドチザメのなかま。平たい歯で、エビやカニをすりつぶして食べる。'],
+  hoshizame: ['ホシザメ', 'Mustelus manazo', '全長 約1 m', '背中に白い星のような点が並ぶ。おとなしく、日本の沿岸の砂地にすむ。'],
+  sumitsuki: ['スミツキザメ', 'Carcharhinus tjutjot', '全長 約1 m', '背びれの先が墨をつけたように黒い。インド洋から西太平洋の浅い海を群れで泳ぐ。'],
+  akashumoku: ['アカシュモクザメ', 'Sphyrna lewini', '全長 約3.5 m', '頭のふちが波打つハンマー形。昼は大きな群れをつくり、夜は散らばって餌をとる。'],
+  kasuzame:  ['カスザメ', 'Squatina japonica', '全長 約1.5 m', '平たい体のサメ。砂にもぐって待ち伏せし、近づいた魚を一瞬で吸いこむ。'],
+  nanuka:    ['ナヌカザメ', 'Cephaloscyllium umbratile', '全長 約1.2 m', '危ないと水を飲んで体をふくらませる。陸に上げても7日は生きる、が名の由来とされる。'],
+  nagasaki:  ['ナガサキトラザメ', 'Halaelurus buergeri', '全長 約0.5 m', '黒い点もようの小さなサメ。海底の岩かげでじっとしていることが多い。'],
+  uchiwa:    ['ウチワザメ', 'Platyrhina tangi', '全長 約0.6 m', '名前はサメだが、うちわのような丸い体のエイのなかま。背中に黄色い点がある。'],
   tobiei:    ['トビエイ', 'Myliobatis tobijei', '体の幅 約1 m', '大きな胸びれを鳥の翼のようにはばたかせて泳ぐ。'],
   akaei:     ['アカエイ', 'Hemitrygon akajei', '体の幅 約1 m', '尾に毒のとげがある。ふだんは砂にもぐって隠れている。'],
   kinchaku:  ['キンチャクダイ', 'Chaetodontoplus septentrionalis', '体長 約20 cm', '黄色い体に青い線。岩礁で暮らすヤッコの仲間。'],
@@ -44,7 +52,7 @@ export const FISH = {
 // 英名
 export const EN = {
   sardine: 'Japanese sardine', fusilier: 'Double-lined fusilier', katsuo: 'Skipjack tuna', buri: 'Japanese amberjack', yellowfin: 'Yellowfin tuna',
-  maguro: 'Pacific bluefin tuna', blueshark: 'Blue shark', hammer: 'Smooth hammerhead', nekozame: 'Japanese bullhead shark', tobiei: 'Japanese eagle ray',
+  maguro: 'Pacific bluefin tuna', blueshark: 'Blue shark', hammer: 'Smooth hammerhead', nekozame: 'Japanese bullhead shark', shirozame: 'Spotless smooth-hound', hoshizame: 'Starspotted smooth-hound', sumitsuki: 'Indonesian whaler shark', akashumoku: 'Scalloped hammerhead', kasuzame: 'Japanese angelshark', nanuka: 'Blotchy swell shark', nagasaki: 'Blackspotted catshark', uchiwa: 'Yellow-spotted fanray', tobiei: 'Japanese eagle ray',
   akaei: 'Red stingray', kinchaku: 'Blue-lined angelfish', lionfish: 'Lionfish', parrot: 'Steephead parrotfish', hatatate: 'Pennant coralfish',
   fugu: "Valentin's sharpnose puffer", akahata: 'Blacktip grouper', matsukasa: 'Pinecone fish', koi: 'Common carp', funa: 'Crucian carp',
   mugitsuku: 'Pungtungia', oikawa: 'Pale chub', kawamutsu: 'Dark chub', tabira: 'Tabira bitterling', unagi: 'Japanese eel', wakin: 'Common goldfish',
@@ -57,6 +65,7 @@ export const EN = {
 const THEME_EN = {
   'ジンベエザメの大水槽': 'WHALE SHARK TANK', '黒潮の回遊魚': 'MIGRATORY FISHES OF THE KUROSHIO', '岩礁の魚': 'FISHES OF THE ROCKY SHORE',
   '川と湖の魚': 'FISHES OF RIVERS AND LAKES', '金魚とメダカ': 'GOLDFISH AND RICE FISH', '大型淡水魚': 'GIANT FRESHWATER FISHES',
+  'サメの大水槽（回遊するサメ）': 'SHARK PARADISE  CRUISING SHARKS', '海底のサメ（ネコザメのなかま）': 'SHARK PARADISE  SHARKS OF THE SEA FLOOR',
   'トンネル水槽（回遊魚とエイ）': 'TUNNEL TANK  PELAGIC FISHES AND RAYS', 'トンネル水槽（岩礁の魚）': 'TUNNEL TANK  REEF FISHES',
   '渓流（日本の山あいの川）': 'MOUNTAIN STREAMS OF JAPAN', '熱帯雨林の川': 'RAINFOREST RIVER', 'マンボウの大水槽': 'OCEAN SUNFISH TANK',
   'ウミガメ': 'SEA TURTLES', 'ソチミルコの水路（ウーパールーパー）': 'XOCHIMILCO CANAL  AXOLOTLS', 'シロナガスクジラ': 'BLUE WHALE', 'シロイルカ（ベルーガ）': 'BELUGA WHALES'

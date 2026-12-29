@@ -82,6 +82,7 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 川床と岸の地面の質感（river_small_rocks、forest_ground_04） | Poly Haven（CC0） |
 | 川の水辺の水槽の植物と岩（calathea_orbifolia_01・anthurium_botany_01・potted_plant_02・pachira_aquatica_01：Rob Tuytel、Rico Cilliers／rock_moss_set_02：Kless Gyzen） | Poly Haven（CC0） |
 | 岩の壁と熱帯雨林の地面の質感（mossy_rock、brown_mud_leaves_01：Rob Tuytel） | Poly Haven（CC0） |
+| サメパラダイスのサメとエイ 8 種（シロザメ、ホシザメ、スミツキザメ、アカシュモクザメ、カスザメ、ナヌカザメ、ナガサキトラザメ、ウチワザメ） | ffishAsia-and-floraZia（Sketchfab、CC0） |
 | ウーパールーパーの体のもと：ブチサンショウウオ（Hynobius naevius）のスキャン。えら・背びれ・尾びれ・目と4つの色はコードで足した（`fish/axolotl.js`） | ffishAsia-and-floraZia（Sketchfab、CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
