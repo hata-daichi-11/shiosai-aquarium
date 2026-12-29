@@ -709,3 +709,6 @@ globalThis.shiosaiFish = {
     return p.length ? p.join('、') : '（この大きさに合う魚がいません）'
   }
 }
+
+// 解説パネルの写真を作る道具などから使う
+export { assets as fishParts, SP as FISH_SPECIES }

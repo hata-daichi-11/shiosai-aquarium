@@ -20,12 +20,31 @@ export function panelSpots(m, info) {
       const t = info.tank(o); if (!t || !t.keys.length) continue
       const side = OPP[L.wallSide(m, o)] || 's', [nx, nz] = OUT[side]
       const along = side === 'n' || side === 's', len = along ? o.w : o.d
-      const big = len >= 9 || o.h >= 4, wid = big ? 1.25 : .9
-      const a = Math.min(len / 2, big ? 1.6 : .8)
+      const big = len >= 9 || o.h >= 4
+      const solo = t.keys.length === 1 && mammalPanel(t.keys[0])
+      if (solo) {
+        // 海獣1種の水槽：写真の大きな解説台
+        const a = Math.min(len / 2, 1.6), x = along ? o.x + a : (side === 'e' ? o.x + o.w : o.x) + nx * .62, z = along ? (side === 's' ? o.z + o.d : o.z) + nz * .62 : o.z + a
+        if (ok(x, z, .12)) out.push({ x, z, nx, nz, w: 1.3, h: .8125, y: .98, tilt: .55, stand: .8, data: solo, key: 'tank:' + o.id })
+        continue
+      }
+      if (big) {
+        // 大水槽：窓の端に、黒い柱（写真のカードが縦に並ぶ）
+        const data = tankPanel(t.name, t.keys, 'column', 5); if (!data) continue
+        const a = Math.min(len / 2, .7), x = along ? o.x + a : (side === 'e' ? o.x + o.w : o.x) + nx * .5, z = along ? (side === 's' ? o.z + o.d : o.z) + nz * .5 : o.z + a
+        const h = .45 + data.cards.length * .42
+        if (ok(x, z, .2)) out.push({ x, z, nx, nz, w: .72, h, y: .3 + h / 2, tilt: 0, stand: .3, col: 1, data, key: 'tank:' + o.id })
+        continue
+      }
+      // ふつうの水槽：窓の下の解説の帯（見出しと、写真のカードが横に並ぶ）
+      const n = Math.max(1, Math.min(5, Math.floor((len - .2) / .5)))
+      const data = tankPanel(t.name, t.keys, 'strip', n); if (!data) continue
+      const w = .5 * data.cards.length + .14, h = .78, tilt = .88
+      const a = Math.min(len / 2, w / 2 + .15)
       const x = along ? o.x + a : (side === 'e' ? o.x + o.w : o.x) + nx * .62
       const z = along ? (side === 's' ? o.z + o.d : o.z) + nz * .62 : o.z + a
       if (!ok(x, z, .12)) continue
-      out.push({ x, z, nx, nz, w: wid, h: wid * .625, y: .92, tilt: .62, stand: .78, data: (t.keys.length===1 && mammalPanel(t.keys[0])) || tankPanel(t.name, t.keys), key: 'tank:' + o.id })
+      out.push({ x, z, nx, nz, w, h, y: .6 + h / 2 * Math.cos(tilt), tilt, stand: .62, data, key: 'tank:' + o.id })
     }
     if (o.kind === 'pool') {
       const key = info.pool(o); const data = mammalPanel(key); if (!data) continue
@@ -73,7 +92,7 @@ export function makePanels(m, info) {
     // 台（斜めの板と支柱）。壁の案内板は薄い枠だけ
     const frame = new T.Object3D(); frame.position.copy(holder.position); frame.rotation.y = ry
     if (p.stand) {
-      const b = new T.BoxGeometry(p.w + .08, p.h + .08, .05); b.rotateX(-p.tilt); b.translate(0, 0, -.03); b.applyMatrix4(holderMatrix(p, ry)); kit.add(steel, b)
+      const dep = p.col ? .16 : .05, b = new T.BoxGeometry(p.w + .08, p.h + .08, dep); b.translate(0, 0, -dep / 2 - .005); b.rotateX(-p.tilt); b.applyMatrix4(holderMatrix(p, ry)); kit.add(steel, b)
       const post = new T.BoxGeometry(Math.min(.5, p.w * .4), p.stand, .12); post.translate(0, p.stand / 2, p.back ? -.12 : -.06)
       post.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(p.x, 0, p.z)); kit.add(steel, post)
     } else {
@@ -99,9 +118,14 @@ export function makePanels(m, info) {
         f.holder.visible = d < SHOW && dy < 12
         if (d < NEAR && dy < 8 && !f.tex && budget > 0) {
           budget--
-          const c = document.createElement('canvas'); c.width = lite ? 640 : 1024; c.height = Math.round(c.width * f.p.h / f.p.w)
-          drawPanel(c, f.p.data)
+          // 文字の細かさ：横長の帯は幅を、縦長の柱は高さを基準に
+          const c = document.createElement('canvas'), px = (lite ? 640 : 1100) * (f.p.data.style === 'strip' ? Math.min(1.6, f.p.w / 1.2) : 1)
+          if (f.p.h > f.p.w) { c.height = Math.round(px * 1.6); c.width = Math.round(c.height * f.p.w / f.p.h) } else { c.width = Math.round(px); c.height = Math.round(c.width * f.p.h / f.p.w) }
+          const wait = drawPanel(c, f.p.data)
           f.tex = new T.CanvasTexture(c); f.tex.colorSpace = T.SRGBColorSpace; f.tex.anisotropy = 4
+          // 写真が読めたら描き直す
+          const tex = f.tex
+          for (const im of new Set(wait)) im.addEventListener('load', () => { if (f.tex === tex) { drawPanel(c, f.p.data); tex.needsUpdate = true } }, { once: true })
           f.mat = new T.MeshBasicMaterial({ map: f.tex, toneMapped: false }); f.face.material = f.mat
         } else if (f.tex && (d > FAR || dy > 12)) {
           f.face.material = blank; f.mat.dispose(); f.tex.dispose(); f.tex = f.mat = null
