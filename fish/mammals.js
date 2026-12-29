@@ -634,7 +634,9 @@ export class Pod {
   // 水槽の縁に沿った大きな輪（プールの動物はプールの壁沿いをめぐる）
   ring(a) {
     const b = this.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, L = this.d.L
-    const hx = (b.max.x - b.min.x) / 2, hz = (b.max.z - b.min.z) / 2, rx = Math.max(hx - Math.min(L * .9, hx * .45), .3), rz = Math.max(hz - Math.min(L * .9, hz * .45), .3)
+    const hx = (b.max.x - b.min.x) / 2, hz = (b.max.z - b.min.z) / 2
+    // 体の長さが水槽の幅に近い大きな動物は、短い辺の向きにはあまり振れない（長い辺の端でゆっくり回る）
+    const rx = Math.max(hx - Math.max(Math.min(L * .9, hx * .45), L > hz ? L * .5 + hz * .5 : 0), .3), rz = Math.max(hz - Math.max(Math.min(L * .9, hz * .45), L > hz ? L * .5 + 2 : 0), .3)
     return [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]
   }
   nextGoal(i) {
@@ -807,6 +809,7 @@ export class Pod {
           px=circle.cx+dx/k; pz=circle.cz+dz/k
         }
         P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = py; P[i3 + 2] = clamp(pz, r.z0, r.z1)
+        this.keepIn(i, false)
         if (this.vy[i] < 0 && py < this.surf - L * .3) { this.st[i] = SWIM; this.vy[i] = 0; this.br[i] = rnd(...(d.breath || [20, 40])); this.goal[i3 + 1] = this.depthY(i, .35)
           if (this.bk[i]) { this.bk[i] = 0; this.bcd[i] = rnd(...d.breach.every); this.s[i] = cr * .9; this.ps[i] = -.25 } }
         this.A[i] = this.bk[i] ? .25 : .6; this.anim(i, dt, s); continue
@@ -885,6 +888,7 @@ export class Pod {
       if (d.porpoise && st === SWIM && py > r.y1 - L * .3 && s > cr * .8 && Math.random() < dt * d.porpoise) { this.vy[i] = Math.sqrt(2 * 9.8 * rnd(.15, .35)); this.st[i] = LEAP }
       P[i3] = clamp(px, r.x0, r.x1); P[i3 + 1] = clamp(py, r.y0, Math.max(r.y1, this.surf - L * .04)); P[i3 + 2] = clamp(pz, r.z0, r.z1)
       if (rd) { const Rc = rd.R - L * .5, ax = P[i3] - rd.cx, az = P[i3 + 2] - rd.cz, dd = Math.hypot(ax, az); if (dd > Rc) { P[i3] = rd.cx + ax / dd * Rc; P[i3 + 2] = rd.cz + az / dd * Rc } }
+      this.keepIn(i, true)
       // 尾びれを数回打っては、しばらく惰性で進む（クジラ・イルカ）
       if (d.glide && st === SWIM) { const g = Math.sin(t * d.glide * TAU + i * 2.3); if (g > .55) { A *= .25; this.s[i] = Math.max(this.s[i] - dt * .04 * cr, cr * .75) } }
       this.A[i] = A; this.anim(i, dt, s)
@@ -900,6 +904,23 @@ export class Pod {
       }
     }
     this.contact?.read(this,dt)
+  }
+  // 頭と尾の先が水槽・プールの壁や底を突き抜けないよう、体の中心をずらす（大きなクジラは向きを変えるときに出やすい）
+  keepIn(i, floor) {
+    if (this.st[i] === REST || this.st[i] === HAUL) return
+    const P = this.p, i3 = i * 3, L = this.size[i], b = this.box, c = .25 + L * .02, cp = Math.cos(this.ps[i])
+    const hx = Math.cos(this.th[i]) * cp * L * .5, hz = -Math.sin(this.th[i]) * cp * L * .5
+    const rd = this.pool.round
+    if (rd) {
+      for (const s of [1, -1]) {
+        const ex = P[i3] + hx * s - rd.cx, ez = P[i3 + 2] + hz * s - rd.cz, dd = Math.hypot(ex, ez), over = dd - (rd.R - c)
+        if (over > 0) { P[i3] -= ex / dd * over; P[i3 + 2] -= ez / dd * over }
+      }
+    } else {
+      const fit = (k, h, lo, hi) => { const a = Math.min(P[k] - Math.abs(h), P[k] + Math.abs(h)), z = Math.max(P[k] - Math.abs(h), P[k] + Math.abs(h)); if (a < lo + c) P[k] += lo + c - a; else if (z > hi - c) P[k] -= z - (hi - c) }
+      fit(i3, hx, b.min.x, b.max.x); fit(i3 + 2, hz, b.min.z, b.max.z)
+    }
+    if (floor) { const low = P[i3 + 1] - Math.abs(Math.sin(this.ps[i])) * L * .5 - L * .06; if (low < b.min.y + c) P[i3 + 1] += b.min.y + c - low }
   }
   // 前方の壁までの距離（ジャンプしてよいか）
   room(px, pz, th, r, L=this.d.L) {

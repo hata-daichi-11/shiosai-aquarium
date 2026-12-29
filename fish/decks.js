@@ -160,10 +160,39 @@ export function makeDecks(m) {
       if (b.plant) { const pg = rooftopPlant(b, b.plant, b.plant[4], !!globalThis.shiosaiLite); group.add(pg); plants.push(pg) }
       // 空の下の屋上：まわりに低い立ち上がりと手すり、照明柱
       const para = new T.MeshStandardMaterial({ color: 0xc9c6bf, roughness: .9 })
+      if (b.visit) {
+        // お客さんのテラス：北は飼育員の通路とのすき間をふさぐ低い壁。ほかの3辺は、屋根の高さまでの壁（階段の口だけ開ける）
+        const top = (b.roof ?? b.y + 2.4) + .35, hh = top - (b.y - .45), yc = (b.y - .45 + top) / 2
+        for (const [side, ax, az, bx, bz] of [['s', b.x, b.z + b.d, b.x + b.w, b.z + b.d], ['w', b.x, b.z, b.x, b.z + b.d], ['e', b.x + b.w, b.z, b.x + b.w, b.z + b.d]]) {
+          const alongX = az === bz, a0 = alongX ? ax : az, a1 = alongX ? bx : bz
+          const cuts = (b.gap || []).filter(g => g[0] === side).map(g => [g[1], g[2]]).sort((p, q) => p[0] - q[0])
+          let u = a0
+          for (const [c0, c1] of [...cuts, [a1, a1]]) {
+            if (c0 > u + .05) { const l = c0 - u, mid = (u + c0) / 2; alongX ? box(l, hh, .3, para, mid, yc, az) : box(.3, hh, l, para, ax, yc, mid) }
+            u = Math.max(u, c1)
+          }
+        }
+        for (let a2 = b.x + 8; a2 < b.x + b.w - 2; a2 += 16) {
+          add(new T.CylinderGeometry(.06, .08, 4.5, 10), M.rail, a2, b.y + 2.25, b.z + b.d - .5, false)
+          box(.6, .12, .3, M.edge, a2, b.y + 4.5, b.z + b.d - .75, false)
+          box(.5, .03, .22, M.tube, a2, b.y + 4.43, b.z + b.d - .75, false)
+        }
+        continue
+      }
       for (const [ax, az, bx, bz] of [[b.x, b.z, b.x + b.w, b.z], [b.x, b.z + b.d, b.x + b.w, b.z + b.d], [b.x, b.z, b.x, b.z + b.d], [b.x + b.w, b.z, b.x + b.w, b.z + b.d]]) {
         const lx = Math.abs(bx - ax), lz = Math.abs(bz - az)
-        box(Math.max(lx, .3), 1.55, Math.max(lz, .3), para, (ax + bx) / 2, b.y - .45 + .775, (az + bz) / 2)
-        railing(ax + (lz ? (ax === b.x ? .2 : -.2) : 0), az + (lx ? (az === b.z ? .2 : -.2) : 0), b.y + .1, bx + (lz ? (ax === b.x ? .2 : -.2) : 0), bz + (lx ? (az === b.z ? .2 : -.2) : 0), b.y + .1, true)
+        // お客さんのテラスが接する所は、立ち上がりも手すりも置かない（テラスから水面が見えるように）
+        const cuts = lx ? (m.backstage || []).filter(v => v.visit && v !== b && (v.z === az || v.z + v.d === az)).map(v => [v.x - 1, v.x + v.w + 1]) : []
+        let u = Math.min(ax, bx); const e1 = Math.max(ax, bx)
+        for (const [c0, c1] of [...cuts.sort((p, q) => p[0] - q[0]), [e1, e1]]) {
+          if (c0 > u + .05) {
+            const l = c0 - u, mid = (u + c0) / 2, zz = az + (az === b.z ? .2 : -.2)
+            if (lx) { box(l, 1.55, .3, para, mid, b.y - .45 + .775, az); railing(u, zz, b.y + .1, c0, zz, b.y + .1, true) }
+            else { box(.3, 1.55, Math.max(lz, .3), para, ax, b.y - .45 + .775, (az + bz) / 2); railing(ax + (ax === b.x ? .2 : -.2), az, b.y + .1, bx + (ax === b.x ? .2 : -.2), bz, b.y + .1, true) }
+          }
+          u = Math.max(u, c1)
+          if (!lx) break
+        }
       }
       for (let a2 = b.x + 6; a2 < b.x + b.w - 2; a2 += 16) for (const zz of [b.z + .5, b.z + b.d - .5]) {
         add(new T.CylinderGeometry(.06, .08, 4.5, 10), M.rail, a2, b.y + 2.25, zz, false)
