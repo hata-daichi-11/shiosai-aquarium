@@ -10,7 +10,7 @@
 水槽を置くと、中に水と魚が入ります。
 
 - **魚**：実物を 3D スキャンした 29 種が泳ぎます。種類ごとに泳ぎ方（体のくねり方、曲がり方、群れ・単独・底で休むなど）が違います。
-- **水**：視線が水の中を通った距離だけ光が吸収されて、奥ほど青く霞みます。水の色は「ガラスの色」の4つ（アクア・ヒスイ・ブルー・クリア）で変わります。
+- **水**：視線が水の中を通った距離だけ光が吸収されて、奥ほど青く霞みます。水の色は「ガラスの色」の5つ（アクア・ヒスイ・ブルー・クリア・水路）で変わります。
 - **光**：水面の揺らぎで集まった光の網目が、砂・岩・魚に落ちます。その光は水中に光の筋として伸びます。水面は、上からは揺れる鏡に見えます。ガラス越しに見上げると、銀色の膜に見えます。
 - **水槽の中**：砂の起伏、実物スキャンの岩・サンゴ・流木・水草（揺れます）。
 - **展示する魚**：水槽を選ぶと「展示する魚」で中身を選べます（おまかせ、黒潮の回遊魚、岩礁の魚、川と湖の魚、金魚とメダカ、大型淡水魚、魚を入れない）。数は水槽の水量に合わせて増減します。体の大きな魚は、入る大きさの水槽にだけ入ります。
@@ -82,6 +82,7 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 川床と岸の地面の質感（river_small_rocks、forest_ground_04） | Poly Haven（CC0） |
 | 川の水辺の水槽の植物と岩（calathea_orbifolia_01・anthurium_botany_01・potted_plant_02・pachira_aquatica_01：Rob Tuytel、Rico Cilliers／rock_moss_set_02：Kless Gyzen） | Poly Haven（CC0） |
 | 岩の壁と熱帯雨林の地面の質感（mossy_rock、brown_mud_leaves_01：Rob Tuytel） | Poly Haven（CC0） |
+| ウーパールーパーの体のもと：ブチサンショウウオ（Hynobius naevius）のスキャン。えら・背びれ・尾びれ・目と4つの色はコードで足した（`fish/axolotl.js`） | ffishAsia-and-floraZia（Sketchfab、CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
 水面の細かいさざ波の法線テクスチャ（`tank/textures/waternormals.jpg`）は three.js の例のもので、同じく MIT ライセンスです。

@@ -26,6 +26,10 @@ export const FISH = {
   oikawa:    ['オイカワ', 'Opsariichthys platypus', '体長 約13 cm', '繁殖期のオスは、青緑と赤の鮮やかな色になる。'],
   kawamutsu: ['カワムツ', 'Nipponocypris temminckii', '体長 約14 cm', '体に太い黒い縦帯。川の流れのゆるい所に住む。'],
   tabira:    ['タビラ', 'Acheilognathus tabira', '体長 約7 cm', '二枚貝の中に卵を産むタナゴの仲間。'],
+  axo_wild:  ['ウーパールーパー（野生型）', 'Ambystoma mexicanum', '全長 約23 cm', 'メキシコシティのソチミルコの水路だけにすむ。大人になっても子どもの姿のまま、えらを外に出して水の中で暮らす。野生では絶滅寸前。'],
+  axo_leu:   ['ウーパールーパー（リューシスティック）', 'Ambystoma mexicanum', '全長 約23 cm', '白い体に赤いえら。日本でいちばんよく知られた色。手足やしっぽが切れても、また生えてくる。'],
+  axo_gold:  ['ウーパールーパー（ゴールデン）', 'Ambystoma mexicanum', '全長 約22 cm', '黒い色素がない金色の体。目も赤っぽい。底をゆっくり歩き、ときどき水面まで息を吸いに上がる。'],
+  axo_mel:   ['ウーパールーパー（ブラック）', 'Ambystoma mexicanum', '全長 約23 cm', '黒い色素が多い、黒っぽい体。夜行性で、昼は泥の上や水草のかげでじっとしていることが多い。'],
   unagi:     ['ニホンウナギ', 'Anguilla japonica', '全長 約60 cm', 'はるか南の海で生まれ、川へ上ってくる。絶滅のおそれがある。'],
   wakin:     ['和金', 'Carassius auratus', '体長 約15 cm', '金魚の中でいちばん原種のフナに近い形。'],
   medaka:    ['メダカ', 'Oryzias latipes', '体長 約3.5 cm', '小川や田んぼに住む。野生のものは絶滅のおそれがある。'],
@@ -44,7 +48,7 @@ export const EN = {
   akaei: 'Red stingray', kinchaku: 'Blue-lined angelfish', lionfish: 'Lionfish', parrot: 'Steephead parrotfish', hatatate: 'Pennant coralfish',
   fugu: "Valentin's sharpnose puffer", akahata: 'Blacktip grouper', matsukasa: 'Pinecone fish', koi: 'Common carp', funa: 'Crucian carp',
   mugitsuku: 'Pungtungia', oikawa: 'Pale chub', kawamutsu: 'Dark chub', tabira: 'Tabira bitterling', unagi: 'Japanese eel', wakin: 'Common goldfish',
-  medaka: 'Japanese rice fish', paradise: 'Paradise fish', barramundi: 'Barramundi', whale: 'Whale shark', manta: 'Reef manta ray',
+  medaka: 'Japanese rice fish', axo_wild: 'Axolotl (wild type)', axo_leu: 'Axolotl (leucistic)', axo_gold: 'Axolotl (golden albino)', axo_mel: 'Axolotl (melanoid)', paradise: 'Paradise fish', barramundi: 'Barramundi', whale: 'Whale shark', manta: 'Reef manta ray',
   turtle: 'Loggerhead sea turtle', mola: 'Ocean sunfish',
   orca: 'Killer whale', dolphin: 'Common bottlenose dolphin', beluga: 'Beluga whale', seal: 'Spotted seal', walrus: 'Walrus', penguin: 'Humboldt penguin',
   sealion: 'California sea lion', otter: 'Sea otter', bluewhale: 'Blue whale'
@@ -55,7 +59,7 @@ const THEME_EN = {
   '川と湖の魚': 'FISHES OF RIVERS AND LAKES', '金魚とメダカ': 'GOLDFISH AND RICE FISH', '大型淡水魚': 'GIANT FRESHWATER FISHES',
   'トンネル水槽（回遊魚とエイ）': 'TUNNEL TANK  PELAGIC FISHES AND RAYS', 'トンネル水槽（岩礁の魚）': 'TUNNEL TANK  REEF FISHES',
   '渓流（日本の山あいの川）': 'MOUNTAIN STREAMS OF JAPAN', '熱帯雨林の川': 'RAINFOREST RIVER', 'マンボウの大水槽': 'OCEAN SUNFISH TANK',
-  'ウミガメ': 'SEA TURTLES', 'シロナガスクジラ': 'BLUE WHALE', 'シロイルカ（ベルーガ）': 'BELUGA WHALES'
+  'ウミガメ': 'SEA TURTLES', 'ソチミルコの水路（ウーパールーパー）': 'XOCHIMILCO CANAL  AXOLOTLS', 'シロナガスクジラ': 'BLUE WHALE', 'シロイルカ（ベルーガ）': 'BELUGA WHALES'
 }
 
 // 海獣：[名前, 学名, 大きさ, 特徴, 性格, 食べ物]

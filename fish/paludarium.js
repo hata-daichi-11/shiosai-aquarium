@@ -3,10 +3,11 @@
 //  jungle：熱帯雨林の川（カラテア・アンスリウム・シンゴニウム・パキラ、垂れ下がるつる、ヤドクガエル）
 // 植物・岩・質感は Poly Haven の CC0 スキャン。地形・水・生き物の形はコードで作る
 import * as T from '../three.js'
-import { TIME } from './water.js'
+import { TIME, waterPatch } from './water.js'
 import { waterMat, reeds, pieces, fallAt, NOISE } from './creek.js'
 import { loadProp, tex } from './garden.js'
 import { mergeGeometries } from './lib/BufferGeometryUtils.js'
+import { canal } from './canal.js'
 
 const lite = () => !!globalThis.shiosaiLite
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -16,10 +17,12 @@ const wob = (x, z, s = 0) => Math.sin(x * 1.3 + s) * .5 + Math.sin(z * 1.7 - x *
 
 const KINDS = {
   keiryu: { ground: 'forest_ground_04', rockTint: [1, 1, 1], plants: [['fern_02', .55, 1.1, 1]], rocks: 'rock_moss_set_01', crabs: 9, frogs: [[.36, .33, .26], [.26, .24, .19]], reeds: true },
+  // ソチミルコ（メキシコ市の水路）：ウーパールーパーのふるさと。岩の壁も滝もなく、低い畑の島（チナンパ）の岸と、泥の底の静かな水
+  xochimilco: { ground: 'brown_mud_leaves_01', bed: 'brown_mud_leaves_01_col', rockTint: [.9, .95, .85], plants: [['fern_02', .28, .5, 1]], rocks: 'rock_moss_set_01', crabs: 0, frogs: null, reeds: true, calm: true },
   jungle: { ground: 'brown_mud_leaves_01', rockTint: [.92, 1, .9], plants: [['calathea_orbifolia_01', .5, .85, .9], ['anthurium_botany_01', .55, 1.05, .9], ['potted_plant_02', .6, .95, .7, [0]], ['fern_02', .45, .8, .6], ['pachira_aquatica_01', 1.5, 2.6, .22]], rocks: 'rock_moss_set_02', crabs: 0, frogs: [[.05, .32, .95], [.95, .78, .06], [.12, .75, .35]], vines: true }
 }
 
-export function paludarium(o, kind, wbox) {
+export function paludarium(o, kind, wbox, U) {
   const K = KINDS[kind] || KINDS.keiryu, low = lite()
   const grp = new T.Group(); grp.name = 'paludarium'
   const own = []   // この水槽だけの形（捨てるもの）
@@ -37,22 +40,24 @@ export function paludarium(o, kind, wbox) {
   /* ---------- 地形：岸の線（ゆらぐ）から奥へ、ゆるい陸、そして岩の壁 ---------- */
   // 岸の線は、水の範囲の奥の端より必ず手前（すき間から水の箱の端が見えないように）
   const shore = x => .5 + .22 * Math.sin(x * .73 + seed) + .14 * Math.sin(x * 1.91 + seed * 1.7) + .09 * Math.sin(x * 3.37 + seed * .6)
-  const landTop = x => surf + .9 + .3 * Math.sin(x * .45 + seed) + .15 * Math.sin(x * 1.3)
+  const landTop = K.calm ? x => surf + .26 + .08 * Math.sin(x * .45 + seed) + .04 * Math.sin(x * 1.3) : x => surf + .9 + .3 * Math.sin(x * .45 + seed) + .15 * Math.sin(x * 1.3)
   // 岩の壁のてっぺんの、ごつごつした線
   const rug = x => .22 * Math.abs(Math.sin(x * 2.3 + seed)) + .18 * Math.abs(Math.sin(x * 5.1 + seed * 2)) + .12 * Math.sin(x * .7)
   function base(x, z) {
     const t = -z - Wz + shore(x)                      // 岸からの奥行き（水の中は負）
+    // 静かな水路：水の中はゆるい泥の底
+    if (t < 0 && K.calm) return Math.max(floor + .1 + .035 * wob(x * 1.7, z * 1.7, seed + 4), surf + .08 + t * 2.6)
     if (t < 0) return surf + .1 + t * 4.5 + Math.max(0, wob(x * 2.6, z * 2, seed + 2)) * .3 * Math.min(1, -t * 2)
     let y = mix(surf + .12, landTop(x), smooth(0, Ld - 1.6, t)) + wob(x, z, seed) * .12 * smooth(0, 1.2, t)
     // 岩の壁：奥の 1.6 m ほどで、ほぼまっすぐ立ち上がる（岸のゆらぎに関係なく、奥の壁ぞい）
-    const tb = -z - Wz, c = smooth(Ld - 1.75, Ld - .45, tb)
+    const tb = -z - Wz, c = K.calm ? 0 : smooth(Ld - 1.75, Ld - .45, tb)
     y = mix(y, cliffTop - rug(x), c) + c * (1 - c) * 4 * wob(x * 2.2, z * 3, seed + 6) * .35
     return y
   }
   // 小川の道すじ：岩の壁の足もとの淵から、曲がりながら岸へ
   const xs = W * (kind === 'jungle' ? .34 : .66), xm = W * (kind === 'jungle' ? .62 : .4), ts = Ld - 2.3
   const path = []
-  for (let k = 0, n = Math.max(12, Math.round((ts + Math.abs(xs - xm)) / .3)); k <= n; k++) {
+  if (!K.calm) for (let k = 0, n = Math.max(12, Math.round((ts + Math.abs(xs - xm)) / .3)); k <= n; k++) {
     const u = k / n, x = mix(xs, xm, u) + .9 * Math.sin(u * Math.PI * 1.6) * (1 - u * .4), t = mix(ts, -.1, u)
     path.push({ x, z: -(t + Wz - shore(x)), hw: .32 + .22 * u })
   }
@@ -60,14 +65,15 @@ export function paludarium(o, kind, wbox) {
   let lo = Infinity
   for (const p of path) { lo = Math.min(lo, base(p.x, p.z) - .1); p.y = Math.max(surf + .32, lo) }
   path.forEach((p, i) => { const q = path[Math.min(path.length - 1, i + 1)], r = path[Math.max(0, i - 1)], tx = q.x - r.x, tz = q.z - r.z, l = Math.hypot(tx, tz) || 1; p.tx = tx / l; p.tz = tz / l; p.nx = -p.tz; p.nz = p.tx })
-  const src = path[0], mouth = path[path.length - 1]
+  const src = path[0] || { x: -1e3, z: -1e3, y: surf, tx: 0, tz: 1, hw: 0 }, mouth = path[path.length - 1] || src
   function nearPath(x, z) {
-    let best = null, bd = 1e9
+    let best = src, bd = 1e9
     for (const p of path) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = p } }
     return [bd, best]
   }
   function height(x, z) {
     let y = base(x, z)
+    if (K.calm) return Math.max(y, floor - .3)
     const [d, p] = nearPath(x, z)
     if (d < p.hw + .55) { const bank = mix(p.y + .06, y, smooth(p.hw, p.hw + .55, d)); y = Math.min(y, bank) }
     if (d < p.hw) y = Math.min(y, p.y - .26 * (1 - (d / p.hw) ** 2))
@@ -77,23 +83,23 @@ export function paludarium(o, kind, wbox) {
     return Math.max(y, floor - .3)
   }
   // 格子にして、まわりの縁はガラスの横で土の断面になるよう床まで下げる
-  const step = low ? .32 : .2, z0 = -D + .08, z1 = Math.min(-.1, -(Wz - 3.4)), x0 = .08, x1 = W - .08
+  const step = low ? .32 : .2, z0 = -D + .08, z1 = K.calm ? -.1 : Math.min(-.1, -(Wz - 3.4)), x0 = .08, x1 = W - .08
   const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1
   const P = new Float32Array(nx * nz * 3), RK = new Float32Array(nx * nz), I = []
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = Math.min(x1, x0 + i * step), z = Math.min(z1, z0 + j * step), k = j * nx + i
     let y = height(x, z)
-    if (i === 0 || i === nx - 1 || j === 0) y = floor
+    if (i === 0 || i === nx - 1 || (j === 0 && !K.calm) || (j === nz - 1 && K.calm)) y = floor
     P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z
     RK[k] = Math.max(0, wob(x * 1.9, z * 1.9, seed + 9)) * .8           // 平らな所にも、ところどころ岩肌
   }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + nx; I.push(a, b, a + 1, b, b + 1, a + 1) }
   const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(P, 3)); tg.setAttribute('aR', new T.BufferAttribute(RK, 1)); tg.setIndex(I); tg.computeVertexNormals(); own.push(tg)
-  const terrain = new T.Mesh(tg, terrainMat(K, surf)); terrain.receiveShadow = true; terrain.castShadow = !low; grp.add(terrain)
+  const terrain = new T.Mesh(tg, K.calm && U ? waterPatch(terrainMat(K, surf), U) : terrainMat(K, surf)); terrain.receiveShadow = true; terrain.castShadow = !low; grp.add(terrain)
   const H = (x, z) => height(x, z)
 
   /* ---------- 水：小川、淵、岩の壁を流れ落ちる水、岸からの落ち込み ---------- */
-  {
+  if (!K.calm) {
     const Pw = [], A = [], Tn = [], Iw = [], cols = 7
     let sl = 0
     path.forEach((p, i) => {
@@ -116,7 +122,7 @@ export function paludarium(o, kind, wbox) {
     const wm = new T.Mesh(g, waterMat()); wm.renderOrder = 3; grp.add(wm)
   }
   // 岩の壁を流れ落ちる水：壁の面に沿った白い筋の幕
-  {
+  if (!K.calm) {
     const rows = 22, cols = 8, top = cliffTop - .15, wz0 = -D + .35, ww = .42
     const Pc = [], Uc = [], Ic = []
     for (let r = 0; r <= rows; r++) {
@@ -142,7 +148,7 @@ export function paludarium(o, kind, wbox) {
     fallAt(grp, { lip: [src.x, src.z - .55], top: src.y + .5, bottom: src.y, tx: 0, tz: 1, ww: .4, lite: low, reach: .2 })
   }
   // 小川の出口：岸の岩の縁から、手前の水面へ落ちる
-  if (mouth.y > surf + .12) fallAt(grp, { lip: [mouth.x, mouth.z], top: mouth.y, bottom: surf + .01, tx: mouth.tx, tz: mouth.tz, ww: mouth.hw * .9, lite: low, reach: .3, mist: .35 })
+  if (!K.calm && mouth.y > surf + .12) fallAt(grp, { lip: [mouth.x, mouth.z], top: mouth.y, bottom: surf + .01, tx: mouth.tx, tz: mouth.tz, ww: mouth.hw * .9, lite: low, reach: .3, mist: .35 })
 
   /* ---------- 置く場所 ---------- */
   let rs = (Math.floor(seed * 1000) % 2147483646) + 17
@@ -156,7 +162,7 @@ export function paludarium(o, kind, wbox) {
     if (t < -.05) continue
     if (d < .35) { if (rnd() < .3) stones.push({ x: px, z: pz, y: y, h: .14 + rnd() * .14, rot: rnd() * 6 }); continue }
     if (t < .35 && d > .9) { if (K.reeds && rnd() < .55) reedSpots.push({ x: px, z: pz, h: .8 + rnd() * .7, n: 7 + Math.floor(rnd() * 6) }); else if (rnd() < .35) rocks.push({ x: px, z: pz, y, h: .35 + rnd() * .35, rot: rnd() * 6, piece: Math.floor(rnd() * 9) }); continue }
-    const cliff = -pz - Wz > Ld - 1.8
+    const cliff = !K.calm && -pz - Wz > Ld - 1.8
     if (cliff) { if (rnd() < (kind === 'jungle' ? .4 : .25)) plants.push({ x: px, z: pz, y, k: kind === 'jungle' ? Math.floor(rnd() * 3) : 0, s: .7 }); continue }
     if (d < .85 && rnd() < .35) { rocks.push({ x: px, z: pz, y, h: .3 + rnd() * .4, rot: rnd() * 6, piece: Math.floor(rnd() * 9) }); continue }
     const r = rnd()
@@ -165,21 +171,21 @@ export function paludarium(o, kind, wbox) {
     if (rnd() < .9 && pick >= 0) plants.push({ x: px, z: pz, y, k: pick, s: 1 })
   }
   // 岩の壁の足もとの大きな岩（淵のまわりと、壁ぞい）
-  for (let i = 0; i < (low ? 5 : 9); i++) { const x = .6 + rnd() * (W - 1.2); if (Math.abs(x - src.x) < 1.2) continue; const z = -D + Ld * .35 + rnd() * .8 - .4 - Ld * .0; rocks.push({ x, z: -(Ld - 2.2 + Wz - shore(x)) + (rnd() - .5) * .6, h: .7 + rnd() * .6, rot: rnd() * 6, piece: i, big: 1 }) }
-  for (const sd of [-1, 1]) rocks.push({ x: src.x + sd * 1.25, z: src.z - .2, h: .9, rot: sd, piece: sd > 0 ? 2 : 4, big: 1 })
+  if (!K.calm) for (let i = 0; i < (low ? 5 : 9); i++) { const x = .6 + rnd() * (W - 1.2); if (Math.abs(x - src.x) < 1.2) continue; const z = -D + Ld * .35 + rnd() * .8 - .4 - Ld * .0; rocks.push({ x, z: -(Ld - 2.2 + Wz - shore(x)) + (rnd() - .5) * .6, h: .7 + rnd() * .6, rot: rnd() * 6, piece: i, big: 1 }) }
+  if (!K.calm) for (const sd of [-1, 1]) rocks.push({ x: src.x + sd * 1.25, z: src.z - .2, h: .9, rot: sd, piece: sd > 0 ? 2 : 4, big: 1 })
   // 岩の壁に埋まった大岩（壁の面をごつごつに）
-  for (let i = 0, n = Math.round(W / (low ? 2.4 : 1.5)); i < n; i++) {
+  if (!K.calm) for (let i = 0, n = Math.round(W / (low ? 2.4 : 1.5)); i < n; i++) {
     const x = (i + .2 + rnd() * .6) * W / n; if (Math.abs(x - src.x) < .9) continue
     const tb = Ld - 1.2 + rnd() * .8, z = -(tb + Wz), y0 = H(x, z), hh = 1.0 + rnd() * 1.0
     rocks.push({ x, z, y: y0 - hh * .6, h: hh, rot: rnd() * 6, piece: Math.floor(rnd() * 9), big: 1, set: 1 })
   }
   // 水の中：岸ぎわの石
-  for (let i = 0; i < (low ? 14 : 34); i++) { const x = .4 + rnd() * (W - .8); const z = -(Wz - shore(x)) + .25 + rnd() * .9; stones.push({ x, z, y: Math.max(floor, H(x, z)), h: .14 + rnd() * .3, rot: rnd() * 6 }) }
+  for (let i = 0; i < (K.calm ? 0 : low ? 14 : 34); i++) { const x = .4 + rnd() * (W - .8); const z = -(Wz - shore(x)) + .25 + rnd() * .9; stones.push({ x, z, y: Math.max(floor, H(x, z)), h: .14 + rnd() * .3, rot: rnd() * 6 }) }
   // 水の中の岸の足もと：大きめの苔むした岩を並べて、岸の面を隠す
-  for (let i = 0, n = Math.round(W / (low ? 1.6 : 1.0)); i < n; i++) { const x = (i + rnd()) * W / n, z = -(Wz - shore(x)) + .15 + rnd() * .35; rocks.push({ x, z, y: floor - .05, h: .55 + rnd() * .75, rot: rnd() * 6, piece: Math.floor(rnd() * 9), set: 1 }) }
+  if (!K.calm) for (let i = 0, n = Math.round(W / (low ? 1.6 : 1.0)); i < n; i++) { const x = (i + rnd()) * W / n, z = -(Wz - shore(x)) + .15 + rnd() * .35; rocks.push({ x, z, y: floor - .05, h: .55 + rnd() * .75, rot: rnd() * 6, piece: Math.floor(rnd() * 9), set: 1 }) }
   for (const g of rocks) g.y = g.y ?? H(g.x, g.z)
   // カエル：水ぎわの岩の上や葉のあいだ。サワガニ：小川の岸
-  for (let i = 0; i < (kind === 'jungle' ? 10 : 6); i++) { const g = rocks[Math.floor(rnd() * rocks.length)] || { x: W / 2, z: -Wz - .5, h: .3 }; const a = rnd() * 6.28; const x = g.x + Math.cos(a) * .15, z = g.z + Math.sin(a) * .15; frogSpots.push({ x, z, y: Math.max(H(x, z), g.y + g.h * .78), rot: rnd() * 6.28, c: i % K.frogs.length }) }
+  if (K.frogs) for (let i = 0; i < (kind === 'jungle' ? 10 : 6); i++) { const g = rocks[Math.floor(rnd() * rocks.length)] || { x: W / 2, z: -Wz - .5, h: .3 }; const a = rnd() * 6.28; const x = g.x + Math.cos(a) * .15, z = g.z + Math.sin(a) * .15; frogSpots.push({ x, z, y: Math.max(H(x, z), g.y + g.h * .78), rot: rnd() * 6.28, c: i % K.frogs.length }) }
   for (let i = 0; i < K.crabs; i++) { const p = path[Math.floor(rnd() * path.length)], sd = rnd() < .5 ? -1 : 1, x = p.x + p.nx * sd * (p.hw + .3), z = p.z + p.nz * sd * (p.hw + .3); crabSpots.push({ x, z, y: H(x, z), rot: rnd() * 6.28 }) }
   reeds(grp, reedSpots.slice(0, low ? 18 : 60))
 
@@ -204,6 +210,8 @@ export function paludarium(o, kind, wbox) {
   if (K.vines) grp.add(vines(W, D, Ld, Wz, cliffTop, H, rnd, low, own))
   /* ---------- 生き物 ---------- */
   if (frogSpots.length) grp.add(frogs(frogSpots, K.frogs, own))
+  /* ---------- 静かな水路（ソチミルコ）：岸の杭、ヤナギの幹と根、スイレン、水草、沈んだ枝 ---------- */
+  if (K.calm) grp.add(canal({ W, D, Wz, Ld, surf, floor, top: o.h - .08, shore, H, rnd, low, own, U }))
   if (crabSpots.length) grp.add(crabs(crabSpots, own))
 
   return {
@@ -215,12 +223,14 @@ export function paludarium(o, kind, wbox) {
 /* 地面の質感：平らな所は土や落ち葉、急な所と岩肌は苔むした岩、水ぎわから下は川の小石 */
 function terrainMat(K, surf) {
   const m = new T.MeshStandardMaterial({ map: tex(K.ground + '_col', [1, 1]), roughness: .95 })
-  const rock = tex('mossy_rock_col', [1, 1]), bed = tex('river_small_rocks_col', [1, 1])
+  // 水路の泥は黒っぽい（ソチミルコの底は火山灰まじりの黒い泥）
+  if (K.calm) m.color.setRGB(.42, .38, .31)
+  const rock = tex('mossy_rock_col', [1, 1]), bed = tex(K.bed || 'river_small_rocks_col', [1, 1])
   m.onBeforeCompile = sh => {
-    sh.uniforms.tRock = { value: rock }; sh.uniforms.tBed = { value: bed }; sh.uniforms.uTime = TIME
+    sh.uniforms.tRock = { value: rock }; sh.uniforms.tBed = { value: bed }; sh.uniforms.uPt = TIME
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aR; varying float vR; varying vec3 vWp; varying vec3 vNw;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vR = aR; vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * objectNormal);')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRock, tBed; uniform float uTime; varying float vR; varying vec3 vWp; varying vec3 vNw;\n' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRock, tBed; uniform float uPt; varying float vR; varying vec3 vWp; varying vec3 vNw;\n' + NOISE)
       .replace('#include <map_fragment>', `
         vec3 n = normalize(vNw);
         float steep = 1.0 - smoothstep(.55, .82, n.y);
@@ -234,7 +244,7 @@ function terrainMat(K, surf) {
         c = mix(c, b * .8, wet);
         // 水の中：ゆらめく光
         float uw = smoothstep(${(surf + .02).toFixed(2)}, ${(surf - .1).toFixed(2)}, vWp.y);
-        vec2 q = vWp.xz * 2.0; float c1 = vn(q + vec2(uTime * .5, uTime * .25)), c2 = vn(q * 1.3 - vec2(uTime * .35, -uTime * .45));
+        vec2 q = vWp.xz * 2.0; float c1 = vn(q + vec2(uPt * .5, uPt * .25)), c2 = vn(q * 1.3 - vec2(uPt * .35, -uPt * .45));
         c = mix(c, c * vec3(.6, .78, .7) * (.8 + pow(1.0 - abs(c1 - c2), 8.0) * 1.3), uw);
         diffuseColor.rgb *= c;`)
   }

@@ -21,7 +21,7 @@ let glide=null,stickId=null,stickAt=null,sprint=false,pinchTurn=0,pinchFree=fals
 let walking=false,player=null,showRoute=false,drag=null,pinch=null,points=new Map(),cursor=null,shifted=0,joystick=[0,0],mapTransform=null,strafe=0,touch=false,autopilot=[],putAt=null
 const tankOptions=[['卓上型',1,1,1.2],['小型',2,1,1.6],['標準',3,2,2.1],['ワイド',5,2,2.5],['大型',6,3,3],['大観覧窓',8,3,3.7],['パノラマ',16,6,6],['巨大水槽',28,10,10],['超巨大水槽',200,30,20]]
 const surfaces=[['stone','白御影石','#ccd4dc'],['sand','砂岩','#e2dbc4'],['slate','青灰石','#657c91']]
-const tint=['#43cddd','#44daba','#78b5f9','#c9e4e7']
+const tint=['#43cddd','#44daba','#78b5f9','#c9e4e7','#9aa36a']
 const byId=id=>m.items.find(o=>o.id===id)
 const item=()=>byId(focusId)
 let aim=null
@@ -47,7 +47,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus32')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus33')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +60,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus32','1')}catch{}
+ try{localStorage.setItem(slot+'.campus33','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -117,7 +117,7 @@ function tankPanel(o){
  let choices=!o.id?`<div class="grid">${tankOptions.map(([n,w,d,h],i)=>button('preset:'+i,`${n}<small>${w} × ${d} m</small>`,'',o.w===w&&o.d===d&&o.h===h?'on':'')).join('')}</div>`:''
  return choices+dimension(o,'w','幅',1,200)+dimension(o,'d','奥行き',1,200)+dimension(o,'h','高さ',.8,L.ceilFor(m,o)-.3,'m',.1)+`
  <div class="label">泡の装置</div><div class="grid">${[['0','なし'],['1','エアストーン'],['2','バブルカーテン']].map(([k,n])=>button('air:'+k,n,'',String(o.air||0)===k?'on':'')).join('')}</div>
- <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+(shiosaiFish.tankPage(o)?`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">近いテーマの見本水槽を3D水槽ページで見る ↗</a></p>`:''):'')
+ <div class="label">ガラスの色</div><div class="palette">${tint.map((color,i)=>`<button class="swatch ${i===o.tone?'on':''}" data-do="tone:${i}" aria-label="${['アクア','ヒスイ','ブルー','クリア','水路'][i]}" style="--color:${color}">${o.tone===i?icon('check',17):''}</button>`).join('')}</div>`+(globalThis.shiosaiFish&&o.id?`<div class="label">展示する魚</div><div class="grid">${[['auto','おまかせ'],...shiosaiFish.list(o)].map(([k,n])=>button('fish:'+k,k==='auto'?n+'<small>'+esc(shiosaiFish.autoName(o))+'</small>':n,'',(k==='auto'?shiosaiFish.isAuto(o):!shiosaiFish.isAuto(o)&&o.fish===k)?'on':'')).join('')}</div>`+info(esc(shiosaiFish.describe(o)))+(shiosaiFish.tankPage(o)?`<p><a class="tankLink" href="${esc(shiosaiFish.tankPage(o))}" target="_blank" rel="noopener">近いテーマの見本水槽を3D水槽ページで見る ↗</a></p>`:''):'')
 }
 // プールの生き物を選ぶ
 function poolLife(o){

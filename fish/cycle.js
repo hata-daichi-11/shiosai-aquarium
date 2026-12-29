@@ -4,31 +4,38 @@
 //  1階からは手すりごしに見下ろし、地下の見学路からはガラスごしに横から、2階のデッキからは上から見る。
 // f = { type:'cycle', x, z, w, d, depth, win:[x0,x1] }（ピットの範囲。win は地下の見学路の窓の幅）
 import * as T from '../three.js'
-import { TIME } from './water.js'
 
+// 管の色：使い込んだ塗装の落ち着いた色（取水：くすんだ黄土、返送：灰みの青緑、排水：灰みの藤色）
+const INTAKE = '#a98157', RETURN = '#5f8c88', DRAIN = '#7d7388'
 const FONT = '-apple-system, "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif'
 
-// 縞の絵：流れる管（a：明るい色、b：暗い色。gap なら、すき間は透明＝破線）
-function stripes(a, b, gap) {
-  const c = document.createElement('canvas'); c.width = 8; c.height = 64; const g = c.getContext('2d')
-  g.fillStyle = a; g.fillRect(0, 0, 8, 64)
-  if (gap) g.clearRect(0, 36, 8, 28)
-  else { g.fillStyle = b; g.fillRect(0, 40, 8, 10) }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t
-}
-// 管の材質：縞が時間とともに管の長さの向きへ動く
-function flowMat(a, b, speed, gap) {
-  const map = stripes(a, b, gap)
-  const m = new T.MeshStandardMaterial({ map, roughness: .42, metalness: .15, transparent: false, alphaTest: gap ? .5 : 0, side: gap ? T.DoubleSide : T.FrontSide })
-  m.emissive = new T.Color(a).multiplyScalar(.18)
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uT = TIME
-    sh.fragmentShader = 'uniform float uT;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-      `vec4 sampledDiffuseColor = texture2D( map, vMapUv + vec2(0.0, uT * ${speed.toFixed(3)}) );
-      diffuseColor *= sampledDiffuseColor;`)
+// 管の塗装の絵：落ち着いた色、長く使って少し色あせ、細かな擦れと継ぎ目の汚れ。ただし掃除はされている。
+// 3 m ごとに、流れの向きを示す白い矢印と色帯のラベル（実際の配管の表示）
+function paint(col, tag) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d')
+  const base = new T.Color(col)
+  g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, 128, 512)
+  // 色あせのむら（上側ほど日焼け、下側に少しくすみ）
+  const gr = g.createLinearGradient(0, 0, 128, 0)
+  gr.addColorStop(0, 'rgba(255,255,255,.07)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,35,30,.12)')
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 512)
+  // 細かな擦れと点状の汚れ
+  let seed = col.length * 977 + (tag ? 13 : 0); const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 900; i++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(255,255,255,${.03 + rnd() * .05})` : `rgba(30,25,20,${.04 + rnd() * .07})`; g.fillRect(rnd() * 128, rnd() * 512, 1 + rnd() * 2, 1 + rnd() * 6) }
+  for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(230,230,225,${.05 + rnd() * .06})`; g.lineWidth = .6; g.beginPath(); const x = rnd() * 128, y = rnd() * 512; g.moveTo(x, y); g.lineTo(x + rnd() * 8 - 4, y + 10 + rnd() * 30); g.stroke() }
+  // 継ぎ目の帯（溶接やフランジの近くは少し暗い）
+  g.fillStyle = 'rgba(40,36,30,.16)'; g.fillRect(0, 500, 128, 12)
+  if (tag) {
+    // 表示ラベル：色帯＋白地の矢印（管のまわりの手前側）
+    g.fillStyle = '#ecebe4'; g.fillRect(30, 200, 68, 110)
+    g.fillStyle = '#' + base.clone().multiplyScalar(.85).getHexString(); g.fillRect(30, 200, 68, 16); g.fillRect(30, 294, 68, 16)
+    g.fillStyle = '#3a3a38'; g.beginPath(); g.moveTo(64, 286); g.lineTo(80, 260); g.lineTo(70, 260); g.lineTo(70, 230); g.lineTo(58, 230); g.lineTo(58, 260); g.lineTo(48, 260); g.closePath(); g.fill()
   }
-  m.customProgramCacheKey = () => 'cycle-flow-' + speed + (gap ? 'g' : '')
-  return m
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t
+}
+// 管の材質：塗装の鈍いつや。矢印は管の中の水が流れる向き
+function flowMat(col) {
+  return new T.MeshStandardMaterial({ map: paint(col, true), roughness: .58, metalness: .12 })
 }
 // 文字の板
 function sign(lines, w, h, opt = {}) {
@@ -36,7 +43,7 @@ function sign(lines, w, h, opt = {}) {
   const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 100
   g.fillStyle = opt.bg || '#1e2427'; g.fillRect(0, 0, W, H)
   if (opt.num != null) {
-    g.fillStyle = opt.col || '#f0a23a'; g.beginPath(); g.arc(H * .5, H * .5, H * .34, 0, Math.PI * 2); g.fill()
+    g.fillStyle = opt.col || INTAKE; g.beginPath(); g.arc(H * .5, H * .5, H * .34, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#111'; g.font = `800 ${38 * u}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(opt.num), H * .5, H * .53)
   }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'
@@ -61,7 +68,7 @@ function header(w, h) {
   const steps = ['調整槽', '粗ごみ取り', 'ポンプ', '砂ろ過', '温度調整・曝気', '計測', '返送']
   const sw = (W - 8 * u) / steps.length
   steps.forEach((s, i) => {
-    const x = 4 * u + i * sw, col = i < 3 ? '#f0a23a' : '#3cc7c0'
+    const x = 4 * u + i * sw, col = i < 3 ? INTAKE : RETURN
     g.fillStyle = col; g.fillRect(x, 52 * u, sw - 5 * u, 22 * u)
     g.fillStyle = '#111'; g.font = `700 ${9.5 * u}px ${FONT}`
     let fs = 9.5 * u; while (g.measureText(s).width > sw - 10 * u) { fs -= 1; g.font = `700 ${fs}px ${FONT}` }
@@ -69,7 +76,7 @@ function header(w, h) {
     if (i < steps.length - 1) { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x + sw - 4.5 * u, 56 * u); g.lineTo(x + sw - 1 * u, 63 * u); g.lineTo(x + sw - 4.5 * u, 70 * u); g.fill() }
   })
   g.font = `500 ${8 * u}px ${FONT}`
-  const key = [['#f0a23a', '取水（水槽から）'], ['#3cc7c0', '返送（水槽へ）'], ['#a070d8', '逆洗の排水']]
+  const key = [[INTAKE, '取水（水槽から）'], [RETURN, '返送（水槽へ）'], [DRAIN, '逆洗の排水']]
   key.forEach(([col, t], i) => { const x = 4 * u + i * W * .3; g.fillStyle = col; g.fillRect(x, 84 * u, 14 * u, 4 * u); g.fillStyle = '#d0d8da'; g.fillText(t, x + 17 * u, 89 * u) })
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8
   return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, toneMapped: false }))
@@ -93,19 +100,19 @@ export function cycleRoom(f, grp) {
     wall: new T.MeshStandardMaterial({ color: 0x8d9497, roughness: .9 }),
     floor: new T.MeshStandardMaterial({ color: 0x5d676b, roughness: .8 }),
     concrete: new T.MeshStandardMaterial({ color: 0xb4b8b2, roughness: .85 }),
-    frp: new T.MeshStandardMaterial({ color: 0x2f6f9a, roughness: .45 }),
+    frp: new T.MeshStandardMaterial({ color: 0x53687a, roughness: .55 }),
     steel: new T.MeshStandardMaterial({ color: 0xaab3b8, roughness: .35, metalness: .75 }),
     dark: new T.MeshStandardMaterial({ color: 0x2c3236, roughness: .6, metalness: .4 }),
-    motor: new T.MeshStandardMaterial({ color: 0x2a5d8c, roughness: .45, metalness: .3 }),
+    motor: new T.MeshStandardMaterial({ color: 0x46596a, roughness: .5, metalness: .3 }),
     green: new T.MeshStandardMaterial({ color: 0x2ba84a, emissive: 0x2ba84a, emissiveIntensity: 1.2 }),
     grey: new T.MeshStandardMaterial({ color: 0x777777, emissive: 0x333333 }),
     water: new T.MeshStandardMaterial({ color: 0x2a8fa8, roughness: .1, metalness: .1, transparent: true, opacity: .85 }),
     glass: new T.MeshPhysicalMaterial({ color: 0xcfe8ee, roughness: .05, transmission: .9, transparent: true, opacity: .18, depthWrite: false }),
     rail: new T.MeshStandardMaterial({ color: 0x9aa3a8, roughness: .35, metalness: .7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xfff3dc }),
-    intake: flowMat('#f0a23a', '#a85f12', .55),
-    ret: flowMat('#3cc7c0', '#1a7b78', .55),
-    drain: flowMat('#a070d8', '#000', .4, true)
+    intake: flowMat(INTAKE),
+    ret: flowMat(RETURN),
+    drain: flowMat(DRAIN)
   }
   const add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o }
   const box = (w, h, d, m, x, y, z) => add(new T.BoxGeometry(w, h, d), m, x, y + h / 2, z)
@@ -115,7 +122,7 @@ export function cycleRoom(f, grp) {
     for (let i = 1; i < pts.length; i++) {
       const a = new T.Vector3(...pts[i - 1]), b = new T.Vector3(...pts[i]), L = a.distanceTo(b); if (L < .01) continue
       const g = new T.CylinderGeometry(r, r, L, seg, 1, true)
-      const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * L / 1.2)
+      const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * L / 3)
       const o = add(g, m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
       // 円柱の +Y を a→b の向きへ（縞は uv の y が小さくなる向き＝a から b へ流れる）
       o.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), b.clone().sub(a).normalize())
@@ -212,7 +219,7 @@ export function cycleRoom(f, grp) {
   // ---- 文字 ----
   // 番号つきの名札：1階から見える縁の上と、地下の窓から見える設備の前
   for (const [x, n, a, b] of labels) {
-    const col = n <= 3 ? '#f0a23a' : '#3cc7c0'
+    const col = n <= 3 ? INTAKE : RETURN
     const s1 = sign([a, b], 1.9, .42, { num: n, col }); s1.position.set(x, 1.32, z1 + .08); s1.rotation.x = -.5; grp.add(s1)
     const s2 = sign([a, b], 1.5, .34, { num: n, col }); s2.position.set(x, B + 2.5, z1 - .35); grp.add(s2)
   }

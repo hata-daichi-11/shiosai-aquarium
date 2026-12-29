@@ -34,6 +34,7 @@ const LOCO = {
   pec:   { stride: .6,  rmin: .15, piv: 2.2, env: [.2, -.6, 1.4],   wave: 5.5, amp: .06,  bank: .06 }, // チョウチョウウオ・フグ：胸びれで進む
   ray:   { stride: 1.1, rmin: .9,  piv: .3,  env: null, wave: 0, amp: 0, bank: .45 },                  // エイ：翼を羽ばたく
   turtle:{ stride: 1.3, rmin: .7,  piv: .5,  env: null, wave: 0, amp: 0, bank: .3 },                   // ウミガメ：前ひれをゆっくり大きく羽ばたく
+  axo:   { stride: .45, rmin: .15, piv: .7,  env: [.1, -.1, 1.25],  wave: 6.5, amp: .075, bank: .04 }, // ウーパールーパー：尾と体の後ろをゆったりくねらせる（あしは体にそわせる）
   mola:  { stride: .5,  rmin: .7,  piv: .45, env: [0, 0, 1],      wave: 0,   amp: .3,   bank: .03 }  // マンボウ：背びれとしりびれを左右に振る
 }
 
@@ -74,7 +75,13 @@ const SP = {
   manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', proc: 'manta', ray: .11 },
   // 自由に使える実物スキャンがない2種：コードで作った形（fish/creatures.js）
   turtle:    { name: 'アカウミガメ', L: 1, v: .38, b: 'cruise', lo: 'turtle', gen: 'turtle', ray: .2 },
-  mola:      { name: 'マンボウ', L: 1.3, v: .28, b: 'cruise', lo: 'mola', gen: 'mola' }
+  mola:      { name: 'マンボウ', L: 1.3, v: .28, b: 'cruise', lo: 'mola', gen: 'mola' },
+  // ウーパールーパー：実物スキャンがないので、体つきの近いブチサンショウウオ（CC0 スキャン）に外えら・ひれ・目を足す（fish/axolotl.js）
+  //  ふだんは底でじっとしていて、ときどき底をゆっくり歩き、たまに水面まで上がって息をする
+  axo_wild:   { name: 'ウーパールーパー（野生型）', L: .24, v: .07, b: 'bottom', lo: 'axo', pre: 1, file: 'axolotl', axo: 'wild', tint: [.82, .86, .74], rest: [.72, 12, 40], gulp: .05 },
+  axo_leu:   { name: 'ウーパールーパー（リューシスティック）', L: .23, v: .07, b: 'bottom', lo: 'axo', pre: 1, file: 'axolotl', axo: 'leu', rest: [.72, 12, 40], gulp: .05 },
+  axo_gold:   { name: 'ウーパールーパー（ゴールデン）', L: .22, v: .07, b: 'bottom', lo: 'axo', pre: 1, file: 'axolotl', axo: 'gold', rest: [.72, 12, 40], gulp: .05 },
+  axo_mel:   { name: 'ウーパールーパー（ブラック）', L: .23, v: .07, b: 'bottom', lo: 'axo', pre: 1, file: 'axolotl', axo: 'mel', rest: [.72, 12, 40], gulp: .05 }
 }
 
 /* ============ 展示テーマ（水槽ごとに選べる） ============
@@ -91,6 +98,7 @@ const THEMES = {
   // 奥が陸の水槽（川の水辺）：land は陸の作り方
   keiryu:   { name: '渓流（日本の山あいの川）', ref: 30, fish: { kawamutsu: 24, oikawa: 30, tabira: 20, mugitsuku: 8, unagi: 1 }, land: 'keiryu' },
   jungle:   { name: '熱帯雨林の川', ref: 30, fish: { barramundi: 3, paradise: 16 }, land: 'jungle' },
+  xochimilco: { name: 'ソチミルコの水路（ウーパールーパー）', ref: 240, fish: { axo_wild: 30, axo_leu: 40, axo_gold: 15, axo_mel: 15 }, land: 'xochimilco' },
   mola:     { name: 'マンボウの大水槽', ref: 2000, fish: { mola: 14, sardine: 90 } },
   turtle:   { name: 'ウミガメ', ref: 600, fish: { turtle: 5, fusilier: 30, hatatate: 4, kinchaku: 3 } },
   // 海獣用の大水槽（中は Pod が泳ぐ）
@@ -115,7 +123,7 @@ function waterBox(o) {
     max: new T.Vector3(o.x + o.w - .1, (o.base || 0) + o.h - .22, o.z + o.d - .1)
   }
   // 奥が陸の水槽：手前の水の中だけ（岸の斜面から少し離す）
-  if (o.land) { landClip(o, b); b.max.y -= .1; const s = o.landSide; if (s === "n") b.min.z += 1.3; if (s === "s") b.max.z -= 1.3; if (s === "w") b.min.x += 1.3; if (s === "e") b.max.x -= 1.3 }
+  if (o.land) { landClip(o, b); b.max.y -= .1; const s = o.landSide; if (s === "n") b.min.z += 1.3; if (s === "s") b.max.z -= 1.3; if (s === "w") b.min.x += 1.3; if (s === "e") b.max.x -= 1.3; if (THEMES[themeOf(o)]?.land === 'xochimilco') b.min.y += .1 }
   return b
 }
 // その生き物が無理なく泳げる大きさか
@@ -147,7 +155,7 @@ const loader = new GLTFLoader()
 const cache = {}
 async function fetchModel(key) {
   // スマホ：大群で泳ぐ小さな魚は、三角形を 1/4 にした軽い形（tank/models/lo）
-  const lo = globalThis.shiosaiLite && !SP[key].file && ['sardine', 'fusilier'].includes(key)
+  const lo = globalThis.shiosaiLite && ['sardine', 'fusilier', 'axolotl'].includes(SP[key].file || key)
   const base = new URL((lo ? 'lo/' : '') + (SP[key].file || key) + '.glb', MODELS).href
   let buf
   try { const r = await fetch(base); if (!r.ok) throw 0; buf = await r.arrayBuffer() }
@@ -206,8 +214,9 @@ function swimMaterial(src, sp, U) {
   const lo = LOCO[sp.lo]
   const m = src && src.isMeshStandardMaterial ? src.clone() : new T.MeshStandardMaterial({ map: src?.map || null, color: src?.color || 0xbbbbbb, roughness: .55 })
   m.side = T.DoubleSide
-  if (sp.tint) m.color.setRGB(...sp.tint)
+  if (sp.tint && m.map) m.color.setRGB(...sp.tint)
   // 館内の照明は上からなので、腹側が暗くなりすぎないよう少しだけ自分の色で光らせる
+  // 体の色の型（ウーパールーパー）：スキャンの模様の濃淡だけを使い、色を置きかえる
   if (m.map) { m.emissiveMap = m.map; m.emissive = new T.Color(sp.tint ? .12 : .16, sp.tint ? .1 : .16, sp.tint ? .08 : .17) }
   const env = lo.env || [0, 0, 0]
   m.onBeforeCompile = sh => {
@@ -245,8 +254,8 @@ function assets(key) {
   if (SP[key].proc) return cache[key] ||= procedural(key)
   if (SP[key].gen) return cache[key] ||= import('./creatures.js').then(C => C[SP[key].gen]())
   return cache[key] ||= fetchModel(key).then(g => {
-    const sp = SP[key]
-    return normalize(g.scene, sp)
+    const sp = SP[key], parts = normalize(g.scene, sp)
+    return sp.axo ? import('./axolotl.js').then(A => A.axolotl(parts, sp.axo)) : parts
   })
 }
 
@@ -321,8 +330,12 @@ class School {
       for (let k = 0; k < 6; k++) { this.rndIn(g, [.2, .85]); if (Math.hypot(g.x - px, g.z - pz) > .45 * Math.hypot(r.max.x - r.min.x, r.max.z - r.min.z)) break }
       this.st[i] = ST_GO; this.tm[i] = 6 + Math.random() * 10
     } else if (sp.b === 'bottom') {
-      this.rndIn(g, [0, .12]); const rest = Math.random() < .45
-      this.st[i] = rest ? ST_REST : ST_GO; this.tm[i] = rest ? 4 + Math.random() * 8 : 5 + Math.random() * 6
+      const [rp, r0, r1] = sp.rest || [.45, 4, 12]
+      // たまに水面まで上がって息をする（ウーパールーパー）
+      if (sp.gulp && this.st[i] !== ST_GO && Math.random() < sp.gulp) { this.rndIn(g, [.97, 1]); this.st[i] = ST_GO; this.tm[i] = 9 + Math.random() * 5; this.goal[i * 3] = g.x; this.goal[i * 3 + 1] = g.y; this.goal[i * 3 + 2] = g.z; return }
+      this.rndIn(g, [0, .12]); const rest = Math.random() < rp
+      if (sp.rest && !rest) { const px = this.p[i * 3], pz = this.p[i * 3 + 2], a = Math.random() * TAU, d = sp.L * (2 + Math.random() * 6); g.x = clamp(px + Math.cos(a) * d, g.x - 99, g.x + 99); g.z = pz + Math.sin(a) * d; const r = this.lim(sp.L); g.x = clamp(g.x, r.min.x, r.max.x); g.z = clamp(g.z, r.min.z, r.max.z) }
+      this.st[i] = rest ? ST_REST : ST_GO; this.tm[i] = rest ? r0 + Math.random() * (r1 - r0) : 5 + Math.random() * 6
     } else {
       const hover = sp.b === 'solo' && Math.random() < .4
       this.rndIn(g, [.1, .9])
@@ -538,7 +551,7 @@ function sync(s, m) {
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）
     // 奥が陸の水槽：岩の壁・滝・小川・陸の植物と生き物
-    if (o.land) { try { const p = paludarium(o, THEMES[theme]?.land || 'keiryu', tank.wbox); tank.group.add(p.group); const d0 = tank.dispose; tank.dispose = () => { p.dispose(); d0.call(tank) } } catch (e) { console.warn('水辺の陸を作れませんでした', e) } }
+    if (o.land) { try { const p = paludarium(o, THEMES[theme]?.land || 'keiryu', tank.wbox, tank.U); tank.group.add(p.group); const d0 = tank.dispose; tank.dispose = () => { p.dispose(); d0.call(tank) } } catch (e) { console.warn('水辺の陸を作れませんでした', e) } }
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     const schools = spawn(plan(o), box, s.fishRoot, tank.U)
     // クジラなど海獣の大水槽：水面は水槽のてっぺん

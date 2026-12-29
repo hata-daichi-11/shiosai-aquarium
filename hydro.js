@@ -289,7 +289,9 @@ function campus(){
   m.moods={...m.moods,[L.key(x+32,z+14)]:'sun'}
   corridor(-116,-24,4,4,6,[['h',-116,-24,4],['h',-116,-20,4]])   // 南：海獣ケア館へ
   add('tank',-144,-52,{w:24,d:10,h:7,tone:1,fish:'keiryu',land:5.5,landSide:'n',wl:1.7})
-  add('tank',-168,-48,{w:10,d:22,h:7,tone:3,fish:'jungle',land:5.5,landSide:'w',wl:2.0})}
+  add('tank',-168,-48,{w:10,d:22,h:7,tone:3,fish:'jungle',land:5.5,landSide:'w',wl:2.0})
+  // 南の壁：ソチミルコの水路（ウーパールーパー）。奥は畑の島（チナンパ）の低い岸とヤナギ、手前はにごった緑の静かな水と泥の底
+  add('tank',-154,-32,{w:30,d:8,h:4.2,tone:4,fish:'xochimilco',land:3,landSide:'s',wl:2.1})}
  // イルカのナイトショー会場（海獣スタジアムの東）：光の輪・水のカーテン・動くスポットライト・階段席
  {const x=122,z=-30,cells=[]
   L.rect(m,x,z,44,44,'slate')
@@ -462,7 +464,7 @@ export function design(kind){
  for(const o of m.items)if(o.tube!=null)for(const z of [o.z,o.z-1,o.z-2])if(m.tiles[L.key(Math.round(o.tube),z-1)])L.partition(m,'h',Math.round(o.tube)-3,z,6,'door')
  // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン
  let i=0
- for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
+ for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)&&!o.land){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
  return m
 }
 // 既存のワールドに手を加えず、新しい間取りの候補を返す。

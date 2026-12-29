@@ -88,7 +88,8 @@ const WATERS = [
   { abs: [.42, .085, .06], scat: '#03304a', top: '#1f8db0', lamp: '#f2fbff' },  // アクア：南の海
   { abs: [.62, .15, .21],  scat: '#052a1f', top: '#2f7f5b', lamp: '#fff4df' },  // ヒスイ：川と湖
   { abs: [.5, .11, .045],  scat: '#021637', top: '#155fa6', lamp: '#dfeeff' },  // ブルー：外洋
-  { abs: [.26, .06, .05],  scat: '#08303c', top: '#3a9db4', lamp: '#ffffff' }   // クリア
+  { abs: [.26, .06, .05],  scat: '#08303c', top: '#3a9db4', lamp: '#ffffff' },  // クリア
+  { abs: [.62, .4, .78],   scat: '#141a0d', top: '#4d5a30', lamp: '#fff0d4' }   // 水路：にごった緑（ソチミルコ）
 ]
 
 export function tankUniforms(o, wbox) {
@@ -104,7 +105,7 @@ export function tankUniforms(o, wbox) {
     // 光の筋を集める回数（スマホは少なく）
     uSteps: { value: globalThis.shiosaiLite ? 8 : 14 },
     uTube: { value: new T.Vector4(0, 0, 0, 0) },
-    uHex: { value: o.hex ? new T.Vector4(o.x + o.w / 2, o.z + o.d / 2, o.w / 2 - .075, 1) : new T.Vector4() }
+    uHex: { value: o.hex ? new T.Vector4(o.x + o.w / 2, o.z + o.d / 2, o.w / 2 - .075, 1) : new T.Vector4(0, 0, 0, 0) }
   }
 }
 
@@ -429,7 +430,7 @@ function vnoise2(x, z, s) {
   const a = hash(xi, zi, s), b = hash(xi + 1, zi, s), c = hash(xi, zi + 1, s), d = hash(xi + 1, zi + 1, s)
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
-const SANDS = { kuroshio: ['#9c9583', '#6f6b5f'], reef: ['#e3dccb', '#b9ad95'], river: ['#8a8070', '#5d5549'], pond: ['#8f8577', '#61584d'], monster: ['#6e6455', '#4a4339'], none: ['#c9bfa9', '#988e7a'] }
+const SANDS = { xochimilco: ['#4b4231', '#2c261b'], kuroshio: ['#9c9583', '#6f6b5f'], reef: ['#e3dccb', '#b9ad95'], river: ['#8a8070', '#5d5549'], pond: ['#8f8577', '#61584d'], monster: ['#6e6455', '#4a4339'], none: ['#c9bfa9', '#988e7a'] }
 function sandFloor(box, theme, U, seed) {
   const w = box.max.x - box.min.x, d = box.max.z - box.min.z
   const sx = Math.max(8, Math.min(120, Math.round(w * 10))), sz = Math.max(8, Math.min(120, Math.round(d * 10)))
@@ -487,6 +488,8 @@ const DECOR = {
   river:    { rock: ['gabbro', 'lava', 'scoria'], n: .35, r: [.15, .4], stem: 'egeria_lo', wood: ['dead_quiver_branch_01', 'dead_quiver_branch_02'] },
   pond:     { rock: ['scoria', 'gabbro'], n: .6, r: [.07, .16], stem: 'egeria_lo' },
   monster:  { rock: ['lava', 'gabbro', 'scoria'], n: .25, r: [.25, .55], wood: ['dead_quiver_branch_02', 'dead_quiver_branch_01'] },
+  // 水路：黒い泥に、沈んだ枝と水草。岩は少し
+  xochimilco: { rock: ['gabbro'], tint: [.8, .82, .74], n: .12, r: [.08, .2], stem: 'egeria_lo', wood: ['dead_quiver_branch_01', 'dead_quiver_branch_02'] },
   none:     { rock: ['gabbro', 'scoria'], n: .2, r: [.15, .35] }
 }
 const CORAL = ['#ff7a9a', '#ffb347', '#b58cff', '#7fe0c8', '#ff9f6e', '#f2e27a']
@@ -626,7 +629,7 @@ export function makeTank(o, theme, opt = {}) {
   // 水の入っている範囲：ガラスの内側、底の砂利の上から水面まで（奥が陸なら、手前の水位まで）
   const b0 = o.base || 0
   const wbox = landClip(o, { min: new T.Vector3(o.x + .075, b0 + f + .075, o.z + .075), max: new T.Vector3(o.x + o.w - .075, b0 + o.h - .13, o.z + o.d - .075) })
-  if (o.land) theme = 'river'
+  if (o.land && theme !== 'xochimilco') theme = 'river'
   const U = tankUniforms(o, wbox)
   const grp = new T.Group(); grp.name = 'tank-water'
   const size = wbox.max.clone().sub(wbox.min), mid = wbox.max.clone().add(wbox.min).multiplyScalar(.5)
@@ -638,7 +641,7 @@ export function makeTank(o, theme, opt = {}) {
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   const floor = sandFloor(wbox, theme, U, o.id * 31 + 7)
   grp.add(v1, v2, surf, floor)
-  const motes = driftMotes(wbox, U, Math.min(700, size.x * size.y * size.z * .35)); if (motes) grp.add(motes)
+  const motes = driftMotes(wbox, U, Math.min(700, size.x * size.y * size.z * .35) * (o.tone === 4 ? .25 : 1)); if (motes) grp.add(motes)
   // 水槽の中を通るトンネル：手前のガラスから奥へ、アクリルの管。管の中は空気（水の描き方で抜く）、砂と岩も管の下には置かない
   let tubeInfo = null
   if (o.tube != null) {

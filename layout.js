@@ -765,7 +765,7 @@ function validateProject(m){
  if(new Set(m.items.map(o=>o.id)).size!==m.items.length)return false
  if(m.hours!=null&&(!Number.isInteger(m.hours)||m.hours<0))return false
  if(m.kwh!=null&&(!Number.isFinite(m.kwh)||m.kwh<0))return false
- if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=210&&o.d>=1&&o.d<=210&&o.tone>=0&&o.tone<=3&&Number.isFinite(o.h)&&o.h>=.35&&o.h<Math.max(m.ceiling,...Object.values(m.heights||{}))))return false
+ if(!m.items.every(o=>o&&Object.hasOwn(sizes,o.kind)&&o.rot>=0&&o.rot<=3&&[o.x,o.z,o.w,o.d,o.rot,o.id,o.tone].every(Number.isInteger)&&o.id>0&&o.id<m.seed&&o.w>=1&&o.w<=210&&o.d>=1&&o.d<=210&&o.tone>=0&&o.tone<=4&&Number.isFinite(o.h)&&o.h>=.35&&o.h<Math.max(m.ceiling,...Object.values(m.heights||{}))))return false
  return m.items.every(o=>{
   if(o.kind==='plant'&&(![0,1,2,3].includes(o.level)||![0,1,2,3].includes(o.rot)||![0,50,75,100,120].includes(o.speed)||!Number.isFinite(o.dirt)||o.dirt<0||o.dirt>100))return false
   if(o.kind==='pool'&&(!Number.isFinite(o.depth)||o.depth<1||o.depth>30||!Number.isFinite(o.shelf)||o.shelf<0||o.shelf>40||o.w<4||o.d<4||![0,1,2,3,4].includes(o.profile)))return false
