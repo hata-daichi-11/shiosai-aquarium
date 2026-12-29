@@ -6,6 +6,7 @@ import * as L from './layout.js'
 import { $, $$,icon,button,ib,esc,toolset } from './ui.js'
 import { Museum } from './build.js'
 import * as World from './fish/world.js'
+import * as Fun from './fish/fun.js'
 
 const viewport=$('#viewport'),box=$('#inspector'),app=$('#app'),mini=$('#mini'),modal=$('#modal')
 const slot='shiosai.studio.layout.1',clone=structuredClone
@@ -47,7 +48,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus35')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus36')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +61,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus35','1')}catch{}
+ try{localStorage.setItem(slot+'.campus36','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -217,6 +218,7 @@ function refresh(){
  $('#steps').textContent=touchUI?'左側を押して移動（前へ倒し込むと走る）　右側をなぞって見回す　タップで調べる':innerWidth<=680?'左のパッドで移動　画面をドラッグで見回す':'WASD で歩く　 ドラッグで見回す　 Shift で早歩き　 Esc で俯瞰'
  if(walking&&player?.swimY!=null)$('#steps').textContent=touchUI?'海の中：左側で見ている向きに泳ぐ　ジャンプで浮かぶ':'海の中：見ている向きに泳ぐ　Space で浮かぶ'
  if(player?.seated)$('#steps').textContent='観客席　 ドラッグで見回す　 移動で通路に戻る'
+ if(player?.couple)$('#steps').textContent='ふたりの席　 ドラッグで見回す　 動くと立ち上がる'
  if(walking&&player?.fly)$('#steps').textContent=touchUI?'飛行中：左側で水平に移動（前へ倒し込むと高速）　上昇・下降は長押し':'飛行中：WASD で水平移動　 Space 上昇　 Shift 下降　 R 高速　 Q ゆっくり　 N 貫通　 F 着地'
  app.classList.toggle('flying',!!(walking&&player?.fly));$('#ghost').classList.toggle('on',!!player?.ghost);$('#fly').textContent=player?.fly?'着地':'飛ぶ'
  $('#walkOps').innerHTML=`<div class="glass">${m.items.some(o=>o.kind==='stand')?ib('stands','stand',player?.seated?'通路に戻る':'観客席へ',player?.seated?'on':''):''}${scene.net.nodes.size?ib('overlay','pipe','配管表示を切り替え',seePipes?'on':''):''}${ib('fly','fly',player?.fly?'着地する（F）':'飛ぶ（F・Space を2回）',player?.fly?'on':'')}${ib('entrance','home','入口に戻る')}${ib('snap','camera','館内を撮影')}${ib('hide','focus','表示を隠す')}</div>`
@@ -460,6 +462,51 @@ function pickCircuit(id,p){
   inspectTech(other.id)
  }
 }
+// お楽しみスポット：近くに立つと画面の下にボタン（座る・ガチャを回す・記念撮影）
+let funNear=null,funTimer=0
+function funScan(){
+ const p=player,el=$('#funChip')
+ let best=null,bd=2.2
+ if(walking&&p&&!p.fly&&p.swimY==null&&!(p.base>.5))for(const o of m.items){
+  if(o.kind!=='couple'&&o.kind!=='photo'&&o.kind!=='gacha')continue
+  const [fx,fz]=L.FRONT[o.rot],d=Math.hypot(o.x+o.w/2+fx*1.3-p.x,o.z+o.d/2+fz*1.3-p.z)
+  if(d<bd){bd=d;best=o}
+ }
+ if(p?.couple)best=null
+ if(best===funNear)return
+ funNear=best;el.hidden=!best
+ if(!best)return
+ const [label,cmd,i]=best.kind==='couple'?['ふたりで座る','fun:sit','couple']:best.kind==='gacha'?['ガチャを回す（300円）','fun:gacha','gacha']:['記念撮影','fun:photo','photo']
+ el.innerHTML=`<span class="muted">${esc(L.itemNames[best.kind])}</span><button data-do="${cmd}">${icon(i,18)}${label}</button>`
+}
+function funAct(k){
+ const o=funNear;if(!o)return
+ const [fx,fz]=L.FRONT[o.rot],cx=o.x+o.w/2,cz=o.z+o.d/2
+ if(k==='sit'){
+  // 貝の席に腰かけて、正面（水槽の方）を見る。動くと立ち上がる
+  if(!player.seated)lastDeck=player
+  player={x:cx+fx*.12,z:cz+fz*.12,yaw:Math.atan2(-fx,-fz),pitch:-.06,eye:1.12,base:0,seated:true,couple:true}
+  funNear=null;$('#funChip').hidden=true;dirty=true;refresh();return
+ }
+ if(k==='photo'){
+  // 撮る人の位置へ下がって、額を正面から写す
+  player={x:cx+fx*3.4,z:cz+fz*3.4,yaw:Math.atan2(fx,fz),pitch:.04,eye:1.5,base:0}
+  dirty=true;$('#funChip').hidden=true;funNear=null
+  requestAnimationFrame(()=>requestAnimationFrame(()=>act('snap')));return
+ }
+ if(k==='gacha')showGacha()
+}
+function showGacha(){
+ const p=Fun.draw()
+ let got=[];try{got=JSON.parse(localStorage.getItem('shiosai.gacha')||'[]')}catch{}
+ const fresh=!got.includes(p.key);if(fresh)got.push(p.key)
+ try{localStorage.setItem('shiosai.gacha',JSON.stringify(got))}catch{}
+ drag=null;keys={};modal.hidden=false;$('#funChip').hidden=true
+ $('#dialog').innerHTML=head('ガチャガチャ','gacha','close')+`<div class="gachaCard"><img src="${Fun.photoOf(p.key)}" alt="">
+  <div class="stars">${'★'.repeat(p.star)}${'☆'.repeat(3-p.star)}</div>
+  <div class="name">${esc(p.name)}のフィギュア ${fresh?'<span class="new">NEW</span>':''}</div>
+  <div class="count">集めたフィギュア ${got.length} / ${Fun.PRIZES.length}</div></div>`+row(button('fun:gacha','もう1回','gacha','primary'),button('close','閉じる','check'))
+}
 function returnToDeck(){
  if(!player?.seated)return
  player=lastDeck||entrancePose()
@@ -513,7 +560,8 @@ function act(name){
  let [cmd,k,arg]=name.split(':')
  switch(cmd){
   case 'menu':case 'help':showMenu(cmd);return
-  case 'close':modal.hidden=true;return
+  case 'close':modal.hidden=true;funNear=null;return
+  case 'fun':funAct(k);return
   case 'new':putAt=H.design(k);showMenu('replace');return
   case 'replace':switchPlan(putAt);return
   case 'onsite':{
@@ -981,6 +1029,7 @@ function tick(t){
  let dt=L.clamp((t-when)/1000,0,.085);when=t
  let axis=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),side=axis('KeyD','KeyA')+joystick[0],ahead=axis('KeyW','KeyS')-joystick[1],yaw=axis('ArrowRight','ArrowLeft'),pitch=axis('ArrowUp','ArrowDown')
  if(!modal.hidden)return
+ if(t-funTimer>250){funTimer=t;funScan()}
  if(running&&!drag&&t-lastHour>8000){lastHour=t;stepPlant(1)}
  if(walking&&(side||ahead)&&serviceId){serviceId=null;fieldPanel()}
  if(walking&&(side||ahead)&&player.seated){returnToDeck();refresh()}

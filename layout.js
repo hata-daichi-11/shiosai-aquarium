@@ -37,8 +37,11 @@ function wallMap(m){
  }
  return walls
 }
-const itemNames={pool:'プール',plant:'ろ過設備',stand:'観客席',tank:'水槽',tree:'植栽',bench:'ベンチ',counter:'受付カウンター',sign:'フロアサイン'}
-const sizes={pool:[16,10,1.09],plant:[4,3,2.52],stand:[10,5,2.76],tank:[3,2,2.1],tree:[1,1,2.3],bench:[2,1,.48],counter:[4,1,1.06],sign:[1,1,1.85]}
+const itemNames={pool:'プール',plant:'ろ過設備',stand:'観客席',tank:'水槽',tree:'植栽',bench:'ベンチ',counter:'受付カウンター',sign:'フロアサイン',couple:'カップルシート',photo:'撮影スポット',gacha:'ガチャガチャ'}
+const sizes={pool:[16,10,1.09],plant:[4,3,2.52],stand:[10,5,2.76],tank:[3,2,2.1],tree:[1,1,2.3],bench:[2,1,.48],counter:[4,1,1.06],sign:[1,1,1.85],couple:[2,1,1.5],photo:[3,1,2.8],gacha:[4,1,2.2]}
+// お楽しみスポットの正面の向き（rot ごと）：0 南、1 西、2 北、3 東。背中を壁に付けて置く
+const FRONT=[[0,1],[-1,0],[0,-1],[1,0]]
+const funFront=o=>FRONT[o.rot]
 const newItem=(kind,x,z,o={})=>({kind,x,z,w:sizes[kind][0],d:sizes[kind][1],h:sizes[kind][2],rot:0,tone:0,...o})
 // 水槽の中を通るアクリルのトンネル（o.tube：管の中心の x。手前のガラスから奥へ）：管の中は歩ける
 const TUBE_HALF=2.75
@@ -778,4 +781,4 @@ function validateProject(m){
  })
 }
 
-export {creekFrame,creekOutline,cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {FRONT,funFront,creekFrame,creekOutline,cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}

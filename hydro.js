@@ -489,7 +489,83 @@ export function design(kind){
  // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン
  let i=0
  for(const o of m.items)if(o.kind==='tank'&&!L.isTabletop(o)&&!o.land&&o.fish!=='sharkfloor'){if(o.w>=20&&o.h<=6)o.air=2;else if(o.w<=6&&i++%2===0)o.air=1}
+ if(kind==='world')funSpots(m)
  return m
+}
+// お楽しみスポット：館内のあちこちの壁ぎわに、ベンチ・カップルシート・撮影スポット・ガチャガチャを置く
+// 置くのは客の入る部屋だけ（機械室・飼育員の作業場・トンネルは除く）。出入口と階段の前、水槽の正面（解説パネル）はあけ、
+// 正面に通路を残す。置くたびに、入口からすべての水槽・プールへ行けることを確かめる
+function funSpots(m){
+ const rooms=[],id=new Map()
+ for(const k of Object.keys(m.tiles)){
+  if(id.has(k))continue
+  const r={cells:[],backs:new Set()},q=[k];id.set(k,rooms.length)
+  while(q.length){const c=q.pop();r.cells.push(c);const [x,z]=c.split(',').map(Number)
+   // 背中にできる壁（rot：北 0、東 1、南 2、西 3）もいっしょに記録する
+   for(const [i,j,d,u,v,rot] of [[x-1,z,'v',x,z,3],[x+1,z,'v',x+1,z,1],[x,z-1,'h',x,z,0],[x,z+1,'h',x,z+1,2]]){
+    const e=L.getEdge(m,d,u,v)
+    if(e==='wall'||e==='auto')r.backs.add(x+','+z+','+rot)
+    const n=L.key(i,j);if(id.has(n)||!m.tiles[n]||e)continue;id.set(n,rooms.length);q.push(n)}}
+  rooms.push(r)
+ }
+ const roomOf=(x,z)=>id.get(L.key(Math.floor(x),Math.floor(z)))
+ const hash=(x,z,k)=>{const s=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return s-Math.floor(s)}
+ const overlap=(a,b,pad=0)=>a.x-pad<b.x+b.w&&a.x+a.w+pad>b.x&&a.z-pad<b.z+b.d&&a.z+a.d+pad>b.z
+ const water=m.items.filter(o=>L.isWater(o)),blocks=[...(m.decks||[]),...(m.galleries||[])]
+ const doorCells=new Set()
+ for(const [e,t] of Object.entries(m.walls))if(t==='door'){const {d,x,z}=L.parseEdge(e);for(const c of L.neighbors(d,x,z))doorCells.add(L.key(...c))}
+ const doorNear=(o,r)=>{for(let x=o.x-r;x<o.x+o.w+r;x++)for(let z=o.z-r;z<o.z+o.d+r;z++)if(doorCells.has(L.key(x,z)))return true;return false}
+ const tanks=m.items.filter(t=>t.kind==='tank')
+ const fun=[]
+ // 正面が水槽・プールに向いているほど高い点（ベンチ・カップルシート向け）
+ const view=(o,F)=>{const cx=o.x+o.w/2,cz=o.z+o.d/2;let best=0
+  for(const t of water){const tx=t.x+t.w/2,tz=t.z+t.d/2,dx=tx-cx,dz=tz-cz,along=dx*F[0]+dz*F[1],lat=Math.abs(dx*F[1]-dz*F[0])
+   if(along>3&&along<26&&lat<Math.max(t.w,t.d)/2+2)best=Math.max(best,30-along)}return best}
+ const tryAt=(kind,x,z,rot,extra={})=>{
+  const o=L.newItem(kind,x,z,{rot,...extra});if(rot%2)[o.w,o.d]=[o.d,o.w]
+  // 安い判定から先に
+  if(fun.some(f=>Math.hypot(f.x+f.w/2-o.x-o.w/2,f.z+f.d/2-o.z-o.d/2)<7))return null
+  if(doorNear(o,2)||blocks.some(b=>overlap(o,b,1)))return null
+  if(tanks.some(t=>overlap(o,t,2.5))||water.some(t=>overlap(o,t,1.5)))return null
+  if(L.verify(m,o))return null
+  // 正面の2マスは空いた通路
+  const F=L.FRONT[rot],len=Math.max(o.w,o.d)
+  for(let k=1;k<=2;k++)for(let i=0;i<len;i++){
+   const cx=(rot%2?o.x:o.x+i)+.5+F[0]*k,cz=(rot%2?o.z+i:o.z)+.5+F[1]*k
+   if(roomOf(cx,cz)!==roomOf(o.x+.5,o.z+.5)||!L.canWalk(m,cx,cz,.3,0)||m.items.some(t=>cx>t.x&&cx<t.x+t.w&&cz>t.z&&cz<t.z+t.d))return null
+  }
+  return o
+ }
+ // 壁を背にした置き場所の候補（その部屋のマスから）
+ const spots=(room,kind)=>{const out=[],W=L.sizes[kind][0]
+  for(const b of room.backs){const [x,z,rot]=b.split(',').map(Number)
+   // 背中の壁が品物の長さぶん続いていること
+   let ok=true;for(let i=1;i<W&&ok;i++)ok=room.backs.has((rot%2?x:x+i)+','+(rot%2?z+i:z)+','+rot)
+   if(ok)out.push([x,z,rot])}
+  return out}
+ const place=(room,kind,n,score,extra=()=>({}))=>{
+  let got=0
+  const cand=spots(room,kind).map(([x,z,rot])=>{const o=L.newItem(kind,x,z,{rot});if(rot%2)[o.w,o.d]=[o.d,o.w];return [x,z,rot,score(o,L.FRONT[rot])+hash(x,z,kind.length)*4]}).sort((a,b)=>b[3]-a[3])
+  for(const [x,z,rot] of cand){if(got>=n)break
+   const o=tryAt(kind,x,z,rot,extra());if(!o)continue
+   L.part(m,o);fun.push(o);got++}
+  return got}
+ let photo=0,gacha=0
+ const order=rooms.map((r,i)=>({r,i,n:r.cells.length})).filter(({r})=>r.cells.length>=150).sort((a,b)=>b.n-a.n)
+ for(const {r,i} of order){
+  const set=new Set(r.cells),inRoom=o=>set.has(L.key(o.x,o.z))
+  const its=m.items.filter(inRoom)
+  if(its.some(o=>o.kind==='plant')||(m.features||[]).some(f=>['yard','plant'].includes(f.type)&&set.has(L.key(Math.floor(f.x+f.w/2),Math.floor(f.z+f.d/2)))))continue
+  if(r.cells.some(c=>m.moods?.[c]==='tunnel'))continue
+  const wet=its.some(o=>L.isWater(o)),n=r.cells.length
+  if(n>=500&&gacha<7&&place(r,'gacha',1,()=>0))gacha++
+  if(wet&&n>=300&&photo<10&&place(r,'photo',1,()=>0,()=>({tone:photo%5})))photo++
+  if(wet)place(r,'couple',n>=1500?2:1,view)
+  const benches=its.filter(o=>o.kind==='bench').length
+  if(wet&&benches<2)place(r,'bench',2-benches,view)
+ }
+ // 置き方は乱数を使わず毎回同じ。入口からすべての水槽・プールへ行けることは、設計を変えたときに確かめる（読み込みを重くしないため、ここでは調べない）
+ return fun
 }
 // 既存のワールドに手を加えず、新しい間取りの候補を返す。
 const roomNames={

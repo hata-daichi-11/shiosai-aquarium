@@ -1,4 +1,5 @@
 import * as Marine from './marine.js'
+import {drawFun} from './fish/fun.js'
 import {report} from './hydro.js'
 import {SoftwareRenderer} from './soft.js'
 import * as T from './three.js'
@@ -167,7 +168,7 @@ class Museum{
   this.core=new T.Group();this.top=new T.Group();this.inner=new T.Group();this.ghost=new T.Group();this.guides=new T.Group()
   this.scene.add(this.light,this.sun,this.fill,this.core,this.top,this.inner,this.guides,this.ghost)
   this.mats={wash:wallWash(),board:texture('grid'),tile:texture('tile'),stone:std(0xffffff),oak:texture('wood'),steel:std(0xffffff,.28,.41),lit:solid(0xffffff),glass:glassMat(),leaf:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})}
-  this.shapes={cube:new T.BoxGeometry(1,1,1),sheet:new T.PlaneGeometry(1,1),pot:new T.CylinderGeometry(.5,.39,1,26),cyl:new T.CylinderGeometry(.5,.5,1,20),leaf:leafGeom()}
+  this.shapes={cube:new T.BoxGeometry(1,1,1),sheet:new T.PlaneGeometry(1,1),pot:new T.CylinderGeometry(.5,.39,1,26),cyl:new T.CylinderGeometry(.5,.5,1,20),leaf:leafGeom(),ball:new T.SphereGeometry(.5,18,12),ring:new T.TorusGeometry(.5,.045,10,48)}
   Marine.prepare(this)
   for(let m of [...Object.values(this.mats),...Object.values(this.shapes)])m.userData.keep=true
   let plane=new T.Mesh(new T.PlaneGeometry(152,152),this.mats.board);plane.rotation.x=-half;plane.position.y=-.37;plane.receiveShadow=true;this.scene.add(plane)
@@ -507,6 +508,7 @@ class Museum{
     this.graphic(plaque,X,f*.575+.052,Z+s*(d/2-.03),Math.min(.8,w*.81),Math.min(f*.47,.235),s>0?0:Math.PI)
    }
   }
+  if(kind==='couple'||kind==='photo'||kind==='gacha'){drawFun(this,o);return}
   if(kind==='tree'){
    box(0,.33,0,.77,.66,.77,0xecede3,'stone','pot')
    box(0,.66,0,.706,.025,.706,0x3d3832,'stone','cyl')
