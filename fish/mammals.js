@@ -620,6 +620,8 @@ export class Pod {
       this.spl = new Splash(root, pool, U)
       this.contact = new Contact(this)
     }
+    // 水面の航跡：水面のプールの枠（8つ）を、生き物の群れごとに分けて使う
+    if (U?.uWake) { this.ws0 = U.wakeN || 0; U.wakeN = Math.min(8, this.ws0 + n); this.wsN = U.wakeN - this.ws0 }
     const parts = animalParts(key)
     this.attach(parts)
   }
@@ -934,6 +936,17 @@ export class Pod {
       if (lines) lines[i].matrix.copy(this.mat)
     }
     this.im.needsUpdate = true; this.swA.needsUpdate = true
+    if (this.wsN) {
+      const W = this.U.uWake.value, S = this.U.uWakeS.value
+      for (let k = 0; k < this.wsN; k++) {
+        const i = k, L = this.size[i], st = this.st[i], dy = this.surf - P[i * 3 + 1]
+        // 水面に近いほど強く（空中・陸の上では出ない）
+        const on = st === LEAP || st === REST || st === HAUL && dy < 0 ? 0 : clamp(1 - dy / (L * .55), 0, 1)
+        const sp = this.s[i] * Math.cos(this.ps[i])
+        W[this.ws0 + k].set(P[i * 3], P[i * 3 + 2], Math.cos(this.th[i]) * sp, -Math.sin(this.th[i]) * sp)
+        S[this.ws0 + k].set(L, this.shown === false ? 0 : on, 0, 0)
+      }
+    }
   }
   show(v) { if (this.shown === v) return; this.shown = v; for (const m of this.meshes) m.visible = v; if (this.spl) this.spl.layer.visible = v }
   dispose() { this.dead = true; for (const m of this.meshes) { this.root.remove(m); m.material?.dispose?.() } this.meshes = []; this.spl?.dispose() }

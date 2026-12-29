@@ -82,6 +82,7 @@ GitHub Pages で公開する場合は、リポジトリの Settings → Pages �
 | 岩の壁と熱帯雨林の地面の質感（mossy_rock、brown_mud_leaves_01：Rob Tuytel） | Poly Haven（CC0） |
 
 Three.js は MIT ライセンスです（`tank/lib/LICENSE`）。
+水面の細かいさざ波の法線テクスチャ（`tank/textures/waternormals.jpg`）は three.js の例のもので、同じく MIT ライセンスです。
 
 ## しおさい全館（廊下でつないだ館）
 

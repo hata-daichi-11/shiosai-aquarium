@@ -189,79 +189,187 @@ export function volumeMaterials(U) {
 /* ---------- 水面 ---------- */
 // さざ波は規則的な波（sin の重ね合わせ）ではなく、流れていく雑音の重ね合わせ：同じ模様の繰り返しが見えない
 // 上から見ると、屋外は空、屋内は天井（暗め）と照明を映す。浅い角度ほどよく映し、真上からは透けて中が見える
-function surfaceMaterial(U) {
-  U.uHits={value:Array.from({length:4},()=>new T.Vector4(0,0,-5,0))}
+// 水面の高さ：向きと長さの違う波の重ね合わせ（短い波ほど速く進む：深い水の波の速さ）、
+// 生き物の航跡（ケルビン波：後ろへ 19.5° の V 字に開く）、しぶきの輪の波。頂点を上下させ、法線も同じ式から
+const WAVES = `
+uniform vec4 uWake[8], uWakeS[8], uHits[4]; uniform float uCalm, uFine; uniform vec2 uWind;
+float waveH(vec2 p, float t, float fine){
+  float h = 0.0;
+  for (int i = 0; i < NWAVE; i++) {
+    float fi = float(i), u = fi / float(NWAVE - 1);
+    // 風の向きのまわりに広がる向き（屋内は風がないので、どの向きにも）
+    float ang = atan(uWind.y, uWind.x) + (fract(fi * .618 + .13) - .5) * mix(6.2832, 2.2, length(uWind));
+    vec2 d = vec2(cos(ang), sin(ang));
+    float lam = mix(3.6, .32, u), k = 6.2832 / lam, w = sqrt(9.81 * k);
+    float A = uCalm * .042 / k * (.45 + 1.1 * fract(fi * .754 + .31)) * (i > NWAVE / 2 ? fine : 1.0);
+    h += A * sin(k * dot(d, p) - w * t + fi * 1.93);
+  }
+  // 生き物の航跡
+  for (int i = 0; i < NWAKE; i++) {
+    vec4 W = uWake[i], S = uWakeS[i];
+    if (S.y <= 0.0) continue;
+    vec2 q = p - W.xy; float sp = length(W.zw), L = S.x, r2 = dot(q, q);
+    if (r2 > L * L * 64.0) continue;
+    // 体の上の盛り上がりと、体のまわりのくぼみ
+    h += S.y * L * .012 * (exp(-r2 / (L * L * .05)) - .5 * exp(-r2 / (L * L * .3)));
+    if (sp < .15) continue;
+    vec2 dir = W.zw / sp; float along = -dot(q, dir), lat = abs(dot(q, vec2(-dir.y, dir.x)));
+    if (along <= 0.0) { h += S.y * L * .01 * exp(-(along * along + lat * lat) / (L * L * .03)) * min(sp / 2.0, 1.0); continue; }
+    float kk = 9.81 / max(sp * sp, .6), edge = lat - along * .354;
+    float amp = S.y * .035 * sqrt(min(L, 6.0)) * min(sp / 2.5, 1.2) * exp(-along / (L * 5.0));
+    float tr = cos(kk * along) * smoothstep(L * .3, -L * .6, edge) * .55;
+    float dv = cos(kk * 1.7 * (along * .55 + lat)) * exp(-edge * edge / (L * L * .06 + .05));
+    h += amp * (tr + dv);
+  }
+  // しぶきの輪の波：外へ広がりながら弱まる
+  for (int i = 0; i < 4; i++) {
+    vec4 hh = uHits[i]; float age = uTime - hh.z;
+    if (hh.w > 0.0 && age >= 0.0 && age < 3.5) {
+      float r = length(p - hh.xy), q = r - age * 2.6;
+      h += hh.w * .09 * cos(q * 7.0) * exp(-2.2 * q * q - .8 * age) * (1.0 - smoothstep(2.4, 3.5, age)) / (1.0 + r * .35);
+    }
+  }
+  return h;
+}`
+// 細かいさざ波：three.js の水面の法線テクスチャ（MIT ライセンス）を2枚、向きと速さを変えて流す
+let NRM = null
+function waterNormals() {
+  if (!NRM) {
+    NRM = new T.TextureLoader().load(new URL('../tank/textures/waternormals.jpg', import.meta.url).href)
+    NRM.wrapS = NRM.wrapT = T.RepeatWrapping
+  }
+  return NRM
+}
+function surfaceMaterial(U, o = {}) {
+  U.uHits = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, -5, 0)) }
+  U.uWake = { value: Array.from({ length: 8 }, () => new T.Vector4()) }
+  U.uWakeS = { value: Array.from({ length: 8 }, () => new T.Vector4()) }
+  U.wakeN = 0
   if (!U.uSky) U.uSky = { value: 0 }
+  U.uCalm = { value: o.calm ?? .5 }
+  U.uWind = { value: new T.Vector2(...(o.wind || [0, 0])) }
+  U.uFine = { value: o.fine ?? 1 }
+  U.uRim = { value: o.rim ?? 0 }
+  const round = o.round ? new T.Vector3(...o.round) : new T.Vector3(0, 0, 0)
+  const lite = !!globalThis.shiosaiLite
+  const defs = `#define NWAVE ${lite ? 5 : 9}\n#define NWAKE ${lite ? 4 : 8}\n`
   return new T.ShaderMaterial({
-    uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
-    vertexShader: `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec4 uHits[4]; uniform float uTime, uCausS, uSky; uniform vec3 uLampCol, uLDir; varying vec3 vWP; ${CAUSTIC}${VNOISE}${WATER}
-      float hgt(vec2 p, float t, float fine){
-        float h = vnoise(vec3(p * .55 + vec2(t * .09, t * .05), t * .12)) * .9;
-        h += vnoise(vec3(p * 1.6 + vec2(-t * .16, t * .11), t * .2 + 3.0)) * .45;
-        h += vnoise(vec3(p * 4.2 + vec2(t * .3, -t * .22), t * .35 + 7.0)) * .22 * fine;
-        h += vnoise(vec3(p * 9.5 + vec2(-t * .5, t * .4), t * .6 + 11.0)) * .1 * fine;
-        return h;
+    uniforms: { ...U, uRound: { value: round }, uNrm: { value: waterNormals() } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: `${defs}uniform float uTime; varying vec3 vWP; ${WAVES}
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0);
+        float far = clamp(9.0 / length(cameraPosition - w.xyz), 0.0, 1.0);
+        w.y += waveH(w.xz, uTime, 0.0) * mix(.35, 1.0, far);
+        vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `${defs}uniform float uTime, uCausS, uSky, uRim; uniform vec3 uLampCol, uLDir, uRound; uniform sampler2D uNrm; varying vec3 vWP; ${CAUSTIC}${VNOISE}${WATER}${WAVES}
+      vec2 fineN(vec2 p, float t){
+        vec2 a = texture2D(uNrm, p * .23 + vec2(t * .021, t * .013)).rg, b = texture2D(uNrm, p * .41 * mat2(.8, -.6, .6, .8) - vec2(t * .017, -t * .026)).rg;
+        vec2 c = texture2D(uNrm, p * .07 + vec2(-t * .008, t * .006)).rg;
+        return (a + b - 1.0) * .7 + (c - .5) * .8;
       }
-      vec3 rip(vec2 p, float t, float fine){
-        float e = .03, h0 = hgt(p, t, fine);
-        float hx = hgt(p + vec2(e, 0.0), t, fine), hz = hgt(p + vec2(0.0, e), t, fine);
-        return normalize(vec3(-(hx - h0) / e * .085, 1.0, -(hz - h0) / e * .085));
+      vec3 env(vec3 r){
+        vec3 e;
+        if (uSky > .5) {
+          // 空：地平線は白っぽく、上ほど青い。雲のむら。太陽のきらめき
+          e = mix(vec3(.80, .87, .92), vec3(.30, .52, .78), smoothstep(.0, .65, r.y));
+          vec2 cl = r.xz / max(r.y, .08) * 1.3 + uTime * .01;
+          e = mix(e, vec3(.93, .95, .97), smoothstep(.55, .8, vnoise(vec3(cl, 1.0))) * .55 * smoothstep(.02, .3, r.y));
+          vec3 sd = normalize(-uLDir);
+          e += vec3(1.0, .95, .85) * (pow(max(dot(r, sd), 0.0), 1400.0) * 9.0 + pow(max(dot(r, sd), 0.0), 60.0) * .3);
+          // まわりの観客席や建物：浅い角度では空ではなく、まわりの暗い色を映す
+          e = mix(vec3(.13, .17, .23) + vec3(.05, .07, .1) * vnoise(vec3(r.xz * 9.0, 2.0)), e, smoothstep(uRim - .03, uRim + .07, r.y));
+        } else {
+          // 天井：暗め。照明の列が細長く揺れて映る
+          e = mix(vec3(.05, .065, .08), vec3(.30, .34, .37), smoothstep(-.05, .7, r.y));
+          float lamp = pow(max(sin(r.x * 7.0 + vWP.x * .25) * sin(r.z * 5.0 + vWP.z * .2), 0.0), 30.0) * smoothstep(.3, .8, r.y);
+          e += uLampCol * lamp * 1.8;
+        }
+        return e;
       }
       void main(){
+        if (uRound.z > 0.0 && length(vWP.xz - uRound.xy) > uRound.z) discard;
         float dist = length(cameraPosition - vWP);
-        // 遠くの水面は細かいさざ波を弱める（細かい模様がちらつかないように）
-        float far = clamp(6.0 / dist, .15, 1.0);
-        vec3 n = rip(vWP.xz, uTime, far);
-        // 各プールの最後の4接触。波頭を移動させ、水面の法線と反射を一緒に揺らす
-        for(int i=0;i<4;i++){
-          vec4 h=uHits[i]; float age=uTime-h.z;
-          if(h.w>0. && age>=0. && age<3.){
-            vec2 delta=vWP.xz-h.xy; float r=length(delta), q=r-age*2.85;
-            n.xz+=delta/max(.05,r)*h.w*.45*cos(q*10.)*
-              exp(-3.*q*q-.95*age)*(1.-smoothstep(2.,3.,age));
-          }
-        }
-        n = normalize(vec3(n.x * mix(.35, 1.0, far), n.y, n.z * mix(.35, 1.0, far)));
+        // 遠くの水面は細かいさざ波を弱める（ちらつかないように）
+        float far = clamp(7.0 / dist, .12, 1.0);
+        float e = .02 + dist * .002, t = uTime;
+        float h0 = waveH(vWP.xz, t, far);
+        float hx = waveH(vWP.xz + vec2(e, 0.0), t, far);
+        float hz = waveH(vWP.xz + vec2(0.0, e), t, far);
+        vec3 n = vec3(-(hx - h0) / e, 1.0, -(hz - h0) / e);
+        // 遠くは細かいさざ波をぼかす（ちらつかないよう、弱める）
+        n.xz += fineN(vWP.xz, t) * .16 * uFine * (.25 + .75 * uCalm) * mix(.35, 1.0, far);
+        n = normalize(n);
         vec3 v = normalize(cameraPosition - vWP);
         bool below = cameraPosition.y < vWP.y;
-        if (below) n = -n;
-        float c = clamp(dot(v, n), 0.0, 1.0);
+        // 航跡の白い泡：生き物のすぐ後ろ
+        float foam = 0.0;
+        for (int i = 0; i < NWAKE; i++) {
+          vec4 W = uWake[i], S = uWakeS[i]; if (S.y <= 0.0) continue;
+          float sp = length(W.zw); vec2 q = vWP.xz - W.xy, dir = sp > .01 ? W.zw / sp : vec2(1.0, 0.0);
+          float along = -dot(q, dir), lat = abs(dot(q, vec2(-dir.y, dir.x))), L = S.x;
+          foam += S.y * smoothstep(1.2, 3.5, sp) * exp(-lat * lat / (L * L * .025 + along * .04 * L)) * exp(-max(along, 0.0) / (L * 1.6)) * step(-L * .45, along);
+        }
+        foam = clamp(foam * (.6 + .8 * vnoise(vec3(vWP.xz * 3.0, t * .8))), 0.0, .85);
         vec3 col; float a;
         if (!below) {
+          float c = clamp(dot(v, n), 0.0, 1.0);
           float F = .02 + .98 * pow(1.0 - c, 5.0);
-          vec3 r = reflect(-v, n);
-          vec3 env;
-          if (uSky > .5) {
-            // 空：地平線は白っぽく、上ほど青い。太陽のきらめき
-            env = mix(vec3(.80, .87, .92), vec3(.30, .52, .78), smoothstep(.0, .65, r.y));
-            vec3 sd = normalize(-uLDir);
-            env += vec3(1.0, .95, .85) * (pow(max(dot(r, sd), 0.0), 900.0) * 6.0 + pow(max(dot(r, sd), 0.0), 40.0) * .25);
-          } else {
-            // 天井：壁と天井は暗め、照明の列が細長く揺れて映る
-            env = mix(vec3(.05, .065, .08), vec3(.30, .34, .37), smoothstep(-.05, .7, r.y));
-            float lamp = pow(max(sin(r.x * 7.0 + vWP.x * .25) * sin(r.z * 5.0 + vWP.z * .2), 0.0), 30.0) * smoothstep(.3, .8, r.y);
-            env += uLampCol * lamp * 1.6;
-          }
-          // 水の中から上がってくる色（真上から見たとき）：深いほど濃い
-          vec3 body = mix(uScat, uScatTop, .35) * .55;
-          col = mix(body, env, F);
-          a = clamp(mix(.18, 1.0, F), 0.0, .95);
-          // 波の山のわずかな明るさ
-          col += uLampCol * max(n.y - .985, 0.0) * 4.0 * (1.0 - F);
+          vec3 r = reflect(-v, n); r.y = abs(r.y);
+          // 水の中から上がってくる色：波の斜面ほど少し明るい（光が波を通り抜ける）
+          vec3 body = mix(uScat, uScatTop, .35) * .55 + uScatTop * .18 * clamp(1.0 - n.y * 1.0 + .02, 0.0, 1.0) * 8.0;
+          col = mix(body, env(r), F);
+          a = clamp(mix(.16, 1.0, F), 0.0, .95);
+          col = mix(col, vec3(.92, .96, .98) * (uSky > .5 ? 1.0 : .75), foam); a = max(a, foam);
         } else {
-          // ガラス越しに見上げると：浅い角度では水中の景色を映す銀色の膜（全反射）
-          float tir = smoothstep(.62, .4, c);
-          float cs = mix(.35, caustic(vWP.xz * uCausS * .7, uTime * .5), far);
-          col = mix(uScatTop * 1.3 + uLampCol * cs * .25, uScatTop * 2.2 + uLampCol * .35, tir);
-          if (uSky > .5) col += vec3(.55, .7, .85) * (1.0 - tir) * .5;
+          n = -n;
+          float c = clamp(dot(v, n), 0.0, 1.0);
+          // 水の中から見上げると：真上の円（スネルの窓）の中は空や天井が明るく見え、外は水の中の景色を映す鏡（全反射）
+          vec3 tr = refract(-v, n, 1.333);
+          float win = dot(tr, tr) > 0.0 ? smoothstep(.0, .12, -tr.y) * smoothstep(.0, .06, dot(tr, tr)) : 0.0;
+          float cs = mix(.35, caustic(vWP.xz * uCausS * .7, t * .5), far);
+          vec3 mirror = mix(uScat, uScatTop, .55) * 1.25 + uLampCol * cs * .12;
+          vec3 through = env(normalize(vec3(tr.x, abs(tr.y), tr.z))) * 1.15 + uLampCol * .12;
+          col = mix(mirror, through, win);
+          col = mix(col, vec3(.85, .92, .95), foam * .6);
           col = waterTint(col, vWP);
-          a = .45 + .45 * tir;
+          a = mix(.88, .62, win);
         }
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`
   })
+}
+// 水面の板：波で上下させるので、細かく分ける（携帯は粗く）
+function surfaceGeo(w, d) {
+  const lite = globalThis.shiosaiLite, cell = lite ? 1.1 : .55, max = lite ? 70 : 150
+  return new T.PlaneGeometry(w, d, Math.max(4, Math.min(max, Math.round(w / cell))), Math.max(4, Math.min(max, Math.round(d / cell))))
+}
+
+/* ---------- 水の中を漂う細かい粒：水がゆっくり流れているのが見える ---------- */
+function driftMotes(wbox, U, n) {
+  const lite = globalThis.shiosaiLite, N = Math.round(n * (lite ? .4 : 1))
+  if (N < 4) return null
+  const size = wbox.max.clone().sub(wbox.min), pos = new Float32Array(N * 3), seed = new Float32Array(N)
+  for (let i = 0; i < N; i++) { pos[i * 3] = Math.random(); pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random(); seed[i] = Math.random() }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(seed, 1))
+  const m = new T.ShaderMaterial({
+    uniforms: { ...U, uMin: { value: wbox.min.clone() }, uSize: { value: size } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `uniform float uTime; uniform vec3 uMin, uSize; attribute float aS; varying float vA; varying vec3 vWP;
+      void main(){
+        // ゆっくりした流れ（ポンプの水の回り）と、粒ごとの小さなゆらぎ。箱の中でくり返す
+        vec3 f = position + vec3(uTime * (.006 + aS * .006), sin(uTime * .05 + aS * 40.0) * .01 - uTime * .0015, uTime * .003 * (aS - .5));
+        f += vec3(sin(uTime * .4 + aS * 17.0), sin(uTime * .33 + aS * 29.0), cos(uTime * .37 + aS * 11.0)) * .25 / uSize;
+        vec3 w = uMin + fract(f) * uSize; vWP = w;
+        vec4 mv = viewMatrix * vec4(w, 1.0);
+        vA = smoothstep(18.0, 2.0, -mv.z) * smoothstep(.0, .02, fract(f.x)) * (1.0 - smoothstep(.98, 1.0, fract(f.x)));
+        gl_PointSize = clamp(26.0 * (.5 + aS) / -mv.z, 1.0, 5.0);
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uLampCol; varying float vA; varying vec3 vWP; ${WATER}
+      void main(){ float r = length(gl_PointCoord - .5) * 2.0; if (r > 1.0) discard;
+        vec3 sc; vec3 Tr = waterT(vWP, sc);
+        gl_FragColor = vec4(uLampCol * .28 * (1.0 - r * r) * vA * tMean(Tr), 1.0); }`
+  })
+  const p = new T.Points(g, m); p.frustumCulled = false; p.renderOrder = 2.2
+  return p
 }
 
 /* ---------- 水槽のガラス：館内の色付きガラスの代わりに、澄んだ厚いガラス ---------- */
@@ -506,10 +614,11 @@ export function makeTank(o, theme, opt = {}) {
   const [absorb, scatter] = volumeMaterials(U)
   const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
   v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
-  const surf = new T.Mesh(new T.PlaneGeometry(size.x, size.z), surfaceMaterial(U))
+  const surf = new T.Mesh(surfaceGeo(size.x, size.z), surfaceMaterial(U, { calm: o.h >= 6 ? .45 : .3 }))
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   const floor = sandFloor(wbox, theme, U, o.id * 31 + 7)
   grp.add(v1, v2, surf, floor)
+  const motes = driftMotes(wbox, U, Math.min(700, size.x * size.y * size.z * .35)); if (motes) grp.add(motes)
   // 水槽の中を通るトンネル：手前のガラスから奥へ、アクリルの管。管の中は空気（水の描き方で抜く）、砂と岩も管の下には置かない
   let tubeInfo = null
   if (o.tube != null) {
@@ -579,7 +688,7 @@ export function makeTank(o, theme, opt = {}) {
     dispose() {
       alive = false
       // 岩や水草のスキャンの形は、ほかの水槽と共有しているので捨てない
-      boxGeo.dispose(); surf.geometry.dispose(); floor.geometry.dispose()
+      boxGeo.dispose(); surf.geometry.dispose(); floor.geometry.dispose(); motes?.geometry.dispose()
       grp.removeFromParent()
     }
   }
@@ -623,7 +732,7 @@ export function makePool(o, outdoor = false, win = null) {
   const [absorb, scatter] = volumeMaterials(U)
   const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
   v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
-  const surf = new T.Mesh(o.round ? new T.CircleGeometry(RR, 96) : new T.PlaneGeometry(size.x, size.z, 1, 1), surfaceMaterial(U))
+  const surf = new T.Mesh(o.round ? surfaceGeo(RR * 2, RR * 2) : surfaceGeo(size.x, size.z), surfaceMaterial(U, { calm: outdoor ? 1 : .55, wind: outdoor ? [.8, .35] : [0, 0], round: o.round ? [mid.x, mid.z, RR] : null, rim: o.show ? .3 : .1 }))
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, wbox.max.y, mid.z); surf.renderOrder = 2.5
   // タイル張りの底と内壁（1枚 .5 m）
   const geos = []
@@ -732,7 +841,7 @@ export function makeTunnel(t, theme, side) {
   const [absorb, scatter] = volumeMaterials(U)
   const v1 = new T.Mesh(boxGeo, absorb), v2 = new T.Mesh(boxGeo, scatter)
   v1.position.copy(mid); v2.position.copy(mid); v1.renderOrder = 1; v2.renderOrder = 1.5
-  const surf = new T.Mesh(new T.PlaneGeometry(size.x, size.z), surfaceMaterial(U))
+  const surf = new T.Mesh(surfaceGeo(size.x, size.z), surfaceMaterial(U, { calm: .4 }))
   surf.rotation.x = -Math.PI / 2; surf.position.set(mid.x, H, mid.z); surf.renderOrder = 2.5
   grp.add(v1, v2, surf)
   // 両側の砂地と岩（管のすぐ脇まで）
