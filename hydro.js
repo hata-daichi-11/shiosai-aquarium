@@ -250,7 +250,10 @@ function campus(){
  {const o=poolAt(-24,-93);if(o)Object.assign(o,{x:-18,z:-92,w:36,d:36,depth:10,round:1,shelf:0,show:1,fish:'orca'})
   for(const id of [83,84,85,86,87,88,93,94,95,96,97,98])drop(m.items.find(v=>v.id===id))
   const gaps=[[-.13,.13],[1.44,1.7],[2.99,3.1416],[-3.1416,-2.99],[-1.7,-1.44],[.66,.8],[2.34,2.48],[-.8,-.66],[-2.48,-2.34]]
-  m.features=[...(m.features||[]),{type:'show',plain:1,x:-34,z:-99,w:68,d:53,h:18,rows:8,seatRing:[0,-74,19.6,25.5],gaps,screen:[0,-98.2,16,5,4.2]}]
+  // 席の後ろの高い水槽2つ（屋内ホールのころの名残）はなくす。まわりの壁は 18 m ではなく、席の上に少し出る高さ（10 m）
+  for(const id of [81,82])drop(m.items.find(v=>v.id===id))
+  for(const k of Object.keys(m.heights||{})){const [x,z]=k.split(',').map(Number);if(x>=-34&&x<34&&z>=-99&&z<-46)m.heights[k]=10}
+  m.features=[...(m.features||[]),{type:'show',plain:1,x:-34,z:-99,w:68,d:53,h:10,rows:8,seatRing:[0,-74,19.6,25.5],gaps,screen:[0,-98.2,16,5,4.2]}]
   m.moods={...m.moods,[L.key(0,-60)]:'open'}}
  const galleries=[]
  for(const g of galleries)m.items=m.items.filter(o=>L.isWater(o)||!(o.x<g.x+g.w&&o.x+o.w>g.x&&o.z<g.z+g.d&&o.z+o.d>g.z))
@@ -404,10 +407,38 @@ function campus(){
  m.name='しおさい水族館'
  return m
 }
+// 部屋の中にぽつんと立つ壁や扉の枠（間取りを変えたときの名残）を取る：
+// 辺の片側から反対側へ、壁を越えずに回り込めるなら、その辺は部屋を分けていない。壁は、水槽などが背を付けていなければ取る
+function strayWalls(m){
+ // 壁と扉で区切った床のまとまりに番号を付ける（1回だけ塗り分ける）
+ const comp=new Map();let n=0
+ for(const k0 of Object.keys(m.tiles)){
+  if(comp.has(k0))continue
+  comp.set(k0,++n);const q=[k0.split(',').map(Number)]
+  for(let qi=0;qi<q.length;qi++){
+   const [x,z]=q[qi]
+   for(const [nx,nz,ek] of [[x+1,z,'v,'+(x+1)+','+z],[x-1,z,'v,'+x+','+z],[x,z+1,'h,'+x+','+(z+1)],[x,z-1,'h,'+x+','+z]]){
+    const k=nx+','+nz
+    if(comp.has(k)||!m.tiles[k]||m.walls[ek])continue
+    comp.set(k,n);q.push([nx,nz])
+   }
+  }
+ }
+ const touches=(d,x,z)=>m.items.some(o=>d==='h'?(z===o.z||z===o.z+o.d)&&x>=o.x&&x<o.x+o.w:(x===o.x||x===o.x+o.w)&&z>=o.z&&z<o.z+o.d)
+ for(const k of Object.keys(m.walls)){
+  const [d,xs,zs]=k.split(','),x=+xs,z=+zs,t=m.walls[k]
+  if(t!=='door'&&t!=='wall')continue
+  const a=d==='h'?x+','+(z-1):(x-1)+','+z,b=x+','+z
+  if(!comp.has(a)||comp.get(a)!==comp.get(b))continue
+  if(t==='wall'&&touches(d,x,z))continue
+  delete m.walls[k]
+ }
+}
 // どの設計も、水槽は壁に付ける（卓上水槽を除く）
 export function design(kind){
  const m=build(kind);if(!m||!m.items)return m
  L.backWalls(m)
+ strayWalls(m)
  // 水槽の下を通り抜けるトンネル：奥の壁に出口を開ける
  for(const o of m.items)if(o.tube!=null)for(const z of [o.z,o.z-1,o.z-2])if(m.tiles[L.key(Math.round(o.tube),z-1)])L.partition(m,'h',Math.round(o.tube)-3,z,6,'door')
  // 泡の装置：小さめの水槽はひとつおきにエアストーン、長いサンゴの水槽にはバブルカーテン

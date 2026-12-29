@@ -27,12 +27,15 @@ export function exterior(s, m) {
       const ma = R.moodOf(L.key(...nb[0])), mb = R.moodOf(L.key(...nb[1]))
       if ((ma === 'open') === (mb === 'open')) continue
       A = ma !== 'open'; B = !A
-      if (o.type === 'door') continue
+      // 屋根のない部屋の壁は、となりの屋内の部屋より高いことがある：外壁の仕上げは高いほうの高さまで
+      o.hOpen = R.heightOf(L.key(...(A ? nb[1] : nb[0])))
     } else {
       const mood = R.wallMood(o.d, o.x, o.z)
-      if (mood === 'open' || mood === 'tunnel') continue
+      if (mood === 'tunnel') continue
+      // 屋根のない部屋（スタジアムなど）のまわりの壁：部屋の側から見える面を仕上げる
+      if (mood === 'open') { o.hOpen = R.heightOf(L.key(...(A ? nb[0] : nb[1]))); A = !A; B = !B; o.only = 1 }
     }
-    const inside = A ? nb[0] : nb[1], H = R.heightOf(L.key(...inside)) ?? m.ceiling
+    const inside = A ? nb[0] : nb[1], H = o.only ? o.hOpen : Math.max(R.heightOf(L.key(...inside)) ?? m.ceiling, o.hOpen ?? 0)
     // 外向き：h の辺は z、v の辺は x の向き
     const nx = o.d === 'v' ? (A ? -1 : 1) : 0, nz = o.d === 'h' ? (A ? -1 : 1) : 0
     const cx = o.x + (o.d === 'h' ? .5 : 0), cz = o.z + (o.d === 'v' ? .5 : 0)
@@ -62,7 +65,8 @@ export function exterior(s, m) {
         // 屋根の縁：笠木と、その下の光の線（全部の外壁）
         b('cap', .5, F + .14, H + .28, 1.002, .56, .34)
         if (!low) b('led', .5, F + .29, H - .02, 1.002, .035, .03)
-        if (e.type === 'door') return
+        // 出入口の上（まぐさから屋根まで）もパネルで仕上げる
+        if (e.type === 'door') { if (H > 3.2) b('panel', .5, F + .025, (2.68 + H) / 2, 1.002, H - 2.68, .05); return }
         // 足もとの石の腰壁
         b('plinth', .5, F + .05, solid ? .3 : .08, 1.002, solid ? .6 : .16, .1)
         if (!solid) return
