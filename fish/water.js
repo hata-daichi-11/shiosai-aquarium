@@ -105,7 +105,7 @@ export function tankUniforms(o, wbox) {
     // 光の筋を集める回数（スマホは少なく）
     uSteps: { value: globalThis.shiosaiLite ? 8 : 14 },
     uTube: { value: new T.Vector4(0, 0, 0, 0) },
-    uHex: { value: o.hex ? new T.Vector4(o.x + o.w / 2, o.z + o.d / 2, o.w / 2 - .075, 1) : new T.Vector4(0, 0, 0, 0) }
+    uHex: { value: o.hex ? new T.Vector4(o.x + o.w / 2, o.z + (o.hex === 2 ? 0 : o.d / 2), o.w / 2 - .075, 1) : new T.Vector4(0, 0, 0, 0) }
   }
 }
 

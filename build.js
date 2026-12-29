@@ -306,7 +306,9 @@ class Museum{
   // 水の循環の展示のピット
   for(const f of m.features||[])if(f.type==='cycle')for(let x=f.x;x<f.x+f.w;x++)for(let z=f.z;z<f.z+(f.pit||4);z++)pits.add(L.key(x,z))
   const visible=ta.filter(k=>!pits.has(k))
-  const loft=k=>{const [x,z]=k.split(',').map(Number);return (m.backstage||[]).some(b=>x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)}
+  // 六角柱の水槽（hex 2）の上は屋根を抜く（空の下で飼育員が世話をする）。穴のふちは fish/features.js の帯がふさぐ
+  const hexOpen=m.items.filter(o=>o.hex===2)
+  const loft=k=>{const [x,z]=k.split(',').map(Number);return (m.backstage||[]).some(b=>x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)||hexOpen.some(o=>{const R=o.w/2,dx=x+.5-o.x-R,dz=z+.5-o.z,a=R*.8660254+.6;return dz>-.5&&dz<a&&Math.abs(dx*.8660254+dz*.5)<a&&Math.abs(dx*.8660254-dz*.5)<a})}
   for(let roof of [false,true]){
    // 部屋の照明：日差しの入る部屋は天井を開け（天窓は fish/world.js が描く）、床の色も部屋ごとに変える
    const mood=k=>this.rooms?.moodOf(k)||'normal'
@@ -474,13 +476,13 @@ class Museum{
    for(const s of [-1,1]){box(c,top+.12,s*(d/2-.04),2*R+.3,.24,.12,0x1b2f3c,'steel');box(c,top+.02,s*(d/2+.03),2*R,.03,.04,0x7fe9ff,'lit')}
   }else if(kind==='tank'&&o.hex){
    // 六角柱の水槽：壁から部屋に出ている半分の3面がガラス。角に細い柱、上と下に縁（台とふたは fish/features.js）
-   const tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone],B=o.base||0,R=w/2,a=R*.8660254,f=Math.min(.49,h*.28),gm=this.mats.tankglass?'tankglass':'glass'
+   const tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed,0x9aa36a][o.tone],B=o.base||0,R=w/2,a=R*.8660254,f=Math.min(.49,h*.28),gm=this.mats.tankglass?'tankglass':'glass',Z=o.hex===2?-d/2:0
    for(const th of [Math.PI/6,Math.PI/2,Math.PI*5/6]){
-    const fx=Math.cos(th)*(a-.05),fz=Math.sin(th)*(a-.05),rot=-(th+Math.PI/2)
+    const fx=Math.cos(th)*(a-.05),fz=Z+Math.sin(th)*(a-.05),rot=-(th+Math.PI/2)
     box(fx,B+(h+f)/2,fz,R-.06,h-f,.03,tint,gm,'cube',rot)
     for(const y of [B+f+.05,B+h-.03])box(fx,y,fz,R,.07,.08,0x0d0f12,'steel','cube',rot)
    }
-   for(const th of [0,Math.PI/3,Math.PI*2/3,Math.PI])box(Math.cos(th)*(R-.04),B+(h+f)/2,Math.sin(th)*(R-.04),.07,h-f,.07,0x0d0f12,'steel')
+   for(const th of [0,Math.PI/3,Math.PI*2/3,Math.PI])box(Math.cos(th)*(R-.04),B+(h+f)/2,Z+Math.sin(th)*(R-.04),.07,h-f,.07,0x0d0f12,'steel')
   }else if(kind==='tank'){
    let tint=[0x3dcedf,0x38dac2,0x68a9f0,0xc4e2ed][o.tone]
    let f=Math.min(.49,h*.28),rim=0xb6dce1

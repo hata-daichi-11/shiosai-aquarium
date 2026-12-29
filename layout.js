@@ -43,7 +43,7 @@ const newItem=(kind,x,z,o={})=>({kind,x,z,w:sizes[kind][0],d:sizes[kind][1],h:si
 // 水槽の中を通るアクリルのトンネル（o.tube：管の中心の x。手前のガラスから奥へ）：管の中は歩ける
 const TUBE_HALF=2.75
 // 六角柱の水槽（o.hex）：中心から辺までの距離が a＝R√3/2 の六角形の中
-const inHex=(o,x,z,pad=0)=>{const R=o.w/2,a=R*.8660254,dx=x-o.x-R,dz=z-o.z-o.d/2;return Math.abs(dz)<a+pad&&Math.abs(dx*.8660254+dz*.5)<a+pad&&Math.abs(dx*.8660254-dz*.5)<a+pad}
+const inHex=(o,x,z,pad=0)=>{const R=o.w/2,a=R*.8660254,dx=x-o.x-R,dz=z-o.z-(o.hex===2?0:o.d/2);if(o.hex===2&&dz<-pad)return false;return Math.abs(dz)<a+pad&&Math.abs(dx*.8660254+dz*.5)<a+pad&&Math.abs(dx*.8660254-dz*.5)<a+pad}
 const occupied=(o,x,z,pad=0)=>o.hex?inHex(o,x,z,pad):o.tube!=null&&Math.abs(x-o.tube)+pad<TUBE_HALF-.55&&z>o.z-pad-.5&&z<o.z+o.d+pad+.5?false:o.round?Math.hypot(x-o.x-o.w/2,z-o.z-o.d/2)<o.w/2+pad:x>o.x-pad&&x<o.x+o.w+pad&&z>o.z-pad&&z<o.z+o.d+pad
 function part(m,o){o.id=m.seed++;m.items.push(o);return o}
 function rect(m,x,z,w,d,sty='stone'){

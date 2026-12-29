@@ -72,7 +72,7 @@ const SP = {
   barramundi:{ name: 'バラマンディ', L: .8, v: .4, b: 'solo', lo: 'sub', file: '../barramundi' },
   // 実物スキャンが見つからない2種：3D水槽ページのコードで作った形（tank/species.js）を使う
   whale:     { name: 'ジンベエザメ', L: 8, v: .8, b: 'cruise', lo: 'shark', proc: 'whale', ampK: .7 },
-  manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', proc: 'manta', ray: .11 },
+  manta:     { name: 'ナンヨウマンタ', L: 4, v: .9, b: 'cruise', lo: 'ray', gen: 'manta', ray: .11 },
   // 自由に使える実物スキャンがない2種：コードで作った形（fish/creatures.js）
   turtle:    { name: 'アカウミガメ', L: 1, v: .38, b: 'cruise', lo: 'turtle', gen: 'turtle', ray: .2 },
   mola:      { name: 'マンボウ', L: 1.3, v: .28, b: 'cruise', lo: 'mola', gen: 'mola' },
@@ -87,13 +87,13 @@ const SP = {
 /* ============ 展示テーマ（水槽ごとに選べる） ============
    ref：この数を入れるときの水量の目安(m³)。水槽の水量に合わせて数を増減する */
 const THEMES = {
-  whaleshark: { name: 'ジンベエザメの大水槽', ref: 14000, fish: { whale: 2, manta: 4, sardine: 400, fusilier: 160, katsuo: 40, buri: 18, yellowfin: 8, maguro: 5, hammer: 3, blueshark: 2, tobiei: 3, akaei: 2, nekozame: 2 } },
+  whaleshark: { name: 'ジンベエザメの大水槽', ref: 14000, fish: { whale: 2, sardine: 400, fusilier: 160, katsuo: 40, buri: 18, yellowfin: 8, maguro: 5, hammer: 3, blueshark: 2, tobiei: 8, akaei: 2, nekozame: 2 } },
   kuroshio: { name: '黒潮の回遊魚', ref: 150, fish: { sardine: 260, fusilier: 50, katsuo: 24, buri: 10, yellowfin: 6, maguro: 3, blueshark: 2, hammer: 2, tobiei: 2, akaei: 2, nekozame: 2 } },
   reef:     { name: '岩礁の魚', ref: 12, fish: { fusilier: 14, hatatate: 4, kinchaku: 3, fugu: 3, lionfish: 2, parrot: 2, akahata: 2, matsukasa: 2 } },
   river:    { name: '川と湖の魚', ref: 12, fish: { tabira: 26, oikawa: 18, kawamutsu: 12, funa: 5, mugitsuku: 5, koi: 3, unagi: 1 } },
   pond:     { name: '金魚とメダカ', ref: 3, fish: { medaka: 24, wakin: 8, mugitsuku: 3, paradise: 2 } },
   monster:  { name: '大型淡水魚', ref: 20, fish: { barramundi: 3, koi: 3, funa: 8, unagi: 2 } },
-  tunnel:   { name: 'トンネル水槽（回遊魚とエイ）', ref: 4500, fish: { manta: 2, sardine: 380, fusilier: 120, katsuo: 24, buri: 12, hammer: 2, tobiei: 3, akaei: 2, nekozame: 2, blueshark: 1 } },
+  tunnel:   { name: 'トンネル水槽（回遊魚とエイ）', ref: 4500, fish: { sardine: 380, fusilier: 120, katsuo: 24, buri: 12, hammer: 2, tobiei: 5, akaei: 2, nekozame: 2, blueshark: 1 } },
   tunnelreef: { name: 'トンネル水槽（岩礁の魚）', ref: 3800, fish: { fusilier: 150, hatatate: 14, kinchaku: 10, fugu: 8, lionfish: 6, parrot: 8, akahata: 8, matsukasa: 10, tobiei: 1 } },
   // 奥が陸の水槽（川の水辺）：land は陸の作り方
   keiryu:   { name: '渓流（日本の山あいの川）', ref: 30, fish: { kawamutsu: 24, oikawa: 30, tabira: 20, mugitsuku: 8, unagi: 1 }, land: 'keiryu' },
@@ -546,7 +546,7 @@ function sync(s, m) {
     const key = tankKey(o, m), old = s.fish.get(o.id)
     if (old && old.key === key) continue
     if (old) { old.schools.forEach(x => x.dispose()); old.tank.dispose() }
-    const theme = themeOf(o), tank = makeTank(o, theme, { back: L.wallSide(m, o), sky: (m.backstage || []).some(b => b.open && o.x < b.x + b.w && o.x + o.w > b.x && o.z < b.z + b.d && o.z + o.d > b.z) }), box = waterBox(o)
+    const theme = themeOf(o), tank = makeTank(o, theme, { back: L.wallSide(m, o), sky: o.hex === 2 || (m.backstage || []).some(b => b.open && o.x < b.x + b.w && o.x + o.w > b.x && o.z < b.z + b.d && o.z + o.d > b.z) }), box = waterBox(o)
     if (tank.tube) box.tube = tank.tube
     s.fishRoot.add(tank.group)
     // 泡の装置（壁の側に置く。壁がなければ奥の辺）
@@ -555,7 +555,7 @@ function sync(s, m) {
     if (o.air) { const b = makeBubbles(o, box, L.wallSide(m, o) || 'n', o.air); tank.group.add(b.group); const d0 = tank.dispose; tank.dispose = () => { b.dispose(); d0.call(tank) } }
     const schools = spawn(plan(o), box, s.fishRoot, tank.U)
     // クジラなど海獣の大水槽：水面は水槽のてっぺん
-    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: o.hex ? { cx: o.x + o.w / 2, cz: o.z + o.d / 2, R: o.w / 2 * .866 - .5 } : null, surf: tank.wbox.max.y }, s.fishRoot, tank.U))
+    for (const [k, n] of Object.entries(THEMES[theme]?.pods || {})) schools.push(new Pod(k, n, { box: { min: box.min.clone(), max: box.max.clone() }, shelf: null, round: o.hex ? { cx: o.x + o.w / 2, cz: o.z + (o.hex === 2 ? 0 : o.d / 2), R: o.w / 2 * .866 - .5 } : null, surf: tank.wbox.max.y }, s.fishRoot, tank.U))
     s.fish.set(o.id, { key, box, tank, schools })
   }
   // アクリルトンネルの水槽

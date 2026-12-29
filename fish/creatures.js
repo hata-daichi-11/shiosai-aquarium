@@ -266,3 +266,92 @@ export function mola() {
   const iris = new T.MeshStandardMaterial({ color: 0xa9a796, roughness: .35, metalness: .25 })
   return [{ g: merge(parts), mat: skin }, { g: merge(irises), mat: iris }, { g: merge(pupils), mat: eye }]
 }
+
+/* ================= ナンヨウマンタ ================= */
+// 頭が +X、背が +Y、翼の幅 1（z −0.5〜0.5）、尾の先は x −0.85。aU は翼の付け根 0 → 翼の先 1（羽ばたきの大きさ）
+// 体に厚みがあり、翼の先ほど薄い。前の縁は後ろへ反り、先はとがる。後ろの縁はゆるくへこむ
+// 頭の前に、丸まった頭鰭（とうき）が2枚。目は頭の横。細い尾。上は黒っぽく、肩に白い模様。腹は白く、縁が黒い
+export function manta() {
+  seed = 41
+  const NA = 40, NS = 30, P = [], UV = [], A = [], I = []
+  const le = a => a < .26 ? .3 - .05 * Math.pow(a / .26, 2) : .25 - .37 * Math.pow((a - .26) / .74, 1.1)
+  const te = a => a < .14 ? -.28 + .03 * (a / .14) : -.25 + .13 * Math.pow((a - .14) / .86, .55)
+  const thick = a => .058 * Math.pow(1 - a, 1.6) + .003
+  const sag = a => -.05 * a * a
+  // 上の面（v 0〜.5）と下の面（v .5〜1）。どちらも前の縁から後ろの縁まで
+  for (const side of [1, -1]) {
+    const base = P.length / 3
+    for (let i = 0; i <= NA; i++) {
+      const k = i / NA * 2 - 1, a = Math.abs(k), z = k * .5
+      const x0 = le(a), x1 = te(a)
+      for (let j = 0; j <= NS; j++) {
+        const s = j / NS, x = x0 + (x1 - x0) * s
+        const t = thick(a) * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.08 + .02)), .7)
+        const y = sag(a) + side * t * (side > 0 ? 1 : .55) + .012 * Math.sin(Math.PI * s) * (1 - a)
+        P.push(x, y, z); UV.push((k + 1) / 2, side > 0 ? s * .5 : .5 + s * .5); A.push(a)
+      }
+    }
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NS; j++) {
+      const a = base + i * (NS + 1) + j, b = a + NS + 1
+      if (side > 0) I.push(a, a + 1, b, b, a + 1, b + 1); else I.push(a, b, a + 1, b, b + 1, a + 1)
+    }
+  }
+  const body = build(P, UV, A, I)
+  const parts = [body]
+  // 頭鰭：前へ突き出た、内側へ丸まった細長い板（半分の筒）
+  for (const sd of [-1, 1]) {
+    const K = 14, F = 8, P2 = [], U2 = [], A2 = [], I2 = []
+    for (let k = 0; k <= K; k++) {
+      const t = k / K, x = .265 + .11 * t, y = .004 - .02 * t * t, zc = sd * (.112 - .008 * t), r = .02 * (1 - .4 * t)
+      for (let f = 0; f <= F; f++) {
+        const ang = Math.PI * (f / F) * 1.15 - .08
+        // 外側から下を回って内側へ丸まる
+        const zz = zc + sd * Math.cos(ang) * r, yy = y - Math.sin(ang) * r * .9
+        P2.push(x, yy, zz); U2.push(.5 + sd * .2, .03); A2.push(.15)
+      }
+    }
+    for (let k = 0; k < K; k++) for (let f = 0; f < F; f++) { const a = k * (F + 1) + f, b = a + F + 1; I2.push(a, b, a + 1, b, b + 1, a + 1) }
+    parts.push(build(P2, U2, A2, I2))
+  }
+  // 尾：細い棒。付け根に小さな背びれ
+  const tail = new T.CylinderGeometry(.0025, .009, .6, 8, 6); tail.rotateZ(Math.PI / 2); tail.translate(-.56, .005, 0)
+  parts.push(prep(tail, .04, () => [.5, .02]))
+  const df = new T.BufferGeometry()
+  df.setAttribute('position', new T.Float32BufferAttribute([-.235, .016, 0, -.285, .012, 0, -.28, .042, 0, -.235, .016, 0, -.28, .042, 0, -.285, .012, 0], 3))
+  df.setAttribute('uv', new T.Float32BufferAttribute([.5, .02, .5, .02, .5, .02, .5, .02, .5, .02, .5, .02], 2)); df.computeVertexNormals()
+  parts.push(prep(df, .02))
+  // 目
+  const eyes = []
+  for (const sd of [-1, 1]) { const e = new T.SphereGeometry(.0085, 12, 8); e.scale(.9, 1, .6); e.translate(.25, .014, sd * .119); eyes.push(prep(e, 0, () => [.5, .5])) }
+  const W = 512, H = 512
+  const tex = canvas(W, H, (g, w, h) => {
+    // 上の面（上半分）：黒に近い灰色。肩の白い模様（頭の後ろから斜め後ろへ）
+    const hh = h / 2
+    g.fillStyle = '#1c2126'; g.fillRect(0, 0, w, hh)
+    const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, 'rgba(60,66,72,.5)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,12,14,.5)'); g.fillStyle = gr; g.fillRect(0, 0, w, hh)
+    g.filter = 'blur(5px)'
+    for (const sd of [-1, 1]) {
+      g.fillStyle = 'rgba(205,212,214,.75)'; g.beginPath()
+      const cx = w / 2 + sd * w * .13
+      g.moveTo(cx - sd * w * .02, hh * .12); g.quadraticCurveTo(cx + sd * w * .12, hh * .2, cx + sd * w * .2, hh * .5); g.quadraticCurveTo(cx + sd * w * .06, hh * .36, cx - sd * w * .03, hh * .32); g.closePath(); g.fill()
+    }
+    g.filter = 'none'
+    for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '255,255,255' : '0,0,0'},${rnd(.02, .06)})`; g.fillRect(rnd(0, w), rnd(0, hh), 1.5, 1.5) }
+    // 下の面（下半分）：白。翼の縁と後ろの縁は黒い。えらの切れ目、口のまわりは灰色、黒い斑点（個体ごとに違う）
+    g.fillStyle = '#e9ecea'; g.fillRect(0, hh, w, hh)
+    const eg = g.createLinearGradient(0, 0, w, 0)
+    eg.addColorStop(0, 'rgba(25,29,33,1)'); eg.addColorStop(.12, 'rgba(25,29,33,.75)'); eg.addColorStop(.25, 'rgba(25,29,33,0)'); eg.addColorStop(.75, 'rgba(25,29,33,0)'); eg.addColorStop(.88, 'rgba(25,29,33,.75)'); eg.addColorStop(1, 'rgba(25,29,33,1)')
+    g.fillStyle = eg; g.fillRect(0, hh, w, hh)
+    const bg = g.createLinearGradient(0, hh, 0, h); bg.addColorStop(0, 'rgba(70,74,78,.55)'); bg.addColorStop(.08, 'rgba(70,74,78,0)'); bg.addColorStop(.8, 'rgba(30,34,38,0)'); bg.addColorStop(1, 'rgba(30,34,38,.85)')
+    g.fillStyle = bg; g.fillRect(0, hh, w, hh)
+    g.strokeStyle = 'rgba(60,62,64,.7)'; g.lineWidth = 2
+    for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) { const x = w / 2 + sd * w * (.12 + i * .016), y = hh + hh * (.14 + i * .045); g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * w * .035, y + hh * .03); g.stroke() }
+    g.filter = 'blur(1.2px)'
+    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(28,30,34,${rnd(.55, .85)})`; g.beginPath(); g.ellipse(w / 2 + rnd(-.12, .12) * w, hh + rnd(.3, .62) * hh, rnd(3, 9), rnd(2, 6), rnd(0, 3), 0, TAU); g.fill() }
+    g.filter = 'none'
+  })
+  tex.flipY = false
+  const skin = new T.MeshStandardMaterial({ map: tex, roughness: .55, metalness: 0, side: T.DoubleSide })
+  const eye = new T.MeshStandardMaterial({ color: 0x08090a, roughness: .15 })
+  return [{ g: merge(parts), mat: skin }, { g: merge(eyes), mat: eye }]
+}

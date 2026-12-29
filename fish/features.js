@@ -488,19 +488,46 @@ function theater(f, grp, U) {
   add(merge(leds), new T.MeshBasicMaterial({ color: 0x4a7fa8 }))
   // 客席（暗い段と、紫がかった青の座席）
   ringSeats(f, add, sh)
-  // 画面：窓の上いっぱい。左に題、左下に LIVE
-  const [x, z, w, h, y] = f.art
-  const c = document.createElement('canvas'); c.width = 2048; c.height = Math.max(64, Math.round(2048 * h / w)); const g = c.getContext('2d')
-  g.fillStyle = 'rgba(50,62,74,.9)'; g.font = `500 ${c.height * .085 | 0}px system-ui, sans-serif`; g.fillText('シロイルカの声、シロイルカの会話', c.width * .04, c.height * .34)
-  g.fillStyle = 'rgba(70,170,120,.9)'; g.fillRect(c.width * .03, c.height * .25, 4, c.height * .12)
-  g.fillStyle = 'rgba(50,62,74,.7)'; g.font = `500 ${c.height * .04 | 0}px system-ui, sans-serif`; g.fillText('LIVE     BELUGA THEATER     SHIOSAI AQUARIUM', c.width * .04, c.height * .9)
-  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace
-  const scr = add(new T.PlaneGeometry(w, h), sh(ART_V, ART_F, { uText: { value: tex } }))
-  scr.position.set(x, y + h / 2, z)
-  const fr = new T.BoxGeometry(w, .25, .3); fr.translate(x, y - .1, z - .1); add(fr, darkMetal())
-  // 窓の上の黒い壁（画面の下から水槽の上まで）：客席からは屋上の手すりや柱が見えない
-  const fa = new T.BoxGeometry(w, .9, .2); fa.translate(x, y - .45, z - .15); add(fa, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
-  const sd = new T.BoxGeometry(w, .2, 2.6); sd.translate(x, y - .1, z - 1.4); add(sd, new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }))
+  // 六角柱の上の部分（水面から屋上まで）：ガラスの3面の上に、黒い壁が屋上まで立ち上がる。上は空に開き、飼育員が奥のデッキから世話をする
+  // 画面は六角柱の3つの面に1枚ずつ（横一列ではなく、面に沿って折れる）。まん中の面に題、左右は線だけ
+  const [cx, cz, R, sh2, sy] = f.art, a = R * .8660254, top = f.tank ? f.tank[3] : sy - 1
+  const wallM = new T.MeshStandardMaterial({ color: 0x0d1117, roughness: .9 }), frameM = darkMetal(), up = [], lining = []
+  const texFor = title => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.max(64, Math.round(1024 * sh2 / (R - .9))); const g = c.getContext('2d')
+    if (title) {
+      g.fillStyle = 'rgba(50,62,74,.9)'; g.font = `500 ${c.height * .085 | 0}px system-ui, sans-serif`; g.fillText('シロイルカの声、シロイルカの会話', c.width * .06, c.height * .3)
+      g.fillStyle = 'rgba(70,170,120,.9)'; g.fillRect(c.width * .04, c.height * .21, 4, c.height * .12)
+      g.fillStyle = 'rgba(50,62,74,.7)'; g.font = `500 ${c.height * .045 | 0}px system-ui, sans-serif`; g.fillText('LIVE   BELUGA THEATER', c.width * .06, c.height * .9)
+    }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t
+  }
+  for (const [i, th] of [Math.PI / 6, Math.PI / 2, Math.PI * 5 / 6].entries()) {
+    const rot = -(th + Math.PI / 2), px = Math.cos(th), pz = Math.sin(th)
+    // 面の壁（水面の少し下から屋上まで）
+    const wg = new T.BoxGeometry(R + .3, f.h - top + .3, .3); wg.rotateY(rot); wg.translate(cx + px * (a + .2), (top - .3 + f.h) / 2, cz + pz * (a + .2)); up.push(wg)
+    // 水槽の側（飼育員から見える面）は明るいコンクリート
+    const ln = new T.BoxGeometry(R - .1, f.h - top + .2, .04); ln.rotateY(rot); ln.translate(cx + px * (a + .03), (top + f.h) / 2, cz + pz * (a + .03)); lining.push(ln)
+    // 画面と、その黒い縁
+    const scr = add(new T.PlaneGeometry(R - .9, sh2), sh(ART_V, ART_F, { uText: { value: texFor(i === 1) } }))
+    scr.rotation.y = Math.PI / 2 - th; scr.position.set(cx + px * (a + .37), sy + sh2 / 2, cz + pz * (a + .37))
+    const fr = new T.BoxGeometry(R - .6, sh2 + .3, .08); fr.rotateY(rot); fr.translate(cx + px * (a + .33), sy + sh2 / 2, cz + pz * (a + .33)); add(fr, frameM)
+  }
+  // 角の柱（面と面のつなぎ目）
+  for (const th of [0, Math.PI / 3, Math.PI * 2 / 3, Math.PI]) { const g = new T.BoxGeometry(.45, f.h - top + .3, .45); g.translate(cx + Math.cos(th) * (R + .15), (top - .3 + f.h) / 2, cz + Math.sin(th) * (R + .15)); up.push(g) }
+  add(merge(up), wallM)
+  add(merge(lining), new T.MeshStandardMaterial({ color: 0xb9bcb8, roughness: .85 }))
+  // 屋根の穴のふち：六角柱のまわりを 1.6 m の帯でふさぐ（屋根の板は 1 m 角なので、穴のふちがぎざぎざにならない）
+  const ring = new T.Shape(), hole = new T.Path(), Ro = R + 1.9, Ri = R + .05
+  ring.moveTo(Ro, 0); ring.lineTo(Ro / 2, Ro * .8660254); ring.lineTo(-Ro / 2, Ro * .8660254); ring.lineTo(-Ro, 0); ring.closePath()
+  hole.moveTo(Ri, .01); hole.lineTo(Ri / 2, Ri * .8660254); hole.lineTo(-Ri / 2, Ri * .8660254); hole.lineTo(-Ri, .01); hole.closePath(); ring.holes.push(hole)
+  const rg = new T.ExtrudeGeometry(ring, { depth: .25, bevelEnabled: false }); rg.rotateX(Math.PI / 2); rg.translate(cx, f.h + .2, cz); add(rg, new T.MeshStandardMaterial({ color: 0x2a3138, roughness: .8 }))
+  // 上のふちの手すり（屋上から水へ落ちない）
+  const rail = []
+  for (const th of [Math.PI / 6, Math.PI / 2, Math.PI * 5 / 6]) {
+    const rot = -(th + Math.PI / 2), px = Math.cos(th), pz = Math.sin(th)
+    for (const y of [f.h + .7, f.h + 1.15]) { const g = new T.BoxGeometry(R + .4, .06, .06); g.rotateY(rot); g.translate(cx + px * (a + .35), y, cz + pz * (a + .35)); rail.push(g) }
+  }
+  add(merge(rail), frameM)
 }
 // 床に掘り下げた客席のすり鉢：前の通路（底）から、いちばん後ろの席（床の高さ）まで。まわりの床の穴もふさぐ。
 // 六角柱の水槽の、部屋に出ている半分の台とふた
@@ -524,7 +551,6 @@ function sunkBowl(f, add) {
   }
   const dark = new T.MeshStandardMaterial({ color: 0x0c0f13, roughness: .6, metalness: .3 })
   add(half(R + .12, .49, -D + .49), dark)
-  add(half(R + .25, .7, top + .7), dark)
   // ふたの下のふちと、台の上のふちに細い光
   const lit = new T.MeshBasicMaterial({ color: 0x9bd6ff })
   const strip = []

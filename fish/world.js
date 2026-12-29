@@ -537,6 +537,10 @@ function cutPlaza(s, m) {
   // 休憩所の小川も、地面に穴を開けて掘り下げる
   const creeks = []
   for (const f of m.features || []) if (f.type === 'garden' && f.stream) { const c = L.gardenSpots(f).find(g => g.k === 'creek'); if (c) creeks.push(L.creekOutline(c.pts, .6)) }
+  // 床に掘り下げた客席のすり鉢（半円）。掘り下げた水槽（base<0）は、すり鉢の中にあればすり鉢の穴に含まれる
+  const bowls = (m.features || []).filter(f => f.sunk && f.seatRing).map(f => { const [cx, cz, , r1] = f.seatRing, r = r1 - .05, pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI; pts.push([cx + Math.cos(t) * r, cz + Math.sin(t) * r]) } return { cx, cz, r, pts } })
+  for (const o of m.items) if (o.base < 0 && !bowls.some(b => [[o.x, o.z], [o.x + o.w, o.z], [o.x, o.z + o.d], [o.x + o.w, o.z + o.d]].every(([x, z]) => z >= b.cz - .01 && Math.hypot(x - b.cx, z - b.cz) <= b.r + .01))) pools.push({ x: o.x, z: o.z, w: o.w, d: o.d })
+  for (const b of bowls) creeks.push(b.pts)
   const key = pools.map(o => [o.x, o.z, o.w, o.d].join(',')).join(';') + '|' + creeks.map(c => c.length + ':' + c[0].join(',')).join(';')
   if (pl.userData.cut === key) return
   pl.userData.cut = key

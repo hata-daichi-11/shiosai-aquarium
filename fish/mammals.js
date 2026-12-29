@@ -909,7 +909,8 @@ export class Pod {
   // 頭と尾の先が水槽・プールの壁や底を突き抜けないよう、体の中心をずらす（大きなクジラは向きを変えるときに出やすい）
   keepIn(i, floor) {
     if (this.st[i] === REST || this.st[i] === HAUL) return
-    const P = this.p, i3 = i * 3, L = this.size[i], b = this.box, c = .25 + L * .02, cp = Math.cos(this.ps[i])
+    // 壁からの間：頭と尾の先の点に、胸びれ・尾びれの横の張り出し（体長の約 1 割）を足す
+    const P = this.p, i3 = i * 3, L = this.size[i], b = this.box, c = .25 + L * (.02 + (this.d.halfW ?? .11)), cp = Math.cos(this.ps[i])
     const hx = Math.cos(this.th[i]) * cp * L * .5, hz = -Math.sin(this.th[i]) * cp * L * .5
     const rd = this.pool.round
     if (rd) {
@@ -917,7 +918,9 @@ export class Pod {
         const ex = P[i3] + hx * s - rd.cx, ez = P[i3 + 2] + hz * s - rd.cz, dd = Math.hypot(ex, ez), over = dd - (rd.R - c)
         if (over > 0) { P[i3] -= ex / dd * over; P[i3 + 2] -= ez / dd * over }
       }
-    } else {
+    }
+    // 四角い範囲にも収める（半分の六角柱の水槽では、平らな奥の壁がここで効く）
+    {
       const fit = (k, h, lo, hi) => { const a = Math.min(P[k] - Math.abs(h), P[k] + Math.abs(h)), z = Math.max(P[k] - Math.abs(h), P[k] + Math.abs(h)); if (a < lo + c) P[k] += lo + c - a; else if (z > hi - c) P[k] -= z - (hi - c) }
       fit(i3, hx, b.min.x, b.max.x); fit(i3 + 2, hz, b.min.z, b.max.z)
     }

@@ -183,6 +183,8 @@ export function makeDecks(m) {
         const lx = Math.abs(bx - ax), lz = Math.abs(bz - az)
         // お客さんのテラスが接する所は、立ち上がりも手すりも置かない（テラスから水面が見えるように）
         const cuts = lx ? (m.backstage || []).filter(v => v.visit && v !== b && (v.z === az || v.z + v.d === az)).map(v => [v.x - 1, v.x + v.w + 1]) : []
+        // 半分の六角柱の水槽に接する所は、立ち上がりを置かず手すりだけ（飼育員が水面を見下ろす）
+        if (lx) for (const o of m.items) if (o.hex === 2 && o.z === az && o.x < Math.max(ax, bx) && o.x + o.w > Math.min(ax, bx)) { cuts.push([o.x, o.x + o.w]); const zz = az + (az === b.z ? .2 : -.2); railing(o.x, zz, b.y + .1, o.x + o.w, zz, b.y + .1, true) }
         let u = Math.min(ax, bx); const e1 = Math.max(ax, bx)
         for (const [c0, c1] of [...cuts.sort((p, q) => p[0] - q[0]), [e1, e1]]) {
           if (c0 > u + .05) {
