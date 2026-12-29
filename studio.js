@@ -48,7 +48,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus36')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus37')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -61,7 +61,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus36','1')}catch{}
+ try{localStorage.setItem(slot+'.campus37','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}
@@ -463,35 +463,79 @@ function pickCircuit(id,p){
  }
 }
 // お楽しみスポット：近くに立つと画面の下にボタン（座る・ガチャを回す・記念撮影）
-let funNear=null,funTimer=0
+let funNear=null,funTimer=0,funKey=''
+// エレベーター：かごの中ならその階から動かす。外で近くにいて、かごが別の階なら呼ぶ
+let ride=null
+function liftNear(){
+ const p=player,base=p.base||0
+ for(const g of m.decks||[]){
+  if(!g.lift)continue
+  const top=base>g.h-1.5;if(!top&&base>1)continue
+  const lvl=top?'top':'bottom',at=L.liftAt.get(g)||'bottom',inside=p.x>g.x&&p.x<g.x+g.w&&p.z>g.z&&p.z<g.z+g.d
+  if(inside&&at===lvl)return {g,kind:'go',lvl}
+  if(!inside&&at!==lvl&&Math.hypot(g.x+g.w/2-p.x,g.z+g.d/2-p.z)<4.8)return {g,kind:'call',lvl}
+ }
+ return null
+}
+function startRide(g,to,carry){
+ const y0=(L.liftAt.get(g)||'bottom')==='top'?g.h:0,y1=to==='top'?g.h:0
+ ride={g,to,y0,y1,t:0,dur:2.2+Math.abs(y1-y0)/3.2,carry};autopilot=[]
+ $('#funChip').hidden=true;funKey='ride'
+}
+function rideStep(dt){
+ const r=ride;r.t+=dt
+ const k=Math.min(1,r.t/r.dur),e=k*k*(3-2*k),y=r.y0+(r.y1-r.y0)*e
+ scene.decks?.lift(r.g,y,null)
+ if(r.carry){player.base=y;player.lastBase=y;player.eye=y+1.62}
+ dirty=true
+ if(k>=1){L.liftAt.set(r.g,r.to);scene.decks?.lift(r.g,y,r.to);ride=null;funKey='';refresh()}
+}
 function funScan(){
  const p=player,el=$('#funChip')
- let best=null,bd=2.2
- if(walking&&p&&!p.fly&&p.swimY==null&&!(p.base>.5))for(const o of m.items){
-  if(o.kind!=='couple'&&o.kind!=='photo'&&o.kind!=='gacha')continue
-  const [fx,fz]=L.FRONT[o.rot],d=Math.hypot(o.x+o.w/2+fx*1.3-p.x,o.z+o.d/2+fz*1.3-p.z)
-  if(d<bd){bd=d;best=o}
+ let key='',html='',near=null
+ if(walking&&p&&!p.fly&&p.swimY==null&&!ride&&!p.couple){
+  const lf=liftNear()
+  if(lf){
+   near=lf;key='lift:'+lf.kind+lf.lvl
+   const label=lf.kind==='call'?'エレベーターを呼ぶ':lf.lvl==='bottom'?'屋上テラスへ上がる':'1階へ下りる'
+   html=`<span class="muted">エレベーター</span><button data-do="fun:lift">${icon('floor',18)}${label}</button>`
+  }else if(!(p.base>.5)){
+   let bd=2.2
+   for(const o of m.items){
+    if(o.kind!=='couple'&&o.kind!=='photo'&&o.kind!=='gacha')continue
+    const [fx,fz]=L.FRONT[o.rot],d=Math.hypot(o.x+o.w/2+fx*1.3-p.x,o.z+o.d/2+fz*1.3-p.z)
+    if(d<bd){bd=d;near=o}
+   }
+   if(near){
+    const [label,cmd,i]=near.kind==='couple'?['ふたりで座る','fun:sit','couple']:near.kind==='gacha'?['ガチャを回す（300円）','fun:gacha','gacha']:['記念撮影','fun:photo','photo']
+    key='item:'+near.id;html=`<span class="muted">${esc(L.itemNames[near.kind])}</span><button data-do="${cmd}">${icon(i,18)}${label}</button>`
+   }
+  }
  }
- if(p?.couple)best=null
- if(best===funNear)return
- funNear=best;el.hidden=!best
- if(!best)return
- const [label,cmd,i]=best.kind==='couple'?['ふたりで座る','fun:sit','couple']:best.kind==='gacha'?['ガチャを回す（300円）','fun:gacha','gacha']:['記念撮影','fun:photo','photo']
- el.innerHTML=`<span class="muted">${esc(L.itemNames[best.kind])}</span><button data-do="${cmd}">${icon(i,18)}${label}</button>`
+ funNear=near
+ // 再設計などで描き直したかごを、今いる階へ合わせる
+ if(!ride)for(const g of m.decks||[])if(g.lift){const at=L.liftAt.get(g)||'bottom';scene.decks?.lift(g,at==='top'?g.h:0,at)}
+ if(key===funKey)return
+ funKey=key;el.hidden=!key;el.innerHTML=html
 }
 function funAct(k){
  const o=funNear;if(!o)return
+ if(k==='lift'){
+  if(o.kind==='call')startRide(o.g,o.lvl,false)
+  else{const to=o.lvl==='bottom'?'top':'bottom';player.couple=false;startRide(o.g,to,true)}
+  return
+ }
  const [fx,fz]=L.FRONT[o.rot],cx=o.x+o.w/2,cz=o.z+o.d/2
  if(k==='sit'){
   // 貝の席に腰かけて、正面（水槽の方）を見る。動くと立ち上がる
   if(!player.seated)lastDeck=player
   player={x:cx+fx*.12,z:cz+fz*.12,yaw:Math.atan2(-fx,-fz),pitch:-.06,eye:1.12,base:0,seated:true,couple:true}
-  funNear=null;$('#funChip').hidden=true;dirty=true;refresh();return
+  funNear=null;funKey='';$('#funChip').hidden=true;dirty=true;refresh();return
  }
  if(k==='photo'){
   // 撮る人の位置へ下がって、額を正面から写す
   player={x:cx+fx*3.4,z:cz+fz*3.4,yaw:Math.atan2(fx,fz),pitch:.04,eye:1.5,base:0}
-  dirty=true;$('#funChip').hidden=true;funNear=null
+  dirty=true;$('#funChip').hidden=true;funNear=null;funKey=''
   requestAnimationFrame(()=>requestAnimationFrame(()=>act('snap')));return
  }
  if(k==='gacha')showGacha()
@@ -501,7 +545,7 @@ function showGacha(){
  let got=[];try{got=JSON.parse(localStorage.getItem('shiosai.gacha')||'[]')}catch{}
  const fresh=!got.includes(p.key);if(fresh)got.push(p.key)
  try{localStorage.setItem('shiosai.gacha',JSON.stringify(got))}catch{}
- drag=null;keys={};modal.hidden=false;$('#funChip').hidden=true
+ drag=null;keys={};modal.hidden=false;$('#funChip').hidden=true;funKey=''
  $('#dialog').innerHTML=head('ガチャガチャ','gacha','close')+`<div class="gachaCard"><img src="${Fun.photoOf(p.key)}" alt="">
   <div class="stars">${'★'.repeat(p.star)}${'☆'.repeat(3-p.star)}</div>
   <div class="name">${esc(p.name)}のフィギュア ${fresh?'<span class="new">NEW</span>':''}</div>
@@ -560,7 +604,7 @@ function act(name){
  let [cmd,k,arg]=name.split(':')
  switch(cmd){
   case 'menu':case 'help':showMenu(cmd);return
-  case 'close':modal.hidden=true;funNear=null;return
+  case 'close':modal.hidden=true;funNear=null;funKey='';return
   case 'fun':funAct(k);return
   case 'new':putAt=H.design(k);showMenu('replace');return
   case 'replace':switchPlan(putAt);return
@@ -865,7 +909,8 @@ function radar(){
  c.fillStyle='#fff896';c.strokeStyle='#163046';c.lineWidth=.075
  let k=Math.max(.8,12/s);c.beginPath();c.moveTo(0,-k);c.lineTo(k*.62,k*.67);c.lineTo(0,k*.42);c.lineTo(-k*.62,k*.67);c.closePath();c.fill();c.stroke()
  {const b=player.base||0,i=Math.floor(player.x),j=Math.floor(player.z),inside=L.at(m,i,j)
-  const f=b<-1&&!L.inBowl(m,player.x,player.z)?'地下 B1':b>12?((m.decks||[]).some(g=>!g.staff&&player.x>g.x&&player.x<g.x+g.w&&player.z>g.z&&player.z<g.z+g.d&&Math.abs(g.h-b)<1)?'屋上テラス':'飼育員通路'):b>3?'2F':inside?'1F':'屋外'
+  const onEsc=L.escalatorAt(m,player.x,player.z,b)
+  const f=b<-1&&!L.inBowl(m,player.x,player.z)?'地下 B1':onEsc?'エスカレーター':ride?'エレベーター':b>12?((m.decks||[]).some(g=>!g.staff&&player.x>g.x&&player.x<g.x+g.w&&player.z>g.z&&player.z<g.z+g.d&&Math.abs(g.h-b)<1)?'屋上テラス':'飼育員通路'):b>3?'2F':inside?'1F':'屋外'
   const el=$('#radar span');if(el&&el.textContent!==f)el.textContent=f}
  $('#direction').textContent=['北','北東','東','南東','南','南西','西','北西'][(Math.round(player.yaw/(Math.PI/4))%8+8)%8]
 }
@@ -1029,6 +1074,8 @@ function tick(t){
  let dt=L.clamp((t-when)/1000,0,.085);when=t
  let axis=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),side=axis('KeyD','KeyA')+joystick[0],ahead=axis('KeyW','KeyS')-joystick[1],yaw=axis('ArrowRight','ArrowLeft'),pitch=axis('ArrowUp','ArrowDown')
  if(!modal.hidden)return
+ if(ride?.carry){side=0;ahead=0}
+ if(ride)rideStep(dt)
  if(t-funTimer>250){funTimer=t;funScan()}
  if(running&&!drag&&t-lastHour>8000){lastHour=t;stepPlant(1)}
  if(walking&&(side||ahead)&&serviceId){serviceId=null;fieldPanel()}
@@ -1069,7 +1116,12 @@ function tick(t){
  if(walking&&player&&player.jump!=null&&!player.fly){player.jump+=dt;let q=player.leap||1,k=player.jump/(.62*Math.sqrt(q));player.eye=(player.base||0)+1.62+(k<1?Math.sin(Math.PI*k)*.48*q:0);if(k>=1)player.jump=null;dirty=true}
  if(walking&&(side||ahead)&&!$('#peek').hidden)peek(null)
  // 屋外は地面の高さに合わせ、海の深いところでは泳ぐ
- if(walking&&player&&!player.seated&&!player.fly&&player.fall==null){
+ // エスカレーター：乗っているあいだは上へ運ぶ（歩けばその分も進む）
+ if(walking&&player&&!ride&&!player.fly&&player.swimY==null&&player.fall==null){
+  const e=L.escalatorAt(m,player.x,player.z,player.base||0)
+  if(e){const v=1.15*dt,nx=player.x+e.dx*v,nz=player.z+e.dz*v;if(L.canWalk(m,nx,nz,undefined,player.base||0)){player.x=nx;player.z=nz};dirty=true}
+ }
+ if(walking&&player&&!player.seated&&!player.fly&&player.fall==null&&!ride?.carry){
   if(keys.Space&&player.swimY!=null)player.rise=.15
   const sw=World.settle(m,player,dt,ahead);if(sw)dirty=true
   if(sw!==swimHint){swimHint=sw;refresh()}

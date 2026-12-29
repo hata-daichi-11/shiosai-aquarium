@@ -550,7 +550,22 @@ function sunkBowl(f, add) {
     const e = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); e.rotateX(Math.PI / 2); e.translate(tx, y, tz); return e
   }
   const dark = new T.MeshStandardMaterial({ color: 0x0c0f13, roughness: .6, metalness: .3 })
-  add(half(R + .12, .49, -D + .49), dark)
+  if (tank[4]) {
+    // 完全な六角形で、奥の半分は壁の中に埋まっている：奥の3面は水槽の内壁（打ち放しのコンクリートに薄い青の塗装）。
+    // 壁のかたまりは六角形の奥の半分をくりぬいた形で、床（すり鉢の底）から水槽のふちまで。上から見ると六角形の水面のまわりがコンクリート
+    const plinth = new T.CylinderGeometry(R + .12, R + .12, .49, 6); plinth.rotateY(Math.PI / 6); plinth.translate(tx, -D + .245, tz); add(plinth, dark)
+    const W = R + 1.6, B = a + .7, sh = new T.Shape()
+    sh.moveTo(-W, 0); sh.lineTo(-R, 0); sh.lineTo(-R / 2, -a); sh.lineTo(R / 2, -a); sh.lineTo(R, 0); sh.lineTo(W, 0); sh.lineTo(W, -B); sh.lineTo(-W, -B); sh.closePath()
+    const blk = new T.ExtrudeGeometry(sh, { depth: top + D, bevelEnabled: false }); blk.rotateX(Math.PI / 2); blk.translate(tx, top, tz)
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g2 = c.getContext('2d')
+    g2.fillStyle = '#8fb2bf'; g2.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 1800; i++) { g2.fillStyle = `rgba(${40 + Math.random() * 60},${70 + Math.random() * 60},${80 + Math.random() * 60},${Math.random() * .1})`; g2.fillRect(Math.random() * 256, Math.random() * 256, 3, 3) }
+    g2.strokeStyle = 'rgba(40,70,80,.25)'; g2.lineWidth = 2; g2.strokeRect(1, 1, 254, 254)
+    const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(.35, .35); tex.colorSpace = T.SRGBColorSpace
+    add(blk, new T.MeshStandardMaterial({ map: tex, roughness: .92, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .28 }))
+    // 水槽のふち（上）に、壁のかたまりの上の縁取り
+    const rim = new T.BoxGeometry(2 * W, .12, .3); rim.translate(tx, top + .06, tz - B + .15); add(rim, dark)
+  } else add(half(R + .12, .49, -D + .49), dark)
   // ふたの下のふちと、台の上のふちに細い光
   const lit = new T.MeshBasicMaterial({ color: 0x9bd6ff })
   const strip = []

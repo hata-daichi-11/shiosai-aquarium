@@ -702,7 +702,37 @@ function poolWindow(m,o){
  }
  return null
 }
+// エレベーター：かごがいる階でだけ、扉の面から出入りできる。ほかの面はガラスの壁
+const liftAt=new WeakMap()
+function liftBlocks(m,x,z,r,base){
+ for(const g of m.decks){
+  if(!g.lift||!inRect(g,x,z,r+.05))continue
+  const top=base>g.h-1.5;if(!top&&base>1)continue
+  const lvl=top?'top':'bottom',face=top?g.lift.up:g.lift.down,here=(liftAt.get(g)||'bottom')===lvl,cin=inRect(g,x,z)
+  for(const [a,b] of [[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r]]){
+   if(inRect(g,a,b)===cin)continue
+   const [px,pz]=cin?[a,b]:[x,z],side=px<g.x?'w':px>g.x+g.w?'e':pz<g.z?'n':'s'
+   if(side!==face||!here)return true
+   const along='ns'.includes(side)?x-(g.x+g.w/2):z-(g.z+g.d/2)
+   if(Math.abs(along)>1.2-r)return true
+  }
+ }
+ return false
+}
+// 乗っているエスカレーター（上へ運ぶ向きの単位ベクトルつき）
+function escalatorAt(m,x,z,base){
+ for(const g of m.decks||[]){
+  if(!g.esc||!g.stair||!inRect(g,x,z)||!lateral(g,x,z))continue
+  const t=stairT(g,x,z),f=g.from||0
+  if(t<-.02||t>=1)continue
+  if(Math.abs(f+(g.h-f)*Math.max(0,t)-base)>.7)continue
+  const s=g.stair.side
+  return {g,dx:s==='e'?-1:s==='w'?1:0,dz:s==='s'?-1:s==='n'?1:0}
+ }
+ return null
+}
 function canWalk(m,x,z,r=.225,base=0){
+ if(m.decks&&liftBlocks(m,x,z,r,base))return false
  // 上の階：四隅がすべて、今の高さに近い床の上にあること
  if(onDeck(m,base,x,z)){
   for(const [a,b] of [[x-r,z-r],[x+r,z-r],[x-r,z+r],[x+r,z+r],[x,z]]){const y=deckLevel(m,a,b,base);if(y==null||Math.abs(y-base)>.9)return false}
@@ -781,4 +811,4 @@ function validateProject(m){
  })
 }
 
-export {FRONT,funFront,creekFrame,creekOutline,cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
+export {liftAt,escalatorAt,FRONT,funFront,creekFrame,creekOutline,cafeSpots,headroom,deckLevel,gardenSpots,boneSpots,canFly,pack,unpack,featureSolids,featureHit,wallSide,backWalls,isTabletop,againstWall,levelAt,poolWindow,stairT,TUNNEL_SIDE,TUNNEL_H,tunnelTank,ceilAt,ceilFor,setRoomHeight,LIM,OUT,outside,key,clamp,edge,floorKeys,floorBounds,at,parseEdge,neighbors,getEdge,sides,wallMap,itemNames,sizes,newItem,occupied,part,rect,partition,verify,blueprint,pathCheck,cellPoint,canWalk,validateProject,viewFrom,isWater}
