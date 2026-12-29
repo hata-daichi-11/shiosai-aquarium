@@ -303,6 +303,8 @@ class Museum{
   for(let a of m.items)if(a.base<0)for(let x=a.x;x<a.x+a.w;x++)for(let z=a.z;z<a.z+a.d;z++)pits.add(L.key(x,z))
   // 床に掘り下げた客席（f.sunk）：すり鉢の中の床は抜く（すり鉢の面は fish/features.js が描く）
   for(const f of m.features||[])if(f.sunk&&f.seatRing){const [cx,cz,,r1]=f.seatRing;for(let x=Math.floor(cx-r1);x<=cx+r1;x++)for(let z=Math.floor(cz-1);z<=cz+r1;z++)if(z+.5>=cz-.01&&Math.hypot(x+.5-cx,z+.5-cz)<=r1-.5)pits.add(L.key(x,z))}
+  // 水の循環の展示のピット
+  for(const f of m.features||[])if(f.type==='cycle')for(let x=f.x;x<f.x+f.w;x++)for(let z=f.z;z<f.z+(f.pit||4);z++)pits.add(L.key(x,z))
   const visible=ta.filter(k=>!pits.has(k))
   const loft=k=>{const [x,z]=k.split(',').map(Number);return (m.backstage||[]).some(b=>x>=b.x&&x<b.x+b.w&&z>=b.z&&z<b.z+b.d)}
   for(let roof of [false,true]){

@@ -47,7 +47,7 @@ let holdSave=false,startNote=''
  let raw=null;try{raw=localStorage.getItem(slot)}catch{holdSave=true}
  if(raw){
   let r=null;try{r=repair(decode(raw))}catch{}
-  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus31')}catch{return false}})()
+  const fresh=(()=>{try{return !localStorage.getItem(slot+'.campus32')}catch{return false}})()
   const auto=(()=>{try{return localStorage.getItem(slot+'.auto')==='1'}catch{return false}})()
   if(!r){
    // 今の版では開けない：元のデータを別の枠に残す。残せなければ自動保存を止める
@@ -60,7 +60,7 @@ let holdSave=false,startNote=''
  }
  // 自動で開いた全館（まだ手を付けていない）印。手を加えると消える
  if(!raw||m===H0)try{localStorage.setItem(slot+'.auto','1')}catch{}
- try{localStorage.setItem(slot+'.campus31','1')}catch{}
+ try{localStorage.setItem(slot+'.campus32','1')}catch{}
 }
 function save(){
  if(holdSave){pristine=false;return}

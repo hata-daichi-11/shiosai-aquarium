@@ -3,6 +3,7 @@
 //  ・イルカのナイトショー：プールの上の光の輪、色の付いた水のカーテン、動くスポットライト、階段席
 // 動きはすべてシェーダーの中で時間から決める（毎フレームの計算は、見えているかの判定だけ）
 import * as T from '../three.js'
+import { cycleRoom } from './cycle.js'
 import { footprint, seen } from './cull.js'
 import * as L from '../layout.js'
 import { TIME } from './water.js'
@@ -829,7 +830,7 @@ export function makeFeatures(m) {
   const parts = []
   for (const f of m.features) {
     const g = new T.Group(); g.name = f.type
-    try { if (f.type==='gallery') galleryRoom(m,f,g,U); else if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g); else if (f.type === 'cafe') cafeRoom(f, g); else if (f.type === 'works') g.add(rooftopPlant({ yard: 1, roof: f.roof, gap: f.gap, dir: f.door }, [f.x, f.z, f.x + f.w, f.z + f.d], 0, lite())) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
+    try { if (f.type==='gallery') galleryRoom(m,f,g,U); else if (f.type === 'jelly') jellyRoom(f, g, U); else if (f.type === 'show') showHall(f, g, U); else if (f.type === 'plant') plantRoom(f, g); else if (f.type === 'yard') yardRoom(f, g); else if (f.type === 'bones') boneRoom(f, g); else if (f.type === 'garden') gardenRoom(f, g); else if (f.type === 'cafe') cafeRoom(f, g); else if (f.type === 'cycle') cycleRoom(f, g); else if (f.type === 'works') g.add(rooftopPlant({ yard: 1, roof: f.roof, gap: f.gap, dir: f.door }, [f.x, f.z, f.x + f.w, f.z + f.d], 0, lite())) } catch (e) { console.warn('部屋の設備を作れませんでした', f.type, e); continue }
     group.add(g)
     parts.push({ g, f, box: new T.Box3(new T.Vector3(f.x, -1, f.z), new T.Vector3(f.x + f.w, f.h + 1, f.z + f.d)) })
   }

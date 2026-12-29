@@ -410,6 +410,18 @@ function campus(){
   m.features.push({type:'show',x:TX-4,z:TZ,w:52,d:52,h:14,rows:8,sunk:3.6,seatRing:[-146,-5.5,13,21],gaps,tank:[-146,-5.5,12,8],
    hex:[-168,-5.5,-124,-5.5,-122.5,14,-134,34,-158,34,-169.5,14],hexGap:[[3,.38,.62],[0,.2136,.7864,8]],art:[-146,-5.35,44,5.1,8.8]})
   m.moods={...m.moods,[L.key(-146,16)]:'dark'}}
+ // 西館（Issue #10 の増築）：シロイルカのホールの東扉の先。北は水の循環の展示室、南は通り抜け（天井 10 m）。
+ // 展示室の北の床には深さ 4 m のピットがあり、水槽の水をきれいにする設備が流れる順に並ぶ。
+ // 1階は手すりごしに見下ろし、地下の見学路（西から階段で下りる）はガラスごしに横から、2階のデッキ（南の階段）からは上から見る
+ {const wall=(d,x,z,n,k='wall')=>L.partition(m,d,x,z,n,k)
+  L.rect(m,-122,12,26,11,'slate');L.rect(m,-122,23,26,10,'stone')
+  wall('h',-122,12,26);wall('v',-122,12,13);wall('v',-122,29,4);wall('v',-96,12,20);wall('v',-96,25,4,'door')
+  wall('h',-122,23,26,'glass');wall('h',-121,23,3,'door')
+  L.setRoomHeight(m,-119,14,10);L.setRoomHeight(m,-119,27,10)
+  m.decks.push({x:-120,z:29,w:22,d:3,h:5,stair:{side:'w',len:11}},{x:-109,z:23,w:11,d:6,h:5})
+  m.galleries=[...(m.galleries||[]),{x:-120,z:16,w:21,d:5,depth:4,stair:{side:'w',len:8},win:'n'}]
+  m.features.push({type:'cycle',x:-122,z:12,w:26,d:11,h:10,pit:4,depth:4,win:[-120,-99]})
+  for(const x of [-116,-104])add('bench',x,31)}
  m.moods={...m.moods,[L.key(X+40,Z+40)]:'dark',[L.key(-73,0)]:'sun',[L.key(-60,30)]:'open',[L.key(100,35)]:'open',[L.key(-74,-40)]:'tunnel',[L.key(-45,-62)]:'tunnel',[L.key(-73,-72)]:'dark'}
  m.name='しおさい水族館'
  return m
