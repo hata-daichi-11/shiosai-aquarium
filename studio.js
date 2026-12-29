@@ -243,17 +243,60 @@ function mutateItem(fn){
 }
 // 俯瞰でタップした床：その場所に「ここへ移動」の小さなボタンを出す（押すと、そこから一人称で歩く）
 let goAt=null
-function walkSpot(x,z){
- if(L.canWalk(m,x,z))return {x,z}
- // 水槽や岩の上をタップしたら、いちばん近い通路へ（最大 10 m）
- for(let r=.4;r<=10;r+=.4)for(let a=0,n=Math.max(12,Math.round(r*8));a<n;a++){const q={x:x+Math.cos(a/n*2*Math.PI)*r,z:z+Math.sin(a/n*2*Math.PI)*r};if(L.canWalk(m,q.x,q.z))return q}
+function walkSpot(x,z,base=0,maxR=10){
+ const ok=(a,b)=>L.canWalk(m,a,b,.225,base)
+ if(ok(x,z))return {x,z,base}
+ // 水槽や岩の上をタップしたら、いちばん近い通路へ（最大 10 m）。館内をタップしたら館内の通路を優先（外へ出さない）
+ const inside=!!m.tiles[L.key(Math.floor(x),Math.floor(z))]
+ for(const same of inside?[true,false]:[false])
+  for(let r=.4;r<=maxR;r+=.4)for(let a=0,n=Math.max(12,Math.round(r*8));a<n;a++){const q={x:x+Math.cos(a/n*2*Math.PI)*r,z:z+Math.sin(a/n*2*Math.PI)*r,base};if(ok(q.x,q.z)&&(!same||m.tiles[L.key(Math.floor(q.x),Math.floor(q.z))]))return q}
  return null
 }
+// 着いたときの向き：近くの水槽のほうへ。なければ、いちばん先まで開けている方向へ（壁に顔をつけて立たない）
+function faceFrom(x,z,base=0){
+ let best=0,score=-1
+ const tanks=m.items.filter(o=>L.isWater(o)&&Math.hypot(o.x+o.w/2-x,o.z+o.d/2-z)<Math.max(16,(o.w+o.d)*.6))
+ for(let k=0;k<24;k++){
+  const yaw=k/24*2*Math.PI,dx=Math.sin(yaw),dz=-Math.cos(yaw)
+  let free=0;for(let s=.3;s<=10;s+=.3){if(!L.canWalk(m,x+dx*s,z+dz*s,.1,base))break;free=s}
+  let sc=Math.min(free,8)
+  for(const o of tanks){const cx=o.x+o.w/2-x,cz=o.z+o.d/2-z,d=Math.hypot(cx,cz)||1,c=(cx*dx+cz*dz)/d;if(c>.85)sc+=10*c/Math.max(1,d/8)}
+  if(sc>score){score=sc;best=yaw}
+ }
+ return best
+}
+// 水槽の正面に立つ位置（見学の場所から、水槽のほうを向く）
+function tankPose(o){
+ const cell=check?.goals?.get(o.id)
+ if(!cell){const cx=o.x+o.w/2,cz=o.z+o.d/2,q=walkSpot(cx,cz,0,Math.max(o.w,o.d)/2+10);return q?{x:q.x,z:q.z,yaw:Math.atan2(cx-q.x,q.z-cz),pitch:0}:null}
+ const v=L.viewFrom(m,o,cell);return {x:v.x,z:v.z,yaw:v.yaw,pitch:L.clamp(v.pitch,-.3,.35)}
+}
 function hideGo(){goAt=null;$('#goChip').hidden=true}
+function placeChip(c,cx,cy){
+ c.hidden=false
+ const r=c.getBoundingClientRect(),W=innerWidth,Hh=innerHeight
+ c.style.left=Math.min(Math.max(8,cx-r.width/2),W-r.width-8)+'px'
+ c.style.top=Math.min(Math.max(60,cy-r.height-18),Hh-r.height-8)+'px'
+}
+// 水槽をタップ：その水槽の正面へ行くボタン（編集はとなりのボタンから）
+function showTankGo(o,cx,cy){
+ const q=tankPose(o);if(!q){selectItem(o.id);return}
+ goAt={...q,ok:true,tank:o.id}
+ const c=$('#goChip')
+ c.innerHTML=`<button data-do="goHere" class="primary">${icon('walk',18)}この水槽の前へ</button><button data-do="editTank">編集</button>`
+ placeChip(c,cx,cy)
+}
 function showGo(p,cx,cy){
- const q=walkSpot(p.x,p.z),k=L.key(Math.floor(p.x),Math.floor(p.z)),room=!!m.tiles[k]
+ // 水槽の水面をタップ：その水槽の正面へ
+ {const o=m.items.find(o=>L.isWater(o)&&p.x>o.x&&p.x<o.x+o.w&&p.z>o.z&&p.z<o.z+o.d);if(o&&tankPose(o)){showTankGo(o,cx,cy);return}}
+ // デッキ（2 階・屋上テラス）の上をタップしたら、その高さへ
+ let base=0
+ if(p.y>3){const d=L.deckLevel?.(m,p.x,p.z,p.y);if(d!=null&&Math.abs(d-p.y)<1.5)base=d}
+ let q=walkSpot(p.x,p.z,base);if(!q&&base){base=0;q=walkSpot(p.x,p.z,0)}
+ const k=L.key(Math.floor(p.x),Math.floor(p.z)),room=!!m.tiles[k]
  if(!q&&!room){hideGo();return}
  goAt={...(q||{}),ok:!!q,k}
+ if(q)goAt.yaw=faceFrom(q.x,q.z,base)
  const c=$('#goChip')
  c.innerHTML=(q?`<button data-do="goHere" class="primary">${icon('walk',18)}ここへ移動</button>`:`<span class="muted">ここは歩けません</span>`)+(room?`<button data-do="goRoom">部屋の照明</button>`:'')
  c.hidden=false
@@ -263,8 +306,9 @@ function showGo(p,cx,cy){
 }
 function goHere(){
  if(!goAt?.ok)return
- const {x,z}=goAt;hideGo()
- player={x,z,yaw:scene.bearing*-1,pitch:0};mode(true)
+ const {x,z,yaw,pitch,base}=goAt;hideGo()
+ player={x,z,yaw:yaw??scene.bearing*-1,pitch:pitch??0};if(base){player.base=base;player.eye=base+1.62}
+ serviceId=null;approachId=null;autopilot=[];mode(true)
 }
 function pickRoom(p){
  const k=L.key(Math.floor(p.x),Math.floor(p.z))
@@ -667,6 +711,7 @@ function act(name){
   case 'cancel':case 'done':cancel();return
   case 'pin':toolChange('pin');return
   case 'goHere':goHere();return
+  case 'editTank':{const id=goAt?.tank;hideGo();if(id)selectItem(id);return}
   case 'goRoom':{const k=goAt?.k;hideGo();if(k){const [x,z]=k.split(',').map(Number);pickRoom({x:x+.5,z:z+.5})}return}
   case 'room':cancel();panel='room';break
   case 'route':{
@@ -839,9 +884,11 @@ viewport.onpointerup=e=>{
  if(!walking&&touch&&a.moved&&!a.item&&!moving&&Math.hypot(a.vx,a.vy)>1.5)glide=[a.vx,a.vy]
  if(!walking&&a.btn===0){
   let p=cursorPoint(e.clientX,e.clientY)
-  if(a.item&&!a.moved)selectItem(a.id)
+  const tankTap=a.item&&!a.moved&&tool==='select'&&!moving&&L.isWater(byId(a.id))
+  if(tankTap)showTankGo(byId(a.id),e.clientX,e.clientY)
+  else if(a.item&&!a.moved)selectItem(a.id)
   else if(a.at&&p)applyAt(a.at,p,a.id,a.moved)
-  if(tool==='select'&&!a.moved&&p&&!moving)showGo(p,e.clientX,e.clientY);else hideGo()
+  if(!tankTap){if(tool==='select'&&!a.moved&&p&&!moving)showGo(scene.surfaceAt(e.clientX,e.clientY)||p,e.clientX,e.clientY);else hideGo()}
  }
  drag=null;cursor=null;paintSelection()
 }

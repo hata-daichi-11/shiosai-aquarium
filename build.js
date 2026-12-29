@@ -240,6 +240,14 @@ class Museum{
   let q=this.ray.ray.intersectPlane(this.yPlane,V())
   return q?{x:q.x,z:q.z}:null
  }
+ // 俯瞰でタップした所：見えている物（床・屋根・デッキ）に当てた点。上を向いた面だけを使う（壁の側面は飛ばす）
+ surfaceAt(x,y){
+  const floor=this.locate(x,y);if(!floor)return null
+  this.ray.far=4000
+  const hits=this.ray.intersectObjects([this.core,this.top,this.inner],true)
+  for(const h of hits){if(!h.object.visible||!h.face)continue;const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.y>.6)return {x:h.point.x,z:h.point.z,y:h.point.y}}
+  return {...floor,y:0}
+ }
  wallHit(x,y){
   const ray=this.ray.ray
   this.locate(x,y)
