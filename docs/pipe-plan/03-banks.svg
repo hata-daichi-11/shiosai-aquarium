@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1820 1310" width="1820" height="1310" font-family="Noto Sans CJK JP, Yu Gothic, Meiryo, sans-serif"><title>大型２槽  ｜  専用の地下機械室と予備機</title>
+<rect x="0" y="0" width="1820" height="1310" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1820" height="124" rx="0" fill="#0a2a40" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="16" height="124" rx="0" fill="#26c7bf" stroke="none" stroke-width="1" />
+<text x="50" y="44" text-anchor="start" font-size="19" fill="#90dbd6" font-weight="700" letter-spacing="2" >SHIOSAI   /   LIFE SUPPORT SYSTEMS      +      設備計画</text>
+<text x="46" y="96" text-anchor="start" font-size="39" fill="#ffffff" font-weight="700" letter-spacing="0" >大型２槽  ｜  専用の地下機械室と予備機</text>
+<text x="1768" y="54" text-anchor="end" font-size="30" fill="#ffffff" font-weight="700" letter-spacing="2" >LSS   /   03</text>
+<text x="1768" y="95" text-anchor="end" font-size="20" fill="#c2dce4" font-weight="500" letter-spacing="0" >B1 設備計画   /   北が上   /   寸法 m・流量 m³/h   /   新仕様</text>
+<rect x="45" y="154" width="1730" height="44" rx="5" fill="#0a2a40" stroke="none" stroke-width="1" />
+<text x="60" y="184" text-anchor="start" font-size="21" fill="#ffffff" font-weight="700" letter-spacing="0" >T22    ジンベエザメ     /     東側地下    34 × 24 m     ・     常用 2 ＋ 予備 1</text>
+<rect x="1180" y="221" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="247" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >必要流量 Q</text>
+<text x="1759" y="247" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >16,050.1</text>
+<rect x="1180" y="259" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="285" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >設計目標 1.10 Q</text>
+<text x="1759" y="285" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >17,655.1</text>
+<rect x="1180" y="297" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="323" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１系列の計算上限</text>
+<text x="1759" y="323" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >11,980.8</text>
+<rect x="1180" y="335" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="361" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >相当長の上限</text>
+<text x="1759" y="361" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >90 m</text>
+<rect x="1180" y="373" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="399" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１台停止・予備投入後</text>
+<text x="1759" y="399" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >23,961.7</text>
+<rect x="1180" y="411" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="437" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >２台停止時の上限</text>
+<text x="1759" y="437" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >11,980.8</text>
+<rect x="1180" y="449" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="475" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１系列の往復管</text>
+<text x="1759" y="475" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >φ900 × 2 組</text>
+<rect x="1180" y="487" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="513" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >目標流量時の管内流速</text>
+<text x="1759" y="513" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >約 1.93 m/s</text>
+<text x="1190" y="564" text-anchor="start" font-size="19" fill="#c05216" font-weight="400" letter-spacing="0" >中央トンネルから東へ 3 m 離して配置。</text>
+<text x="1190" y="596" text-anchor="start" font-size="19" fill="#c05216" font-weight="400" letter-spacing="0" >２台停止すると必要流量を下回る。</text>
+<rect x="60" y="216" width="894" height="63" rx="0" fill="#d0edf3" stroke="#067f9b" stroke-width="1.8" />
+<text x="555" y="245" text-anchor="middle" font-size="22" fill="#0a2a40" font-weight="700" letter-spacing="0" >T22   水槽南面     /     右側部分</text>
+<rect x="159" y="216" width="84" height="399" rx="2" fill="#e9e6f5" stroke="#6756a9" stroke-width="2" stroke-dasharray="7,5"/>
+<g transform="translate(208,447) rotate(-90)">
+<text x="0" y="0" text-anchor="middle" font-size="19" fill="#6756a9" font-weight="700" letter-spacing="0" >既存の水中トンネル    x 75–81</text>
+</g>
+<rect x="285" y="279" width="476" height="336" rx="0" fill="#eff5f6" stroke="#457387" stroke-width="2" />
+<rect x="313" y="405" width="126" height="70" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="376" y="446" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M01</text>
+<path d="M360,264 L360,403" stroke="#c05216" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M365.65,391.29 L360,403 L354.35,391.29 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M392,405 L392,265" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M386.35,276.71 L392,265 L397.65,276.71 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M349,338 L371,358 L371,338 L349,358 Z" stroke="#c05216" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M381,338 L403,358 L403,338 L381,358 Z" stroke="#007465" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="453" y="405" width="126" height="70" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="516" y="446" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M02</text>
+<path d="M500,264 L500,403" stroke="#c05216" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M505.65,391.29 L500,403 L494.35,391.29 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M532,405 L532,265" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M526.35,276.71 L532,265 L537.65,276.71 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M489,338 L511,358 L511,338 L489,358 Z" stroke="#c05216" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M521,338 L543,358 L543,338 L521,358 Z" stroke="#007465" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="593" y="405" width="126" height="70" rx="4" fill="#ffffff" stroke="#6756a9" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="656" y="446" text-anchor="middle" font-size="17" fill="#6756a9" font-weight="700" letter-spacing="0" >予備</text>
+<path d="M640,264 L640,403" stroke="#c05216" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,6" />
+<path d="M645.65,391.29 L640,403 L634.35,391.29 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M672,405 L672,265" stroke="#007465" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,6" />
+<path d="M666.35,276.71 L672,265 L677.65,276.71 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M629,338 L651,358 L651,338 L629,358 Z" stroke="#c05216" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M661,338 L683,358 L683,338 L661,358 Z" stroke="#007465" fill="#ffffff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="299" y="489" width="448" height="42" rx="3" fill="#ffffff" stroke="#b4cbd0" stroke-width="1" />
+<text x="523" y="518" text-anchor="middle" font-size="18" fill="#3d6473" font-weight="600" letter-spacing="0" >保守通路   3 m</text>
+<rect x="299" y="545" width="154" height="56" rx="3" fill="#dfebef" stroke="#457387" stroke-width="1.4" />
+<text x="376" y="579" text-anchor="middle" font-size="16.5" fill="#0a2a40" font-weight="600" letter-spacing="0" >調整槽</text>
+<rect x="467" y="545" width="154" height="56" rx="3" fill="#dfebef" stroke="#457387" stroke-width="1.4" />
+<text x="544" y="579" text-anchor="middle" font-size="16.5" fill="#0a2a40" font-weight="600" letter-spacing="0" >逆洗・排水</text>
+<rect x="635" y="545" width="112" height="56" rx="3" fill="#dfebef" stroke="#457387" stroke-width="1.4" />
+<text x="691" y="579" text-anchor="middle" font-size="16.5" fill="#0a2a40" font-weight="600" letter-spacing="0" >搬入・昇降</text>
+<text x="803" y="321" text-anchor="start" font-size="23" fill="#0a2a40" font-weight="700" letter-spacing="0" >B1   −7 m</text>
+<text x="805" y="364" text-anchor="start" font-size="19" fill="#3d6473" font-weight="400" letter-spacing="0" >北西角</text>
+<text x="805" y="398" text-anchor="start" font-size="19" fill="#3d6473" font-weight="400" letter-spacing="0" >(84, −80)</text>
+<text x="805" y="432" text-anchor="start" font-size="19" fill="#3d6473" font-weight="400" letter-spacing="0" >９×５ m / 台</text>
+<path d="M285,649 L761,649" stroke="#3d6473" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M285,643 L285,655" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M761,643 L761,655" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<text x="523" y="641" text-anchor="middle" font-size="17" fill="#3d6473" font-weight="600" letter-spacing="0" >34 m</text>
+<text x="804" y="514" text-anchor="start" font-size="19" fill="#c05216" font-weight="700" letter-spacing="0" >取水</text>
+<text x="880" y="514" text-anchor="start" font-size="19" fill="#007465" font-weight="700" letter-spacing="0" >返送</text>
+<text x="804" y="550" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >系統ごとの管束を</text>
+<text x="804" y="581" text-anchor="start" font-size="18" fill="#3d6473" font-weight="400" letter-spacing="0" >矢印１本で表示</text>
+<rect x="45" y="668" width="1730" height="44" rx="5" fill="#0a2a40" stroke="none" stroke-width="1" />
+<text x="60" y="698" text-anchor="start" font-size="21" fill="#ffffff" font-weight="700" letter-spacing="0" >T29    シロナガスクジラ     /     北側地下    100 × 16 m     ・     常用 13 ＋ 予備 1</text>
+<rect x="1180" y="735" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="761" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >必要流量 Q</text>
+<text x="1759" y="761" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >121,789.6</text>
+<rect x="1180" y="773" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="799" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >設計目標 1.10 Q</text>
+<text x="1759" y="799" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >133,968.6</text>
+<rect x="1180" y="811" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="837" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１系列の計算上限</text>
+<text x="1759" y="837" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >10,359.1</text>
+<rect x="1180" y="849" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="875" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >相当長の上限</text>
+<text x="1759" y="875" text-anchor="end" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >160 m</text>
+<rect x="1180" y="887" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="913" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１台停止・予備投入後</text>
+<text x="1759" y="913" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >134,668.5</text>
+<rect x="1180" y="925" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="951" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >２台停止時の上限</text>
+<text x="1759" y="951" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >124,309.4</text>
+<rect x="1180" y="963" width="594" height="37" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="1193" y="989" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >１系列の往復管</text>
+<text x="1759" y="989" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >φ900 × 3 組</text>
+<rect x="1180" y="1001" width="594" height="37" rx="0" fill="#ffffff" stroke="none" stroke-width="1" />
+<text x="1193" y="1027" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >目標流量時の管内流速</text>
+<text x="1759" y="1027" text-anchor="end" font-size="20" fill="#007465" font-weight="700" letter-spacing="0" >約 1.50 m/s</text>
+<text x="1190" y="1078" text-anchor="start" font-size="19" fill="#c05216" font-weight="400" letter-spacing="0" >２台停止でも Q を満たすが、余裕は約 2 %。</text>
+<text x="1190" y="1110" text-anchor="start" font-size="19" fill="#c05216" font-weight="400" letter-spacing="0" >逆洗の重複を禁止し、流量低下時は警報。</text>
+<path d="M80,780 L1080,780" stroke="#3d6473" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M80,774 L80,786" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1080,774 L1080,786" stroke="#3d6473" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<text x="580" y="772" text-anchor="middle" font-size="17" fill="#3d6473" font-weight="600" letter-spacing="0" >100 m     /     地下の北端  z = −220</text>
+<rect x="80" y="797" width="1000" height="160" rx="0" fill="#eff5f6" stroke="#457387" stroke-width="2" />
+<rect x="80" y="957" width="1000" height="106" rx="0" fill="#d0edf3" stroke="#067f9b" stroke-width="1.7" />
+<rect x="130" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="175" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M01</text>
+<path d="M130,827 L100,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M130,841 L114,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M100,989 L100,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M96.09,835.1 L100,827 L103.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M114,841 L114,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M117.91,980.9 L114,989 L110.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="270" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="315" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M02</text>
+<path d="M270,827 L240,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M270,841 L254,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M240,989 L240,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M236.09,835.1 L240,827 L243.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M254,841 L254,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M257.91,980.9 L254,989 L250.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="410" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="455" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M03</text>
+<path d="M410,827 L380,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M410,841 L394,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M380,989 L380,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M376.09,835.1 L380,827 L383.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M394,841 L394,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M397.91,980.9 L394,989 L390.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="550" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="595" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M04</text>
+<path d="M550,827 L520,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M550,841 L534,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M520,989 L520,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M516.09,835.1 L520,827 L523.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M534,841 L534,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M537.91,980.9 L534,989 L530.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="690" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="735" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M05</text>
+<path d="M690,827 L660,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M690,841 L674,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M660,989 L660,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M656.09,835.1 L660,827 L663.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M674,841 L674,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M677.91,980.9 L674,989 L670.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="830" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="875" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M06</text>
+<path d="M830,827 L800,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M830,841 L814,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M800,989 L800,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M796.09,835.1 L800,827 L803.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M814,841 L814,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M817.91,980.9 L814,989 L810.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="970" y="807" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="1015" y="838" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M07</text>
+<path d="M970,827 L940,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M970,841 L954,841" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M940,989 L940,827" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M936.09,835.1 L940,827 L943.91,835.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M954,841 L954,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M957.91,980.9 L954,989 L950.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="130" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="175" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M08</text>
+<path d="M168,989 L168,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M164.09,956.1 L168,948 L171.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M182,948 L182,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M185.91,980.9 L182,989 L178.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="270" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="315" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M09</text>
+<path d="M308,989 L308,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M304.09,956.1 L308,948 L311.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M322,948 L322,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M325.91,980.9 L322,989 L318.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="410" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="455" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M10</text>
+<path d="M448,989 L448,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M444.09,956.1 L448,948 L451.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M462,948 L462,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M465.91,980.9 L462,989 L458.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="550" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="595" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M11</text>
+<path d="M588,989 L588,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M584.09,956.1 L588,948 L591.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M602,948 L602,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M605.91,980.9 L602,989 L598.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="690" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="735" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M12</text>
+<path d="M728,989 L728,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M724.09,956.1 L728,948 L731.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M742,948 L742,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M745.91,980.9 L742,989 L738.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="830" y="897" width="90" height="50" rx="4" fill="#0a2a40" stroke="#0a2a40" stroke-width="2" />
+<text x="875" y="928" text-anchor="middle" font-size="17" fill="#ffffff" font-weight="700" letter-spacing="0" >M13</text>
+<path d="M868,989 L868,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M864.09,956.1 L868,948 L871.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M882,948 L882,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M885.91,980.9 L882,989 L878.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="970" y="897" width="90" height="50" rx="4" fill="#ffffff" stroke="#6756a9" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="1015" y="928" text-anchor="middle" font-size="17" fill="#6756a9" font-weight="700" letter-spacing="0" >予備</text>
+<path d="M1008,989 L1008,948" stroke="#c05216" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,5" />
+<path d="M1004.09,956.1 L1008,948 L1011.91,956.1 Z" stroke="#c05216" fill="#c05216" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1022,948 L1022,989" stroke="#007465" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,5" />
+<path d="M1025.91,980.9 L1022,989 L1018.09,980.9 Z" stroke="#007465" fill="#007465" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="175" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="315" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="455" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="595" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="735" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="875" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="1015" y="884" text-anchor="middle" font-size="15" fill="#3d6473" font-weight="500" letter-spacing="0" >点検通路</text>
+<text x="580" y="1031" text-anchor="middle" font-size="20" fill="#0a2a40" font-weight="700" letter-spacing="0" >T29   北面の中央 100 m だけを表示   /   観覧側は反対の南面</text>
+<text x="82" y="1100" text-anchor="start" font-size="20" fill="#0a2a40" font-weight="600" letter-spacing="0" >B1  −7 m    /    北西角 (−50, −220)    /    機器２列の間に 4 m の通路を確保</text>
+<text x="82" y="1138" text-anchor="start" font-size="19" fill="#3d6473" font-weight="400" letter-spacing="0" >北の屋外ヤードは搬入と保守に活用。調整槽・逆洗槽は両脇の別室へ。</text>
+<rect x="45" y="1175" width="1730" height="58" rx="5" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="62" y="1212" text-anchor="start" font-size="21" fill="#0a2a40" font-weight="600" letter-spacing="0" >１台は定格 12,500 の独立系列。破線は予備。上限は現行の流量式による試算で、縦配管や弁の損失は未計算。</text>
+<rect x="0" y="1252" width="1820" height="58" rx="0" fill="#eff5f6" stroke="none" stroke-width="1" />
+<text x="44" y="1289" text-anchor="start" font-size="19" fill="#3d6473" font-weight="500" letter-spacing="0" >増設案    /    既存の F10・F12 との能力の二重計上はしない。新しい並列接続の実装が必要。</text>
+<text x="1780" y="1289" text-anchor="end" font-size="18" fill="#457387" font-weight="600" letter-spacing="0" >しおさい水族館    /    ゲーム設計案    •    0497977f    /    2026.12.29</text>
+</svg>
